@@ -5,12 +5,13 @@ flowchart TD
   classDef byhand fill:#1d2029,stroke:#eceef1,stroke-width:1px,stroke-dasharray:4 3,color:#eceef1;
   S1["1. VoiceOver on the item says 'tokenpanda, Weekly<br/>28% used, ahead, resets Sunday 17:00'.<br/><i>by hand</i>"]:::byhand
   S2["2. The privacy sentence is one element, and each<br/>window, week and Mac figure is one sentence.<br/><i>works</i>"]:::works
-  S3["3. Tabs are radio buttons, settings checkboxes<br/>with values, Install, Remove, Quit and the<br/>notifications link buttons with press.<br/><i>by hand</i>"]:::byhand
-  S4["4. The keyboard reaches every control: Down and<br/>Up, Left and Right, Space or Return; a thin<br/>accent ring shows where.<br/><i>works</i>"]:::works
-  S5["5. The key hints read clearly over white, at 4.5<br/>to 1 or more.<br/><i>works</i>"]:::works
-  S6["6. Reduce motion: the popover opens without<br/>animation.<br/><i>works</i>"]:::works
-  S7["7. Down also stops on the key figures, and in a<br/>panel shorter than its lines the focused one is<br/>scrolled into view.<br/><i>works</i>"]:::works
-  S8["8. In a panel capped by a small screen VoiceOver<br/>reads every line, but before macOS 26 its<br/>outline is not shown on a line outside the<br/>visible part, since VoiceOver cannot ask the<br/>app to scroll there.<br/><i>friction</i>"]:::friction
+  S3["3. Tabs are radio buttons, settings checkboxes<br/>with values, Install, Remove, Quit and the<br/>notifications link buttons with press; the Open<br/>sessions in pop-up says its choice ('Open<br/>sessions in Terminal'), and Copy a problem<br/>report is read without its copy mark.<br/><i>by hand</i>"]:::byhand
+  S4["4. The Down key also stops on the price chip, the<br/>subagent chip and the totals line, each read as<br/>one line.<br/><i>works</i>"]:::works
+  S5["5. The keyboard reaches every control: Down and<br/>Up, Left and Right, Space or Return; a thin<br/>accent ring shows where.<br/><i>works</i>"]:::works
+  S6["6. The key hints read clearly over white, at 4.5<br/>to 1 or more.<br/><i>works</i>"]:::works
+  S7["7. Reduce motion: the popover opens without<br/>animation.<br/><i>works</i>"]:::works
+  S8["8. Down also stops on the key figures, and in a<br/>panel shorter than its lines the focused one is<br/>scrolled into view.<br/><i>works</i>"]:::works
+  S9["9. In a panel capped by a small screen VoiceOver<br/>reads every line, but before macOS 26 its<br/>outline is not shown on a line outside the<br/>visible part, since VoiceOver cannot ask the<br/>app to scroll there.<br/><i>friction</i>"]:::friction
   S1 --> S2
   S2 --> S3
   S3 --> S4
@@ -18,3 +19,4 @@ flowchart TD
   S5 --> S6
   S6 --> S7
   S7 --> S8
+  S8 --> S9

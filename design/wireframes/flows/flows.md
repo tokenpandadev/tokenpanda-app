@@ -23,7 +23,7 @@ Diagram: 02-set-up-the-feed.mmd
 
 1. The Claude tab says what is needed: "needs Claude Code's status line feed", "one statusLine entry in ~/.claude/settings.json", "chained if one exists", and one button, Install the status line entry.
 2. With a status line of your own it says "your current status line is kept and chained".
-3. Install writes one statusLine entry with refreshInterval 5 and keeps every other key; an existing entry keeps its padding and a refreshInterval of 5 or less and is chained.
+3. Install writes one statusLine entry with refreshInterval 5 and keeps every other key; an existing entry keeps its padding and a refreshInterval of 5 or less and is chained. A byte order mark stays, and what is inserted takes the file's line ending and member spacing.
 4. The windows then read "no session yet  open Claude Code once".
 5. During the first call both windows and the session say "waiting for the first reply".
 6. After the first reply: "Live from Claude Code", the windows with pace, each session with its bar.
@@ -42,14 +42,15 @@ Diagram: 03-read-the-panel.mmd
 1. The item shows the panda and the weekly percentage; semibold when over pace.
 2. Weekly: bar with the notch at the elapsed share, the reset and countdown, the status and projection, the allowance. Coral past the notch only when over pace.
 3. 5h window, the same five lines, for plans that have it.
-4. Open sessions by name (set with -n or /rename), by folder when unnamed, each with its model, its 24 cell context bar and "405.6k of 1M  41%"; the figure's tooltip breaks over two lines inside the panel.
-5. Tokens by model, project or session with the price chip and the subagent share; click the switch or press m, p, s.
+4. Open sessions by name (set with -n or /rename), by folder when unnamed, each with its model, its 24 cell context bar and "405.6k of 1M  41%", a blank line between sessions. The name line and the bar line are one row: either one highlights both and opens the tooltip, which breaks over two lines and takes whole lines above the row, never the row itself.
+5. Tokens by model, project or session with the price chip, the subagent share and the totals line (today, 7 days, 30 days); click the switch or press m, p, s. A reply is counted once across all transcript files, and a backup copy of a settings folder (a ~/.claude-something folder without settings.json) is not read, so copies no longer double the figures.
 6. Week over week: up to four rows, the current week "so far", a hit week marked with the time it hit.
 7. With several sessions open the weekly figure holds still: the highest figure at the latest reset, across every session file.
 8. Esc closes, Tab and Shift Tab switch tabs, Command Q quits.
 9. The header says where the figures come from: "Live from Claude Code", "As of 22:02, last Claude Code session", or "Waiting for a Claude Code session".
 10. After midnight the token rows stay: the first pass of a new day sums every record, not only new ones.
-11. On a short or scaled screen the panel stops 60 points short of the screen's visible height and scrolls with an overlay scroller and no rubber band, from the top on every open and tab click; the keyboard focus scrolls into view, and a tooltip with no room above opens below its line.
+11. A time zone change while the app runs redraws the reset times and the clock lines in the new zone.
+12. On a short or scaled screen the panel stops 60 points short of the screen's visible height and scrolls with an overlay scroller and no rubber band, from the top on every open and tab click; the keyboard focus scrolls into view, and a tooltip with no room above opens below its line.
 
 ## 04 Nudges
 
@@ -88,7 +89,8 @@ Diagram: 06-weekly-reset.mmd
 5. Early in a window the pace row does not guess: "On pace  too early to project" until 5% of the window has passed (8 h 24 min of a week, 15 min of a 5h window). The new week above shows it.
 6. On pace or Ahead the projection reads "N% by reset at this rate", N at most 100; Over pace keeps "limit ... at this rate" in every phase, also ten minutes in.
 7. Week over week keeps the highest value seen per week.
-8. At 100% the panda shows x x until the reset, and the weekly window reads "limit reached, resets Sun 18:00" in place of the pace lines.
+8. A limit reset Claude grants mid-week, with the reset time unchanged, shows at the next reply: a fresh reply lower than the stored weekly figure wins, and idle sessions repeating the old figure cannot raise it again until the reset time moves.
+9. At 100% the panda shows x x until the reset, and the weekly window reads "limit reached, resets Sun 18:00" in place of the pace lines.
 
 ## 07 Stale or missing feed
 
@@ -116,11 +118,11 @@ Diagram: 08-the-mac-tab.mmd
 
 Diagram: 09-settings.mmd
 
-1. Settings: Open at login, Mac figures in the bar, nudges, list price, keep awake, reopen sessions, the status line row, the privacy sentence, the version line, Quit.
+1. Settings: Open at login, Mac figures in the bar, nudges, list price, keep awake, reopen sessions with the Open sessions in pop-up, the status line row, "⧉ Copy a problem report" with its copy mark, the privacy sentence, the version line, Quit.
 2. Open at login: the box shows what macOS says; while macOS waits for approval a dim line opens Login Items.
 3. List price equivalent off: the price chip goes.
 4. Quit and Command Q end the app; the item goes.
-5. The version line says what runs: "tokenpanda 0.1.15".
+5. The version line says what runs: "tokenpanda 0.1.19".
 6. Light mode: the same layout on a light glass, switching with the Mac's appearance.
 7. A tall Settings tab on a short screen scrolls inside the panel, so Quit stays reachable.
 
@@ -137,8 +139,8 @@ Diagram: 10-keep-the-mac-awake.mmd
 Diagram: 11-reopen-sessions-after-a-restart.mmd
 
 1. Turn on Reopen sessions after a restart: the app keeps the open sessions with their names and start options in restore.json, readable only by you.
-2. After a restart, one notification names the sessions that were open, with Reopen.
-3. Reopen opens each session in Terminal as it was started, with --remote-control where it had it, and the fallbacks.
+2. After a restart, one notification names the sessions that were open, with Reopen. While it is unanswered the record from before the restart stays, so a relaunch within the hour offers the same sessions again.
+3. Reopen opens each session as it was started, with --remote-control where it had it, and the fallbacks, in the app picked under "Open sessions in": Terminal, iTerm or Ghostty. When some sessions cannot be reopened, one notification says how many and why, also when the others opened.
 4. With notifications off the Reopen row says so, as the same link as under Nudge; turned on again, the offer and the end notices come without a restart.
 5. Turning it off deletes restore.json.
 6. A print run is never reopened; a start prompt is not sent again.
@@ -161,7 +163,7 @@ Diagram: 13-uninstall.mmd
 2. A settings.json Install created is deleted on Remove; when it is a link whose file Install created, the file goes and the link stays.
 3. Quit and move the app to the Bin.
 4. Moved to the Bin without Remove: the script deletes its folder's session files that stopped changing over a minute ago, so the leftover stays small.
-5. brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes.
+5. brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes. It writes settings.json to a temporary file beside it and renames it over, so a link stays a link and the mode stays, keeps the final line break and a byte order mark as they were, and when it cannot write, says the entry is still there and exits 1.
 6. Delete Application Support and the preferences file by hand; nothing else was created.
 
 ## 14 VoiceOver and the keyboard
@@ -170,9 +172,10 @@ Diagram: 14-voiceover-and-the-keyboard.mmd
 
 1. VoiceOver on the item says "tokenpanda, Weekly 28% used, ahead, resets Sunday 17:00".
 2. The privacy sentence is one element, and each window, week and Mac figure is one sentence.
-3. Tabs are radio buttons, settings checkboxes with values, Install, Remove, Quit and the notifications link buttons with press.
-4. The keyboard reaches every control: Down and Up, Left and Right, Space or Return; a thin accent ring shows where.
-5. The key hints read clearly over white, at 4.5 to 1 or more.
-6. Reduce motion: the popover opens without animation.
-7. Down also stops on the key figures, and in a panel shorter than its lines the focused one is scrolled into view.
-8. In a panel capped by a small screen VoiceOver reads every line, but before macOS 26 its outline is not shown on a line outside the visible part, since VoiceOver cannot ask the app to scroll there.
+3. Tabs are radio buttons, settings checkboxes with values, Install, Remove, Quit and the notifications link buttons with press; the Open sessions in pop-up says its choice ("Open sessions in Terminal"), and Copy a problem report is read without its copy mark.
+4. The Down key also stops on the price chip, the subagent chip and the totals line, each read as one line.
+5. The keyboard reaches every control: Down and Up, Left and Right, Space or Return; a thin accent ring shows where.
+6. The key hints read clearly over white, at 4.5 to 1 or more.
+7. Reduce motion: the popover opens without animation.
+8. Down also stops on the key figures, and in a panel shorter than its lines the focused one is scrolled into view.
+9. In a panel capped by a small screen VoiceOver reads every line, but before macOS 26 its outline is not shown on a line outside the visible part, since VoiceOver cannot ask the app to scroll there.

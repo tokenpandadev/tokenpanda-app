@@ -150,13 +150,13 @@ window.FLOWS = [
    },
    {
     "n": "3",
-    "text": "Install writes one statusLine entry with refreshInterval 5 and keeps every other key; an existing entry keeps its padding and a refreshInterval of 5 or less and is chained.",
+    "text": "Install writes one statusLine entry with refreshInterval 5 and keeps every other key; an existing entry keeps its padding and a refreshInterval of 5 or less and is chained. A byte order mark stays, and what is inserted takes the file's line ending and member spacing.",
     "screens": [
      "editor-after"
     ],
     "do": "Nothing to do.",
     "now": "works",
-    "ev": "Hook.install; flow-test-0.1.13 02.3.",
+    "ev": "Hook.install; flow-test-0.1.13 02.3; SettingsBytesTests aByteOrderMarkIsKeptAndTheMemberPlacedByText, insertedValuesUseTheFilesLineEndingAndSpacing (f176c91).",
     "walk": "click"
    },
    {
@@ -314,25 +314,25 @@ window.FLOWS = [
    },
    {
     "n": "4",
-    "text": "Open sessions by name (set with -n or /rename), by folder when unnamed, each with its model, its 24 cell context bar and \"405.6k of 1M  41%\"; the figure's tooltip breaks over two lines inside the panel.",
+    "text": "Open sessions by name (set with -n or /rename), by folder when unnamed, each with its model, its 24 cell context bar and \"405.6k of 1M  41%\", a blank line between sessions. The name line and the bar line are one row: either one highlights both and opens the tooltip, which breaks over two lines and takes whole lines above the row, never the row itself.",
     "screens": [
      "pop-session-tip"
     ],
-    "do": "Hover the figure.",
+    "do": "Hover the session.",
     "now": "works",
-    "ev": "ScreenBuilder.sessionViews, Grammar.sessionRows, LineView.tipLines; flow-test-0.1.13 03.4 and 03.12. Hover itself is by hand.",
+    "ev": "ScreenBuilder.sessionViews, Grammar.sessionRows (joinsNext), LineView.tipLines and tipLayout; PanelReviewTwoTests everyTooltipSitsOnTheLineGridOffItsRowAndOffTheTabs, theSessionTooltipLeavesNoPixelOfItsDrawingBehind (dd5332c); flow-test-0.1.13 03.4 and 03.12. Hover itself is by hand.",
     "walk": "click"
    },
    {
     "n": "5",
-    "text": "Tokens by model, project or session with the price chip and the subagent share; click the switch or press m, p, s.",
+    "text": "Tokens by model, project or session with the price chip, the subagent share and the totals line (today, 7 days, 30 days); click the switch or press m, p, s. A reply is counted once across all transcript files, and a backup copy of a settings folder (a ~/.claude-something folder without settings.json) is not read, so copies no longer double the figures.",
     "screens": [
      "pop-projects",
      "pop-sessions"
     ],
     "do": "Press p, then s.",
     "now": "works",
-    "ev": "flow-test-0.1.13 03.5.",
+    "ev": "flow-test-0.1.13 03.5; Grammar.tokens; PanelFitTests totalsCloseTheTokenSection; SettingsBytesTests aReplyCountedInOneFileIsNotCountedAgainInAnother, aBackupCopyOfTheSettingsFolderIsNotReadForTranscripts (f176c91, 42bddc3).",
     "walk": "click"
    },
    {
@@ -393,6 +393,17 @@ window.FLOWS = [
    },
    {
     "n": "11",
+    "text": "A time zone change while the app runs redraws the reset times and the clock lines in the new zone.",
+    "screens": [
+     "pop-live"
+    ],
+    "do": "Travel, or change the zone.",
+    "now": "works",
+    "ev": "Controller.swift, NSSystemTimeZoneDidChange observer; EdgeTests aTimeZoneChangeWhileOpenDrawsTheResetInTheNewZone (18fe857).",
+    "walk": "click"
+   },
+   {
+    "n": "12",
     "text": "On a short or scaled screen the panel stops 60 points short of the screen's visible height and scrolls with an overlay scroller and no rubber band, from the top on every open and tab click; the keyboard focus scrolls into view, and a tooltip with no room above opens below its line.",
     "screens": [
      "pop-small"
@@ -678,6 +689,17 @@ window.FLOWS = [
    },
    {
     "n": "8",
+    "text": "A limit reset Claude grants mid-week, with the reset time unchanged, shows at the next reply: a fresh reply lower than the stored weekly figure wins, and idle sessions repeating the old figure cannot raise it again until the reset time moves.",
+    "screens": [
+     "pop-live"
+    ],
+    "do": "Send a prompt after the reset.",
+    "now": "works",
+    "ev": "Limits.merge and apply; FreeResetTests aLowerReplyInsideTheWeekWinsAndIdleFilesCannotRaiseItAgain, theFlagSurvivesARestartAndOldFilesReadWithout (205d082).",
+    "walk": "click"
+   },
+   {
+    "n": "9",
     "text": "At 100% the panda shows x x until the reset, and the weekly window reads \"limit reached, resets Sun 18:00\" in place of the pace lines.",
     "screens": [
      "desk-weekly-limit",
@@ -842,13 +864,13 @@ window.FLOWS = [
   "steps": [
    {
     "n": "1",
-    "text": "Settings: Open at login, Mac figures in the bar, nudges, list price, keep awake, reopen sessions, the status line row, the privacy sentence, the version line, Quit.",
+    "text": "Settings: Open at login, Mac figures in the bar, nudges, list price, keep awake, reopen sessions with the Open sessions in pop-up, the status line row, \"\u29c9 Copy a problem report\" with its copy mark, the privacy sentence, the version line, Quit.",
     "screens": [
      "pop-settings"
     ],
     "do": "Read the rows.",
     "now": "works",
-    "ev": "Grammar.settingsTab; flow-test-0.1.13 09.1.",
+    "ev": "Grammar.settingsTab, reopenAppRow, reportRow (copy mark, 0055e9e); flow-test-0.1.13 09.1.",
     "walk": "start"
    },
    {
@@ -888,7 +910,7 @@ window.FLOWS = [
    },
    {
     "n": "5",
-    "text": "The version line says what runs: \"tokenpanda 0.1.15\".",
+    "text": "The version line says what runs: \"tokenpanda 0.1.19\".",
     "screens": [
      "pop-settings"
     ],
@@ -978,24 +1000,24 @@ window.FLOWS = [
    },
    {
     "n": "2",
-    "text": "After a restart, one notification names the sessions that were open, with Reopen.",
+    "text": "After a restart, one notification names the sessions that were open, with Reopen. While it is unanswered the record from before the restart stays, so a relaunch within the hour offers the same sessions again.",
     "screens": [
      "notif-reopen"
     ],
     "do": "Click Reopen.",
     "now": "by hand",
-    "ev": "Controller.offerRestore; flow-test-0.1.13 11.2 and 11.7.",
+    "ev": "Controller.offerRestore; RestoreRecord.holdForOffer, ReopenFixTests theRecordStaysWhileTheRestartOfferIsUnanswered (c6b6588); flow-test-0.1.13 11.2 and 11.7.",
     "walk": "click"
    },
    {
     "n": "3",
-    "text": "Reopen opens each session in Terminal as it was started, with --remote-control where it had it, and the fallbacks.",
+    "text": "Reopen opens each session as it was started, with --remote-control where it had it, and the fallbacks, in the app picked under \"Open sessions in\": Terminal, iTerm or Ghostty. When some sessions cannot be reopened, one notification says how many and why, also when the others opened.",
     "screens": [
      "term-reopen"
     ],
     "do": "Work on.",
     "now": "by hand",
-    "ev": "Reopen.script; flow-test-0.1.13 11.3.",
+    "ev": "Reopen.script; ReopenApp.swift, Grammar.reopenAppRow, ReopenAppTests; ReopenWrite.notice, SettingsBytesTests aPartlySkippedReopenSaysHowManyAndWhy (f176c91); flow-test-0.1.13 11.3.",
     "walk": "click"
    },
    {
@@ -1145,13 +1167,13 @@ window.FLOWS = [
    },
    {
     "n": "5",
-    "text": "brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes.",
+    "text": "brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes. It writes settings.json to a temporary file beside it and renames it over, so a link stays a link and the mode stays, keeps the final line break and a byte order mark as they were, and when it cannot write, says the entry is still there and exits 1.",
     "screens": [
      "term-zap"
     ],
     "do": "Run it.",
     "now": "works",
-    "ev": "HookSet remove script (0.1.14 for the link); flow-test-0.1.13 13.5. brew itself is by hand.",
+    "ev": "HookSet remove script (0.1.14 for the link); SettingsBytesTests theZapWritesTheFileALinkPointsAtAndKeepsTheLink, aZapThatCannotWriteSaysTheEntryIsStillThereAndFails, theZapAddsNoFinalLineBreak (f176c91); flow-test-0.1.13 13.5. brew itself is by hand.",
     "walk": "click"
    },
    {
@@ -1179,7 +1201,7 @@ window.FLOWS = [
     ],
     "do": "Listen.",
     "now": "by hand",
-    "ev": "ScreenBuilder.itemFigures; Controller.render.",
+    "ev": "ScreenBuilder.itemFigures; Controller.render: the image description, the button title and its label all carry \"tokenpanda, \" and the figures, since VoiceOver on macOS 27 read the image (956996c).",
     "walk": "start"
    },
    {
@@ -1195,17 +1217,28 @@ window.FLOWS = [
    },
    {
     "n": "3",
-    "text": "Tabs are radio buttons, settings checkboxes with values, Install, Remove, Quit and the notifications link buttons with press.",
+    "text": "Tabs are radio buttons, settings checkboxes with values, Install, Remove, Quit and the notifications link buttons with press; the Open sessions in pop-up says its choice (\"Open sessions in Terminal\"), and Copy a problem report is read without its copy mark.",
     "screens": [
      "pop-voiceover"
     ],
     "do": "Press Install.",
     "now": "by hand",
-    "ev": "LineView accessibility elements; AccessTests. Not heard in the flow tests.",
+    "ev": "LineView accessibility elements; Grammar.reopenAppRow and reportRow (0055e9e); AccessTests, ReopenAppTests thePopUpIsOneControlWithItsValue. Not heard in the flow tests.",
     "walk": "click"
    },
    {
     "n": "4",
+    "text": "The Down key also stops on the price chip, the subagent chip and the totals line, each read as one line.",
+    "screens": [
+     "pop-live"
+    ],
+    "do": "Press Down through the token section.",
+    "now": "works",
+    "ev": "Grammar.tokens, focusable chips and totals (0055e9e).",
+    "walk": "next"
+   },
+   {
+    "n": "5",
     "text": "The keyboard reaches every control: Down and Up, Left and Right, Space or Return; a thin accent ring shows where.",
     "screens": [
      "pop-keyboard"
@@ -1213,10 +1246,10 @@ window.FLOWS = [
     "do": "Press Down, then Space.",
     "now": "works",
     "ev": "LineView.moveFocus; flow-test-0.1.13 14.4.",
-    "walk": "click"
+    "walk": "next"
    },
    {
-    "n": "5",
+    "n": "6",
     "text": "The key hints read clearly over white, at 4.5 to 1 or more.",
     "screens": [
      "pop-keyboard"
@@ -1227,7 +1260,7 @@ window.FLOWS = [
     "walk": "click"
    },
    {
-    "n": "6",
+    "n": "7",
     "text": "Reduce motion: the popover opens without animation.",
     "screens": [
      "pop-live"
@@ -1238,7 +1271,7 @@ window.FLOWS = [
     "walk": "click"
    },
    {
-    "n": "7",
+    "n": "8",
     "text": "Down also stops on the key figures, and in a panel shorter than its lines the focused one is scrolled into view.",
     "screens": [
      "pop-small-settings"
@@ -1249,7 +1282,7 @@ window.FLOWS = [
     "walk": "next"
    },
    {
-    "n": "8",
+    "n": "9",
     "text": "In a panel capped by a small screen VoiceOver reads every line, but before macOS 26 its outline is not shown on a line outside the visible part, since VoiceOver cannot ask the app to scroll there.",
     "screens": [
      "pop-small"

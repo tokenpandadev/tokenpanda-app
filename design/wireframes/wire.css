@@ -83,6 +83,9 @@ html.hot a[href]:hover { outline: 2px solid rgba(215, 119, 87, .8); }
 .cb { color: #e0e0e0; }
 .ptip { position: absolute; background: #373737; color: #e0e0e0; white-space: pre; padding: 0 1ch; z-index: 2; }
 .ptip div { height: 16px; }
+/* the lines a tooltip takes are cleared across the panel, so no part of them shows beside the box (0.1.19) */
+.pclear { position: absolute; left: 0; right: 0; background: #191d27; z-index: 2; }
+.ptip > div:first-child { margin-top: -1px; }
 
 /* a bar of Bar.swift: the track, the fill, the notch (two half blocks around the tick), coral past it when over pace */
 .wb { position: relative; display: inline-block; height: 16px; }

@@ -282,7 +282,8 @@ def sessions(rows=S_TWO, waiting=False, tipline=False, more=0):
     for i, (n, m, hue, used, fig) in enumerate(rows):
         if i:
             out.append(BL)   # a blank line between sessions (0.1.19)
-        out.append(L(T(' '), fb(n, 'k'), T('  '), fb(m)))
+        # the name line and the bar line are one row: either one highlights both and opens the tooltip (0.1.19, joinsNext)
+        out.append(L(T(' '), fb(n, 'k'), T('  '), fb(m), hov=tipline and i == 0 and not waiting))
         if waiting:
             out.append(L(T(' '), T('waiting for the first reply', 'dim')))
         else:
@@ -364,11 +365,16 @@ def pop(lines, left=None, arrow=None, height=None, scroll=0, extra=''):
 
 
 def ptip(rows, line, left_px=10):
-    """A figure's tooltip (LineView.drawTip): the box ground, above its line, at the panel's left padding when tipLeft."""
+    """A figure's tooltip (LineView.tipLayout and drawTip, 0.1.19): it takes whole lines of the grid above its row, `line`
+    being the row's first line (an open session's name line), never its own row; nothing of the lines it takes shows
+    beside it, and the box keeps a 2 pt gap to the row. At the panel's left padding when tipLeft."""
     cells = max(len(r) for r in rows)
-    top = 12 + 16 * line - 16 * len(rows) - 2
+    n = len(rows)
+    first = line - n
+    clear = f'<div class="pclear" style="top:{12 + 16 * first}px;height:{16 * n}px"></div>'
+    top = 12 + 16 * first
     body = ''.join(f'<div>{esc(r)}</div>' for r in rows)
-    return f'<div class="ptip" style="left:{left_px}px;top:{top}px;width:{cells + 2}ch">{body}</div>'
+    return clear + f'<div class="ptip" style="left:{left_px}px;top:{top}px;width:{cells + 2}ch;height:{16 * n - 2}px">{body}</div>'
 
 
 # ---------- popover screens ----------
@@ -404,7 +410,7 @@ reg('desk', 'Menu bar, the item: panda and the weekly percentage, over pace in s
 reg('pop-live', 'Claude tab, live: weekly over pace, 5h ahead (Max or Pro)', 'Claude tab',
     desk(item('61%', over=True, on=True, href='desk'), over=pop(claude(LIVE_LIMITS))), POP_KEYS)
 reg('pop-session-tip', 'Claude tab, hover on a session figure: list price, lines, effort, over two lines', 'Claude tab',
-    desk(item('61%', over=True, on=True, href='desk'), over=pop(claude(LIVE_LIMITS, tipline=True), extra=ptip(['USD 38.20 list price equivalent  112 added', '9 removed  effort high'], 18))
+    desk(item('61%', over=True, on=True, href='desk'), over=pop(claude(LIVE_LIMITS, tipline=True), extra=ptip(['USD 38.20 list price equivalent  112 added', '9 removed  effort high'], 17))
          + tip('A tooltip wider than the panel breaks over lines at its double spaces (LineView.tipLines), above its line, inside the panel; with no room above it opens below. The keyboard ring on the figure shows it too.', 520, 290, 320, n=True)), POP_KEYS)
 reg('pop-projects', 'Claude tab, tokens by project, 7 days (p)', 'Claude tab',
     desk(item('61%', over=True, on=True, href='desk'), over=pop(claude(LIVE_LIMITS, tok=1))), POP_KEYS)
@@ -592,7 +598,7 @@ def settings_tab(login='off', nudge_note=None, awake=False, awake_open=False, aw
         body += L(T(' '), A('editor-after', 'Install the status line entry')) + dim_lines('one entry in ~/.claude/settings.json', 5)
     if hook_err:
         body += dim_lines(hook_err, 5)
-    body += BL + L(T(' '), A('', 'Copy a problem report')) + dim_lines('versions, switches and errors to paste into an issue or a mail, sends nothing', 5)
+    body += BL + L(T(' '), A('', '\u29c9 Copy a problem report')) + dim_lines('versions, switches and errors to paste into an issue or a mail, sends nothing', 5)
     body += BL + PRIVACY + L(T(' '), T('tokenpanda 0.1.19', 'dim')) + BL
     body += L(T(' '), A('desk-quit', 'Quit'), T(' ' * 40), A('desk-quit', G('&#8984;Q', 2)))
     return body + foot(2)

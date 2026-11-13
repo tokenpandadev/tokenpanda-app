@@ -23,6 +23,8 @@
 
 .tp-ln { height: var(--tp-size-line); white-space: pre; position: relative; display: flex; }
 .tp-ln.hover:hover, .tp-ln.hover.is-hover { background: var(--tp-color-selection); }
+/* an open session's name line and bar line are one row: either one highlights both (0.1.19) */
+.tp-ln.joins:hover + .tp-ln.hover, .tp-ln.joins:has(+ .tp-ln.hover:hover) { background: var(--tp-color-selection); }
 .tp-pc { display: inline-block; white-space: pre; overflow: visible; flex: none; position: relative; }
 
 /* text styles of Tokens.swift Style */
@@ -38,6 +40,9 @@
 .tp-ctl { cursor: pointer; }
 .tp-ctl.tab:not(.s-tab-selected):not(.s-sub-selected):hover { color: var(--tp-color-white); }
 .tp-ctl:focus { outline: none; }
+/* a press held on a control: the accent at a quarter; on a control with its own ground (the selected tab) its ink at a quarter (0.1.19) */
+.tp-ctl.is-pressed { background-image: linear-gradient(color-mix(in srgb, var(--tp-color-accent) 25%, transparent), color-mix(in srgb, var(--tp-color-accent) 25%, transparent)); }
+.tp-ctl.is-pressed.s-tab-selected, .tp-ctl.is-pressed.s-sub-selected { background-image: linear-gradient(color-mix(in srgb, var(--tp-color-ink-on-accent) 25%, transparent), color-mix(in srgb, var(--tp-color-ink-on-accent) 25%, transparent)); }
 .tp-ctl:focus-visible, .tp-ctl.is-focus {
   outline: var(--tp-size-focus-ring) solid var(--tp-color-accent);
   outline-offset: calc(var(--tp-size-focus-offset) - var(--tp-size-focus-ring) / 2);
@@ -58,15 +63,29 @@
 /* the wide glyphs of the memory grid sit in a two cell box */
 .tp-wide > i { display: inline-block; width: calc(var(--tp-cell) * 2); font-style: normal; }
 
-/* the tooltip: the box ground, one cell of padding, above the figure, right aligned to it */
+/* the tooltip (LineView.tipLayout, 0.1.19): the box ground, one cell of padding, right aligned to the figure. It takes
+   --n whole lines above the row (below it with .below), skipping --skip lines of the row above the figure's line (an
+   open session's name line), keeps the 2 pt gap to the row, and the lines it takes are cleared across the panel. */
 .tp-tip {
-  display: none; position: absolute; z-index: 2; white-space: pre;
-  bottom: calc(100% + var(--tp-size-tip-gap)); right: 0;
+  display: none; position: absolute; z-index: 3; white-space: pre; box-sizing: border-box;
+  bottom: calc(100% + var(--skip, 0) * var(--tp-size-line) + var(--tp-size-tip-gap));
+  height: calc(var(--n, 1) * var(--tp-size-line) - var(--tp-size-tip-gap)); right: 0;
   padding: 0 var(--tp-cell); background: var(--tp-color-box); color: var(--tp-color-text);
   font-weight: var(--tp-font-weight-regular);
 }
-.tp-tip.left { right: auto; left: 0; }
-.tp-pc.has-tip:hover .tp-tip, .tp-pc.has-tip:focus-visible .tp-tip, .tp-pc.has-tip.is-open .tp-tip { display: block; }
+.tp-tip > span { position: relative; top: calc(var(--tp-size-tip-gap) / -2); }
+.tp-tip.below { bottom: auto; top: calc(100% + var(--tp-size-tip-gap)); }
+.tp-tip.below > span { top: calc(var(--tp-size-tip-gap) / -2); }
+.tp-tip.left { right: auto; left: calc(var(--tp-cell) * var(--off, 0) * -1); }
+.tp-clear {
+  display: none; position: absolute; z-index: 2;
+  left: calc(var(--tp-cell) * var(--off, 0) * -1 - var(--tp-size-pad-side)); width: var(--tp-size-panel-width);
+  bottom: calc(100% + var(--skip, 0) * var(--tp-size-line)); height: calc(var(--n, 1) * var(--tp-size-line));
+  background: linear-gradient(var(--tp-color-tint), var(--tp-color-tint)), var(--tp-color-stage);
+}
+.tp-clear.below { bottom: auto; top: 100%; }
+.tp-pc.has-tip:hover .tp-tip, .tp-pc.has-tip:focus-visible .tp-tip, .tp-pc.has-tip.is-open .tp-tip,
+.tp-pc.has-tip:hover .tp-clear, .tp-pc.has-tip:focus-visible .tp-clear, .tp-pc.has-tip.is-open .tp-clear { display: block; }
 
 /* hues of the rows */
 .h-magenta { --hue: var(--tp-color-hue-magenta); }

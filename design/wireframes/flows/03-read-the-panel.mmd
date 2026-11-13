@@ -6,14 +6,15 @@ flowchart TD
   S1["1. The item shows the panda and the weekly<br/>percentage; semibold when over pace.<br/><i>works</i>"]:::works
   S2["2. Weekly: bar with the notch at the elapsed<br/>share, the reset and countdown, the status and<br/>projection, the allowance. Coral past the notch<br/>only when over pace.<br/><i>works</i>"]:::works
   S3["3. 5h window, the same five lines, for plans that<br/>have it.<br/><i>works</i>"]:::works
-  S4["4. Open sessions by name (set with -n or /rename),<br/>by folder when unnamed, each with its model,<br/>its 24 cell context bar and '405.6k of 1M 41%';<br/>the figure's tooltip breaks over two lines<br/>inside the panel.<br/><i>works</i>"]:::works
-  S5["5. Tokens by model, project or session with the<br/>price chip and the subagent share; click the<br/>switch or press m, p, s.<br/><i>works</i>"]:::works
+  S4["4. Open sessions by name (set with -n or /rename),<br/>by folder when unnamed, each with its model,<br/>its 24 cell context bar and '405.6k of 1M 41%',<br/>a blank line between sessions. The name line<br/>and the bar line are one row: either one<br/>highlights both and opens the tooltip, which<br/>breaks over two lines and takes whole lines<br/>above the row, never the row itself.<br/><i>works</i>"]:::works
+  S5["5. Tokens by model, project or session with the<br/>price chip, the subagent share and the totals<br/>line (today, 7 days, 30 days); click the switch<br/>or press m, p, s. A reply is counted once<br/>across all transcript files, and a backup copy<br/>of a settings folder (a ~/.claude-something<br/>folder without settings.json) is not read, so<br/>copies no longer double the figures.<br/><i>works</i>"]:::works
   S6["6. Week over week: up to four rows, the current<br/>week 'so far', a hit week marked with the time<br/>it hit.<br/><i>works</i>"]:::works
   S7["7. With several sessions open the weekly figure<br/>holds still: the highest figure at the latest<br/>reset, across every session file.<br/><i>works</i>"]:::works
   S8["8. Esc closes, Tab and Shift Tab switch tabs,<br/>Command Q quits.<br/><i>works</i>"]:::works
   S9["9. The header says where the figures come from:<br/>'Live from Claude Code', 'As of 22:02, last<br/>Claude Code session', or 'Waiting for a Claude<br/>Code session'.<br/><i>works</i>"]:::works
   S10["10. After midnight the token rows stay: the first<br/>pass of a new day sums every record, not only<br/>new ones.<br/><i>works</i>"]:::works
-  S11["11. On a short or scaled screen the panel stops 60<br/>points short of the screen's visible height and<br/>scrolls with an overlay scroller and no rubber<br/>band, from the top on every open and tab click;<br/>the keyboard focus scrolls into view, and a<br/>tooltip with no room above opens below its<br/>line.<br/><i>works</i>"]:::works
+  S11["11. A time zone change while the app runs redraws<br/>the reset times and the clock lines in the new<br/>zone.<br/><i>works</i>"]:::works
+  S12["12. On a short or scaled screen the panel stops 60<br/>points short of the screen's visible height and<br/>scrolls with an overlay scroller and no rubber<br/>band, from the top on every open and tab click;<br/>the keyboard focus scrolls into view, and a<br/>tooltip with no room above opens below its<br/>line.<br/><i>works</i>"]:::works
   S1 --> S2
   S2 --> S3
   S3 --> S4
@@ -24,3 +25,4 @@ flowchart TD
   S8 --> S9
   S9 --> S10
   S10 --> S11
+  S11 --> S12

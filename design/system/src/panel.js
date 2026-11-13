@@ -34,7 +34,8 @@ export function bar(n, used, elapsed = null, o = {}) {
   const f = fill(n, used);
   const base = Array.from({ length: n }, (_, i) => (i < f.full ? FULL : i === f.full ? (f.eighths === 8 ? FULL : EIGHTHS[f.eighths]) : ' '));
   const t = elapsed === null ? null : tick(n, elapsed);
-  const fillColor = o.hue ? `hue-${o.hue}` : o.stale ? 'track' : 'accent';
+  // a stale bar fills in the stale fill, 3 to 1 or more on its faint track (0.1.19; it was the track colour itself)
+  const fillColor = o.hue ? `hue-${o.hue}` : o.stale ? 'stale-fill' : 'accent';
   const pastColor = o.over && !o.stale ? 'coral' : fillColor;
   const markColor = o.stale ? 'dim' : 'bold';
   const cells = base.map((g, i) => {
@@ -57,7 +58,21 @@ function barHTML(b) {
   }).join('')}</span>`;
 }
 
-function pieceHTML(p) {
+/** LineView.tipLines: a tooltip wider than the panel breaks at its double spaces, into lines of at most 47 cells. */
+export function tipLines(tip, w = CELLS.popover) {
+  if (count(tip) <= w) return [tip];
+  const out = [];
+  let line = '';
+  for (const part of tip.split('  ').filter(Boolean)) {
+    if (!line) line = part;
+    else if (count(line) + 2 + count(part) <= w) line += '  ' + part;
+    else { out.push(line); line = part; }
+  }
+  if (line) out.push(line);
+  return out;
+}
+
+function pieceHTML(p, off = 0) {
   if (p.bar) return barHTML(p.bar);
   const cls = ['tp-pc', `s-${p.style}`];
   const attrs = [`style="width:calc(var(--tp-cell) * ${p.cells})${p.fg ? `;color:${v(p.fg)}` : ''}"`];
@@ -71,26 +86,42 @@ function pieceHTML(p) {
   if (p.tip) { cls.push('has-tip'); if (!p.action) attrs.push('tabindex="0"'); }
   if (p.open) cls.push('is-open');
   if (p.focus) cls.push('is-focus');
+  if (p.pressed) cls.push('is-pressed');
   const text = p.wide ? [...p.text].map((g) => `<i>${esc(g)}</i>`).join('') : esc(p.text);
-  const tip = p.tip ? `<span class="tp-tip${p.tipLeft ? ' left' : ''}">${esc(p.tip)}</span>` : '';
+  // LineView.tipLayout (0.1.19): the tooltip takes whole lines above its row (below it when the lines above hold a row of
+  // tabs), clears them across the panel, keeps a 2 pt gap to the row, and never covers the row: for an open session the
+  // row is its name line and its bar line. tipLeft: at the panel's left padding.
+  let tip = '';
+  if (p.tip) {
+    const rows = tipLines(p.tip);
+    const vars = `--n:${rows.length};--skip:${p.tipAboveRow ? 1 : 0};--off:${off}`;
+    const side = p.tipBelow ? ' below' : '';
+    tip = `<span class="tp-clear${side}" style="${vars}"></span>`
+      + `<span class="tp-tip${p.tipLeft ? ' left' : ''}${side}" style="${vars}"><span>${esc(rows.join('\n'))}</span></span>`;
+  }
   return `<span class="${cls.join(' ')}" ${attrs.join(' ')}>${text}${tip}</span>`;
 }
 
-export const lineHTML = (l) => `<div class="tp-ln${l.hover ? ' hover' : ''}${l.isHover ? ' is-hover' : ''}">${l.pieces.map(pieceHTML).join('')}</div>`;
+export function lineHTML(l) {
+  let off = 0;
+  const html = l.pieces.map((p) => { const h = pieceHTML(p, off); off += p.cells; return h; }).join('');
+  return `<div class="tp-ln${l.hover ? ' hover' : ''}${l.joinsNext ? ' joins' : ''}${l.isHover ? ' is-hover' : ''}">${html}</div>`;
+}
 
 /** A panel of lines on the glass, 380 wide, as LineView draws it. */
 export const panel = (lines, label = 'Usage') => `<div class="tp tp-panel" role="group" aria-label="${esc(label)}"><div class="tp-glass">${lines.map(lineHTML).join('')}</div></div>`;
 
 // ---------------------------------------------------------------- the parts (Grammar.swift, by style guide section)
 // 6.1 header line and tab strip
-export function header(line, sel = 0, warn = false) {
+export function header(line, sel = 0, warn = false, o2 = {}) {
   const tabs = [];
   ['Claude', 'Mac', 'Settings'].forEach((name, i) => {
     if (i > 0) tabs.push(sp('  '));
     const style = i === sel ? 'tab-selected' : 'text';
-    const o = { action: `tab${i}`, role: 'tab', checked: i === sel };
+    const o = { action: `tab${i}`, role: 'tab', checked: i === sel, pressed: o2.pressed === i };
     if (name === 'Mac' && warn) {
-      tabs.push(P(' Mac ', style, o), P('●', style, { ...o, fg: 'warning' }), P(' ', style, o));
+      // on the selected tab's accent the dot takes the warning of the other palette, 3 to 1 or more there (0.1.19)
+      tabs.push(P(' Mac ', style, o), P('●', style, { ...o, fg: i === sel ? 'warning-on-accent' : 'warning' }), P(' ', style, o));
     } else tabs.push(P(` ${name} `, style, o));
   });
   return [L([sp(' '), sp(line, 'dim')]), L([sp('▔'.repeat(CELLS.popover + 1), 'accent')]), L([sp(' '), ...tabs])];
@@ -106,28 +137,40 @@ export function windowSection(w) {
     return out;
   }
   out.push(L([sp(' '), sp(w.reset + '  ' + w.countdown, 'dim')]));
+  if (w.limitReached) {
+    // at 100% there is no pace left to tell: the limit is reached and when it resets (0.1.19)
+    out.push(L([sp(' '), sp('limit reached', 'bold'), sp(', resets ' + w.limitReached, 'dim')]));
+    return out;
+  }
   out.push(L([sp(' '), sp(w.status, 'bold'), ...(w.projection ? [sp('  ' + w.projection, 'dim')] : [])]));
   out.push(L([sp(' '), sp(w.allowance, 'dim')]));
   return out;
 }
 
-// 6.14 open sessions; s: { name, model, hue, used, figure, tip }
-export function sessionRows(list) {
+// under stale windows: the limits are shared, so the real figure may be higher
+export const staleNote = () => [L([sp(' '), sp('limits are shared with the Claude app and other', 'dim')]), L([sp(' '), sp('Macs, so the real figure may be higher', 'dim')])];
+
+// 6.14 open sessions; s: { name, model, hue, used, figure, tip }. A blank line between sessions; the name line and the
+// bar line are one row: either one highlights both, and the tooltip opens above the row, never over it (0.1.19).
+// o.hoverRow: the session under the pointer, o.tipOpen: its tooltip open.
+export function sessionRows(list, o = {}) {
   const out = [L([sp(' '), sp('Open sessions', 'bold')])];
   if (!list.length) return [...out, L([sp(' '), sp('no open session', 'dim')])];
-  for (const s of list) {
-    out.push(L([sp(' '), sp(s.name), sp('  '), sp(s.model, 'dim')]));
-    if (s.waiting) { out.push(L([sp(' '), sp('waiting for the first reply', 'dim')], { hover: true })); continue; }
-    const fig = P(s.figure + '  ' + rcol(`${s.used}%`, 3), 'text', { tip: s.tip, tipLeft: true });
-    out.push(L([sp(' '), barPiece(bar(CELLS.barRow, s.used, null, { hue: s.hue, plain: true })), sp('  '), fig], { hover: true }));
-  }
+  list.forEach((s, k) => {
+    if (k > 0) out.push(blank);
+    const on = o.hoverRow === k;
+    out.push(L([sp(' '), sp(s.name), sp('  '), sp(s.model, 'dim')], { hover: true, joinsNext: true, isHover: on }));
+    if (s.waiting) { out.push(L([sp(' '), sp('waiting for the first reply', 'dim')], { hover: true, isHover: on })); return; }
+    const fig = P(s.figure + '  ' + rcol(`${s.used}%`, 3), 'text', { tip: s.tip, tipLeft: true, tipAboveRow: true, open: on && o.tipOpen });
+    out.push(L([sp(' '), barPiece(bar(CELLS.barRow, s.used, null, { hue: s.hue, plain: true })), sp('  '), fig], { hover: true, isHover: on }));
+  });
   return out;
 }
 
 // 6.5 table row; r: { name, hue, share, figure, tip }
 export function row(r, o = {}) {
   const lead = o.selected ? P('❯', 'accent') : sp(' ');
-  const fig = P(rcol(r.figure, CELLS.figure), 'text', { tip: r.tip, open: o.tipOpen });
+  const fig = P(rcol(r.figure, CELLS.figure), 'text', { tip: r.tip, open: o.tipOpen, tipBelow: o.tipBelow });
   return L([lead, sp(col(r.name, CELLS.name), o.selected ? 'bold' : 'text'), sp(' '), barPiece(bar(CELLS.barRow, r.share, null, { hue: r.hue, plain: true })), sp('  '), fig],
     { hover: true, isHover: o.hover });
 }
@@ -149,8 +192,9 @@ export const chip = (text) => L([sp(' '), sp(text, 'dim')]);
 export function tokens(section = 0, o = {}) {
   const title = ['Tokens by model  7 days', 'Tokens by project  7 days', 'Tokens by session  today'][section];
   const rows = SAMPLE.rows[['models', 'projects', 'sessions'][section]];
-  return [L([sp(' '), sp(title, 'bold')]), subTabs(section), ...rows.map((r, i) => row(r, i === o.hoverRow ? { hover: true, tipOpen: o.tipOpen } : {})),
-    chip(SAMPLE.chips.price), chip(SAMPLE.chips.agents)];
+  // the first row's tooltip goes below it: the line above is the section switch, a row of tabs
+  return [L([sp(' '), sp(title, 'bold')]), subTabs(section), ...rows.map((r, i) => row(r, i === o.hoverRow ? { hover: true, tipOpen: o.tipOpen, tipBelow: i === 0 } : {})),
+    chip(SAMPLE.chips.price), chip(SAMPLE.chips.agents), chip(SAMPLE.chips.totals)];
 }
 
 // 6.8 weeks; w: { date, used, elapsed, over, hit, note }
@@ -185,7 +229,23 @@ export function memGrid(m) {
 
 // a Mac figure: title, the 36 cell bar without a tick, the dim lines
 export const macBar = (title, pct, lines) => [L([sp(' '), sp(title, 'bold')]), L([sp(' '), barPiece(bar(CELLS.barWindow, pct)), sp(` ${pct}%`)]),
-  ...lines.map((t) => L([sp(' '), sp(t, 'dim')]))];
+  ...lines.flatMap((t) => wrapFigures(t, CELLS.popover - 1)).map((t) => L([sp(' '), sp(t, 'dim')]))];
+
+/** Format.wrap (0.1.19): a line that does not fit breaks at its double spaces first, so a figure stays whole. */
+export function wrapFigures(s, w) {
+  if (count(s) <= w) return [s];
+  const parts = s.split('  ').map((x) => x.trim()).filter(Boolean);
+  if (parts.length < 2) return wrap(s, w);
+  const out = [];
+  let line = '';
+  for (const part of parts) {
+    if (!line) line = part;
+    else if (count(line) + 2 + count(part) <= w) { line += '  ' + part; continue; } else { out.push(line); line = part; }
+    if (count(line) > w) { const rows = wrap(line, w); out.push(...rows.slice(0, -1)); line = rows[rows.length - 1] ?? ''; }
+  }
+  if (line) out.push(line);
+  return out;
+}
 
 // 6.10 checkbox rows; a sub line in the accent is a link
 export function cbRow(label, on, subs = [], o = {}) {
@@ -254,7 +314,8 @@ export const SAMPLE = {
       { name: 'Music', hue: 'proc-white', share: 6.7, figure: '0.6%', tip: '0.6% CPU  2.1 GB memory' },
     ],
   },
-  chips: { price: '[list price equivalent  USD 1,140]', agents: '[44% by subagents]' },
+  // the totals of spec 5, one dim line at the end of the token section (0.1.19)
+  chips: { price: '[list price equivalent  USD 1,140]', agents: '[44% by subagents]', totals: 'today 72.4M  7 days 2.10B  30 days 9.80B' },
   weeks: [
     { date: '21 Sep', used: 88 },
     { date: '28 Sep', used: 100, hit: true, note: 'Thu 16:10' },
@@ -262,8 +323,9 @@ export const SAMPLE = {
     { date: '12 Oct', used: 61, elapsed: 54.96, over: true, note: 'so far' },
   ],
   memory: { usedCells: 142, swapCells: 5, usedLine: '25.5 of 36 GB (71%)', freeLine: '10.5 GB', swapLine: '0.9 GB', pressure: 'normal' },
-  mac: { cpu: 9, cpuLine: 'user 5%  system 4%  10 cores', gpu: 11, battery: 75, battery1: 'charging  47.6 W in  94 W adapter', battery2: 'full in 51 min  health normal  316 cycles' },
-  version: 'tokenpanda 0.1.15',
+  mac: { cpu: 9, cpuLine: 'user 5%  system 4%  10 cores', gpu: 11, battery: 75, battery1: 'charging  47.6 W in  94 W adapter', battery2: 'full in 51 min  health normal  316 cycles',
+    battery2Other: 'full in 51 min  health: see System Settings  316 cycles' },
+  version: 'tokenpanda 0.1.19',
 };
 
 // ---------------------------------------------------------------- the three tabs, assembled (6.15)
@@ -272,10 +334,10 @@ export function claudeTab() {
   return [...windowSection(s.weekly), blank, ...windowSection(s.five), blank, ...sessionRows(s.sessions), blank, ...tokens(0), blank,
     L([sp(' '), sp('Week over week', 'bold')]), ...s.weeks.map(week)];
 }
-export function macTab() {
+export function macTab(o = {}) {
   const s = SAMPLE, m = s.mac;
   return [...macBar('CPU', m.cpu, [m.cpuLine]), blank, ...macBar('GPU', m.gpu, ['device utilisation']), blank, L([sp(' '), sp('Memory', 'bold')]),
-    ...memGrid(s.memory), blank, ...macBar('Battery', m.battery, [m.battery1, m.battery2]), blank, L([sp(' '), sp('Processes by CPU', 'bold')]),
+    ...memGrid(s.memory), blank, ...macBar('Battery', m.battery, [m.battery1, o.healthOther ? m.battery2Other : m.battery2]), blank, L([sp(' '), sp('Processes by CPU', 'bold')]),
     ...s.rows.processes.map((r) => row(r))];
 }
 export function settingsTab(o = {}) {
@@ -287,10 +349,12 @@ export function settingsTab(o = {}) {
     ...cbRow('Keep the Mac awake while Claude works', true, ['a closed lid on battery still sleeps']),
     ...cbRow('also while a session waits for you', false, ['awake  2 sessions working'], { indent: '     ' }),
     ...cbRow('Reopen sessions after a restart', true, ['asks first, then opens each as it was started, and says when one ends on its own']),
+    L([sp('     '), P('Open sessions in Terminal ▾', 'text', { action: 'pick-reopen-app', role: 'button' })], { hover: true }),
     blank,
     ...actionRow('Remove the status line entry', 'puts back what statusLine held before'),
     blank,
-    L([sp(' '), P('Copy a problem report', 'text', { action: 'Copy a problem report' })], { hover: true }),
+    // a copy mark in front (0.1.19); VoiceOver reads the label without it
+    L([sp(' '), P('⧉ Copy a problem report', 'text', { action: 'Copy a problem report' })], { hover: true }),
     ...wrap('versions, switches and errors to paste into an issue or a mail, sends nothing', CELLS.popover + 1 - 5).map((x) => L([sp('     '), sp(x, 'dim')])),
     blank,
     L([sp(' '), sp('This app makes no network calls. Usage comes', 'dim')]),
@@ -301,7 +365,7 @@ export function settingsTab(o = {}) {
   ];
 }
 export function popover(tab = 0, o = {}) {
-  const body = tab === 0 ? claudeTab() : tab === 1 ? macTab() : settingsTab(o);
+  const body = tab === 0 ? claudeTab() : tab === 1 ? macTab(o) : settingsTab(o);
   return [...header(SAMPLE.header, tab, o.warn), blank, ...body, ...foot(tab)];
 }
 
@@ -337,6 +401,8 @@ export const banner = (title, body, time = 'now') => `<div class="tp-banner" rol
   <div class="tx"><b>${esc(title)}</b><p>${esc(body)}</p></div><time>${esc(time)}</time></div>`;
 
 SAMPLE.weeklyEarly = { title: 'Weekly (all models)', used: 2, elapsed: 1.79, over: false, reset: 'Resets Sun 18:00', countdown: 'in 6d 21h', status: 'On pace', projection: 'too early to project', allowance: '0.6% an hour left' };
+SAMPLE.fiveStale = { title: '5h window', used: 24, elapsed: 31.67, stale: true, reset: 'Resets 17:45', asOf: '13:05' };
+SAMPLE.weeklyLimit = { title: 'Weekly (all models)', used: 100, elapsed: 54.96, over: true, reset: 'Resets Sun 18:00', countdown: 'in 3d 3h', limitReached: 'Sun 18:00' };
 SAMPLE.fiveEarly = { title: '5h window', used: 3, elapsed: 43.33, over: false, reset: 'Resets 23:50', countdown: 'in 2h 50m', status: 'Ahead', projection: '7% by reset at this rate', allowance: '34% an hour left' };
 SAMPLE.items = {
   normal: { used: 45, label: 'Weekly 45% used, ahead, resets Sunday 18:00' },

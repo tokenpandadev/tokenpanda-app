@@ -13,9 +13,11 @@ export const Tabs = {
     item('Claude selected, a session feeds', one(T.header(S.header, 0))),
     item('Mac selected', one(T.header(S.header, 1))),
     item('with the Mac warning dot', one(T.header(S.header, 0, true))),
+    item('Mac selected, with the warning dot', one(T.header(S.header, 1, true))),
     item('Settings selected', one(T.header(S.header, 2))),
+    item('a press held on the selected tab', one(T.header(S.header, 0, false, { pressed: 0 }))),
     item('between sessions', one(T.header('As of 13:05, last Claude Code session', 0))),
-  ) + note('Line one is the updated line, dim. The rule in accent across the full width. The selected tab is inverted on the accent and bold; the others are text, white under the pointer.'),
+  ) + note('Line one is the updated line, dim. The rule in accent across the full width. The selected tab is inverted on the accent and bold; the others are text, white under the pointer. On the selected tab the warning dot takes warning-on-accent. A press shows the accent at a quarter, on the selected tab its ink at a quarter, until the button comes up.'),
 };
 
 export const SectionSwitch = {
@@ -42,17 +44,19 @@ export const WindowSection = {
     item('weekly, ahead', one(T.windowSection(S.weeklyAhead))),
     item('5h window, ahead', one(T.windowSection(S.five))),
     item('weekly, stale, as of 13:05', one(T.windowSection(S.weeklyStale))),
+    item('weekly at its limit', one(T.windowSection(S.weeklyLimit))),
     item('three hours into the week: too early to project', one([...T.windowSection(S.weeklyEarly), T.L([]), ...T.windowSection(S.fiveEarly)])),
-  ) + note('Before 5% of a window has passed, only Over pace projects; the other states say too early to project.'),
+  ) + note('Before 5% of a window has passed, only Over pace projects; the other states say too early to project. At 100% the pace lines give way to limit reached and the reset. A stale bar fills in the stale fill on its faint track.'),
 };
 
 export const OpenSessions = {
   name: 'Open sessions',
   render: () => demo(
-    item('two open sessions, hover a figure', one(T.sessionRows(S.sessions))),
+    item('two open sessions, hover either line of a session', one(T.sessionRows(S.sessions))),
+    item('the second session under the pointer, its tooltip open', one([T.L([]), T.L([]), ...T.sessionRows(S.sessions, { hoverRow: 1, tipOpen: true })])),
     item('before the first reply', one(T.sessionRows([{ name: 'workspace', model: 'Fable 5.1', waiting: true }]))),
     item('none open', one(T.sessionRows([]))),
-  ),
+  ) + note('A blank line between sessions. The name line and the bar line are one row: either one highlights both, and the tooltip takes the lines above the row, never the row itself.'),
 };
 
 export const Rows = {
@@ -62,7 +66,7 @@ export const Rows = {
     item('projects, 7 days, first row under the pointer, its tooltip open', one(T.tokens(1, { hoverRow: 0, tipOpen: true }))),
     item('sessions, today', one(T.tokens(2))),
     item('processes by CPU, a selected row', one(S.rows.processes.map((r, i) => T.row(r, { selected: i === 0 })))),
-  ) + note('Name column 14 cells, one space, a 24 cell plain bar in the family hue, two spaces, the figure right aligned in 5 cells. The chips under the rows are dim, in brackets.'),
+  ) + note('Name column 14 cells, one space, a 24 cell plain bar in the family hue, two spaces, the figure right aligned in 5 cells. The chips under the rows are dim, in brackets; the totals line (today, 7 days, 30 days) closes the section, dim.'),
 };
 
 export const Weeks = {
@@ -78,7 +82,8 @@ export const MemoryGrid = {
 export const MacBars = {
   name: 'Mac bars',
   render: () => demo(item('CPU, GPU, battery', one([...T.macBar('CPU', S.mac.cpu, [S.mac.cpuLine]), T.L([]), ...T.macBar('GPU', S.mac.gpu, ['device utilisation']), T.L([]),
-    ...T.macBar('Battery', S.mac.battery, [S.mac.battery1, S.mac.battery2])]))),
+    ...T.macBar('Battery', S.mac.battery, [S.mac.battery1, S.mac.battery2])])),
+    item('battery health macOS does not call normal', one(T.macBar('Battery', S.mac.battery, [S.mac.battery1, S.mac.battery2Other])))),
 };
 
 export const SettingsRows = {
@@ -87,7 +92,7 @@ export const SettingsRows = {
     item('off, on, click to toggle', one([...T.cbRow('Mac figures in the bar', false), ...T.cbRow('List price equivalent', true, ['tokens at list prices, not the plan price'])])),
     item('a link under a row', one(T.cbRow('Nudge at 80% and before the 5h end', true, [{ link: 'Notifications are off in System Settings' }]))),
     item('the settings tab, the nudge row under the pointer, the keyboard on the second row', one(T.settingsTab({ hover: true, focus: true }))),
-  ) + note('The bracket checkbox, a label after it, a dim explanation indented under the label. The focus ring is a 1 pt accent outline outside the control.'),
+  ) + note('The bracket checkbox, a label after it, a dim explanation indented under the label. The focus ring is a 1 pt accent outline outside the control. Under Reopen, the Open sessions in pop-up; Copy a problem report carries a copy mark.'),
 };
 
 export const Tooltip = {
@@ -95,9 +100,8 @@ export const Tooltip = {
     const r = S.rows.models[0];
     return demo(
       item('readout, open', one([T.L([]), T.L([]), T.row(r, { tipOpen: true })])),
-      item('session figure, left aligned', one([T.L([]), T.L([]), T.L([T.P(' '), T.barPiece(T.bar(24, 41, null, { hue: 'magenta', plain: true })), T.P('  '),
-        T.P('405.6k of 1M  41%', 'text', { tip: S.sessions[0].tip, tipLeft: true, open: true })])])),
-    ) + note('The box ground, text in the default colour, one cell of padding each side, above the figure.');
+      item('session figure, left aligned, above its row', one([T.L([]), T.L([]), ...T.sessionRows(S.sessions.slice(0, 1), { hoverRow: 0, tipOpen: true }).slice(1)])),
+    ) + note('The box ground, text in the default colour, one cell of padding each side, above the row. A tooltip wider than the panel breaks at its double spaces.');
   },
 };
 
