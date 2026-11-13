@@ -141,7 +141,18 @@ struct TokensSyncTests {
 
     /// The chrome tokens are the stage of the style guide: docs/docs.css draws the strips and the banner with them.
     @Test func chromeIsTheStyleGuidesStage() throws {
-        let css = try String(contentsOf: Self.root.appendingPathComponent("docs/docs.css"), encoding: .utf8)
+        var css = try String(contentsOf: Self.root.appendingPathComponent("docs/docs.css"), encoding: .utf8)
+        // the file names each colour and type value once in :root (site rules D1, D2): read the rules with the values
+        // put back, so the check compares values, not how the file spells them
+        let def = try Regex(#"^\s*(--(?:c|fs|lh|fw|ls)-[A-Za-z0-9_-]+):\s*([^;]+);"#).anchorsMatchLineEndings()
+        var values: [(String, String)] = []
+        for m in css.matches(of: def) {
+            if let n = m.output[1].substring, let v = m.output[2].substring { values.append((String(n), String(v))) }
+        }
+        #expect(!values.isEmpty)
+        for (name, value) in values.sorted(by: { $0.0.count > $1.0.count }) {
+            css = css.replacingOccurrences(of: "var(\(name))", with: value)
+        }
         func rgba(_ c: RGBA) -> String {
             let a = String(format: "%g", c.a).replacingOccurrences(of: "0.", with: ".")
             return "rgba(\(Int((c.r * 255).rounded())),\(Int((c.g * 255).rounded())),\(Int((c.b * 255).rounded())),\(a))"
