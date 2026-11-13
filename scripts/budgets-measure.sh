@@ -14,10 +14,14 @@ mkdir -p "$S/home" "$S/tmp" "$S/build"
 python3 -I scripts/transcript-load.py "$S/home" || exit 2        # 863 files, about 150,000 assistant lines
 swift build --build-tests -c release -Xswiftc -enable-testing -Xswiftc -DDEBUG --scratch-path "$S/build" 2>&1 | tail -3
 dirty=$(git status --porcelain -- Sources Package.swift | wc -l | tr -d ' ')
+# cfprefsd ignores CFFIXED_USER_HOME (lesson 2026-11-03): the real preferences are read before and after and must match
+prefs_before=$(defaults read dev.tokenpanda.app 2>/dev/null | shasum)
 env -u CLAUDE_CONFIG_DIR CFFIXED_USER_HOME="$S/home" TMPDIR="$S/tmp/" \
   TP_BUDGET_LOG="$LOG" TP_BUDGET_HEAVY_HOME="$S/home" TP_BUDGET_COMMIT=$(git rev-parse --short HEAD) \
   TP_BUDGET_DIRTY="$dirty changed files under Sources and Package.swift at the start" \
   TP_BUDGET_LOAD_START="$(sysctl -n vm.loadavg)" TP_BUDGET_BUILD="release build (-c release, optimised; -DDEBUG only so the test target compiles with its Fixtures)" \
   perl -e 'alarm 900; exec @ARGV' swift test --skip-build -c release -Xswiftc -enable-testing -Xswiftc -DDEBUG --scratch-path "$S/build" --filter ViewSwitchBenchTests 2>&1 | tail -15
 print "load average at end $(sysctl -n vm.loadavg)" >> "$LOG"
+prefs_after=$(defaults read dev.tokenpanda.app 2>/dev/null | shasum)
+[ "$prefs_before" = "$prefs_after" ] || { print "the real preferences of dev.tokenpanda.app changed during the run"; exit 1; }
 [ "${2:-}" ] || rm -rf "$S"
