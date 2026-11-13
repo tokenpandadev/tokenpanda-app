@@ -1,0 +1,19 @@
+{
+  "about": "Which files make which screen, for the release gate's visual checks (visual-review-current, visual-full-look). The panel's three tabs are drawn by LineView from the lines Grammar builds out of ScreenBuilder's views; the menu bar item is drawn by ItemImage. A change to a shared file counts for every screen. The hidden icon dialog and the notifications are drawn by macOS and have no screen here.",
+  "screens": {
+    "Claude tab": ["Sources/Text/Grammar.swift", "Sources/UI/ScreenBuilder.swift"],
+    "Mac tab": ["Sources/Text/Grammar.swift", "Sources/UI/ScreenBuilder.swift"],
+    "Settings tab": ["Sources/Text/Grammar.swift", "Sources/UI/ScreenBuilder.swift", "Sources/Text/TerminalApp.swift"],
+    "Menu bar item": ["Sources/UI/ItemImage.swift", "Sources/UI/ScreenBuilder.swift"]
+  },
+  "shared": [
+    "Sources/UI/LineView.swift",
+    "Sources/UI/UITokens.swift",
+    "Sources/UI/PanelTab.swift",
+    "Sources/Text/Tokens.swift",
+    "Sources/Text/Line.swift",
+    "Sources/Text/Bar.swift",
+    "Sources/Text/Cells.swift",
+    "Sources/Text/Screen.swift"
+  ]
+}

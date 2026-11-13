@@ -1,0 +1,38 @@
+# Edges
+
+Each edge of method 4.5 and each edge found in the code, with the automated tests that cover it. Every test runs in every `swift test`, so each edge is checked every round. All tests work in throwaway folders under TestTemp.root, never in the real home.
+
+| Edge | Test | File |
+|---|---|---|
+| Empty data: no transcripts, no feed yet, no open session, no records | `noTranscriptsLeavesOutWeekOverWeek`, `emptyAndErrorTextsNameTheFoldersLookedIn`, `emptyAndAllInTheFuture`, `firstCallSaysWaitingForTheFirstReply` | PanelFitTests.swift, AggregatorOnePassTests.swift, AccessTests.swift |
+| Very large data: 10,000 and 50,000 transcript records, a feed file over 1 MB, a transcript line over the limit, a huge tool answer | `transcriptStoreReads10000LinesThenOnlyTheNewOnes`, `transcriptStoreReads50000LinesAcrossFiveHundredFiles`, `aggregatorMatchesTheReferenceAt50000Records`, `snapshotFilesOverOneMegabyteAreSkipped`, `aTranscriptLineOverTheLimitIsSkippedTheNextOneCounts`, `aHugeAnswerIsNotParsed` | GrowthTests.swift, HardeningTests.swift, BatteryHealthTests.swift |
+| Very many open sessions: 10,000 at once | `thePanelShowsFiveOf10000OpenSessionsAndEveryLineFits` | GrowthTests.swift |
+| A long run of days: fourteen days of scans, sessions coming and going, two weekly resets | `feedLongRunOverFourteenDaysKeepsTheFolderAndRecordsBounded` | GrowthTests.swift |
+| No optional tools installed: the app needs none; the one tool it runs (system_profiler, for the battery) missing or no battery gives no battery line and no error | `aMissingToolGivesNothing`, `aMacWithoutABatteryNeverRunsTheTool` | BatteryHealthTests.swift |
+| A tool that hangs, floods its output or ignores the stop signal | `aHungToolIsStopped`, `aFloodIsCutOff`, `aToolIgnoringTheStopSignalIsKilled` | BatteryHealthTests.swift |
+| Files moved away and back: the sessions folder renamed away and back, or deleted and made again | `theSessionsFolderMovedAwayAndBackIsReadAgain`, `theFolderWatchSurvivesTheFolderBeingDeletedAndMadeAgain` | EdgeTests.swift, FeedCacheTests.swift |
+| Missing files and folders: no sessions folder, a settings folder made after launch, the hook script deleted | `aMissingFolderIsTriedLessAndLessOften`, `aSettingsFolderMadeAfterLaunchBecomesATranscriptRoot`, `afterAZapTheStatusSaysTheScriptIsGoneAndInstallPutsItBack` | FeedCacheTests.swift, ReopenFixTests.swift, AccessTests.swift |
+| Two writers at the same second: two sessions write their feed files in one second | `twoWritersAtTheSameSecondMergeToTheHighestFigure`, `weeklyTakesTheHighestFigureWhicheverFileIsNewest` | EdgeTests.swift, WindowsTests.swift |
+| Two copies running on one data folder | `twoCopiesOnOneDataFolderKeepLimitsJSONWhole` | EdgeTests.swift |
+| Midnight: the app open across midnight | `theTokenRowsSurviveMidnightWithoutANewTranscriptLine` | TranscriptsTests.swift |
+| Weekly reset and week change, with idle sessions still writing the old figure | `weeklyResetWithIdleSessionsWaitsForTheNextReply`, `theWeekAndMonthRowsDropARecordAtTheirEdgeWithoutANewLine`, `aSundayEveningResetLabelsTheNewWeekByItsMonday` | WindowsTests.swift, TranscriptsTests.swift, AccessTests.swift |
+| Mid-week reset: Claude resets the limit inside the week without moving the reset time | `aLowerReplyInsideTheWeekWinsAndIdleFilesCannotRaiseItAgain`, `aHigherReplyStillOnlyRaisesAndTheNextWeekStartsClean` | FreeResetTests.swift |
+| Time zones, and a time zone change while the app is open | `aTimeZoneChangeWhileOpenDrawsTheResetInTheNewZone`, `sameAsTheOldWayOnRandomRecords`, `procStartIsReadAsUTC` | EdgeTests.swift, AggregatorOnePassTests.swift, LaunchTests.swift |
+| Daylight saving: a window across the clock change | `dSTWindowCountsRealHours`, `theWindowEdgesAreLengthsOfTimeAcrossSummerTime` | PaceTests.swift, TranscriptsTests.swift |
+| The clock ran ahead, or was set back | `aLimitsFileFromAClockThatRanAheadIsStaleAndTakesTheNewestFile`, `pacerTreatsAClockStepBackAsQuiet`, `settingTheClockDoesNotBringAReadForward` | WindowsTests.swift, FeedCacheTests.swift, BatteryHealthTests.swift |
+| Sleep and wake: eight hours asleep with a session open | `aScanAfterSleepDropsTheOldFilesAndKeepsTheLimits` | EdgeTests.swift |
+| A screen removed: the item on no screen, or a screen too small for the panel | `theNotchFollowsTheScreenThatHoldsTheItem`, `thePanelIsNeverTallerThanTheScreen` | AccessTests.swift |
+| A crash in the middle of a write: a hook run stopped between its write and its move leaves a .tmp file; a transcript line half written | `scanDeletesTmpFilesACancelledHookLeft`, `hookScriptDeletesFilesOfSessionsThatStoppedWriting`, `incrementalReadKeepsOffsetsAndRereadsAShrunkFile` | AccessTests.swift, FeedTests.swift, TranscriptsTests.swift |
+| A full disk: a write that fails returns or shows its error and leaves the entry as it was (the tests make the write fail with a folder in the file's place, not a real full disk) | `recordsThatCannotBeWrittenReturnTheError`, `aRemoveScriptThatCannotBeWrittenIsReported`, `aZapThatCannotWriteSaysTheEntryIsStillThereAndFails` | HardeningTests.swift, SettingsBytesTests.swift |
+| A source file in a changed or broken format: garbage, a renamed rate_limits field (rate_limits unreadable), a percent as text, a broken settings.json, stored records out of range | `garbageIsNil`, `aRenamedRateLimitFieldSaysTheFormatChanged`, `aRenamedResetOrAPercentAsTextSaysTheFormatChanged`, `aBrokenSettingsFileSaysItIsNotValidJSON`, `storedLimitsAndWeeksOutOfRangeAreDropped` | FeedTests.swift, WindowsTests.swift, HardeningTests.swift |
+| Numbers out of range in the feed or a transcript | `feedNumbersOutOfRangeAreIgnoredNotTrapped`, `transcriptCountsNearIntMaxNeitherTrapNorCount` | HardeningTests.swift |
+| A file that is not a regular file (a FIFO, a link) where a file is read | `sessionFilesAreSizeCheckedBeforeTheyAreRead`, `transcriptPathIsOpenedOnlyWhenItIsARegularFile` | HardeningTests.swift |
+| Very long text: long names, long tooltips, long figures | `aLongTooltipBreaksOverLinesInsteadOfBeingCut`, `sessionNameAndModelAlwaysFitOneLine`, `noLineOfAnyFixtureOrStressInputPassesThePanel` | AccessTests.swift, PanelFitTests.swift |
+| Emoji and wide characters in names | `wideCharactersAndEmojiTakeTwoCells`, `keycapsAndEmojiStyleSymbolsTakeTwoCells` | PanelFitTests.swift, SettingsBytesTests.swift |
+| Right to left text (Hebrew, Arabic) in the user's own data | `rightToLeftTextInTheUsersDataFitsAndStaysWhole` | EdgeTests.swift |
+| Reopen after a crash of the Mac or a restart: the sessions open before are offered again, and the record survives a relaunch while the offer is open | `offeredOnlyAfterABoot`, `roundTripsOwnerOnly`, `theRecordStaysWhileTheRestartOfferIsUnanswered` | RestoreTests.swift, ReopenFixTests.swift |
+| Account switch: a second account signs in, or two are open at once | `anAccountSwitchWithAnEarlierResetTakesTheNewWindow`, `anAccountSwitchWithALaterResetIsNotUnknown`, `twoAccountsOnOneMacStayStable` | WindowsTests.swift |
+| An API key after subscription use: replies with no plan windows | `anAPIKeyAfterSubscriptionUseShowsNoPlanLimits`, `aReplyWithNoWindowsAtAllShowsNoPlanLimits` | WindowsTests.swift |
+| settings.json is a link into a dotfiles folder, or a link to a file not made yet | `installAndRemoveWriteThroughALinkedSettingsFile`, `aDanglingLinkStaysALinkAfterRemoveInTheAppAndInTheScript` | HardeningTests.swift, AccessTests.swift |
+| A transcript folder reached twice through a link | `xdgLinkToDotClaudeIsReadOnce`, `aBackupCopyOfTheSettingsFolderIsNotReadForTranscripts` | TranscriptsTests.swift, SettingsBytesTests.swift |
+| A process id reused by another process | `aReusedPidIsNotTheSession` | LaunchTests.swift |
