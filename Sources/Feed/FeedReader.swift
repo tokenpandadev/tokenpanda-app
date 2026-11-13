@@ -4,7 +4,7 @@ import Foundation
 import Pace
 
 /// The keys Limits.Record decodes, the same names its synthesized encoding writes. At file level: types nest one deep.
-enum LimitsRecordKey: String, CodingKey { case used, resetsAt, previousResetsAt, contradicts, retired }
+enum LimitsRecordKey: String, CodingKey { case used, resetsAt, previousResetsAt, contradicts, retired, lowered }
 
 /// The last limits the feed carried, kept so the figures survive the per session files being dropped.
 /// Only the windows and the snapshot time: no path, no model, no session id.
@@ -15,8 +15,12 @@ public struct Limits: Sendable, Equatable, Codable {
         public var previousResetsAt: Date?   // the reset before this one, for the length check
         public var contradicts: Bool         // a consecutive reset closer than the key's length: unknown window
         public var retired: Bool             // absent from every file of the last scan that carried limits
-        public init(used: Double, resetsAt: Date, previousResetsAt: Date? = nil, contradicts: Bool = false, retired: Bool = false) {
+        /// A fresh reply lowered the figure inside this window (a limit reset Claude granted mid-week): from then on only
+        /// fresh replies move it, since idle sessions keep repeating the figure from before the reset.
+        public var lowered: Bool
+        public init(used: Double, resetsAt: Date, previousResetsAt: Date? = nil, contradicts: Bool = false, retired: Bool = false, lowered: Bool = false) {
             self.used = used; self.resetsAt = resetsAt; self.previousResetsAt = previousResetsAt; self.contradicts = contradicts; self.retired = retired
+            self.lowered = lowered
         }
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: LimitsRecordKey.self)
@@ -30,6 +34,7 @@ public struct Limits: Sendable, Equatable, Codable {
             previousResetsAt = try c.decodeIfPresent(Date.self, forKey: .previousResetsAt)
             contradicts = try c.decodeIfPresent(Bool.self, forKey: .contradicts) ?? false
             retired = try c.decodeIfPresent(Bool.self, forKey: .retired) ?? false
+            lowered = try c.decodeIfPresent(Bool.self, forKey: .lowered) ?? false
         }
     }
     public var windows: [String: Record]
@@ -63,7 +68,9 @@ public struct Limits: Sendable, Equatable, Codable {
 
     /// Applies the merged rate_limits of one scan (or one feed). Per key the latest reset wins, and inside one reset the
     /// highest percentage, the stored one included: the server's figure only rises within a window, lower ones are older
-    /// cached replies. A new reset that follows a stored window which had already passed is the next window of the same
+    /// cached replies. One exception: Claude can reset a limit mid-week without moving its reset time. `replies` are the
+    /// merged windows of the files whose session replied in this scan; a reply lower than the stored figure inside the
+    /// same reset is that reset, and it wins. From then on, until the reset time moves, only replies move the figure. A new reset that follows a stored window which had already passed is the next window of the same
     /// account and is checked against the key's length. A reset that moves while the stored window still runs, earlier or
     /// later, is another account (/login, or two accounts open at once): it replaces the record without the check.
     /// A stored key the scan does not carry is retired, not deleted. `repliedAt` is the time of the newest reply in this
@@ -73,7 +80,8 @@ public struct Limits: Sendable, Equatable, Codable {
     /// only a reply with none at all makes the limits planless.
     /// `at` is the newest file time of the feeds applied. The record's time (asOf) becomes `repliedAt`; without a reply
     /// it stays, unless it lies after `at` (the clock was ahead when it was written), when the file time replaces it.
-    public mutating func apply(_ rateLimits: [String: LimitWindow], at: Date, repliedAt: Date? = nil, carriedWindows: Bool? = nil) {
+    public mutating func apply(_ rateLimits: [String: LimitWindow], at: Date, repliedAt: Date? = nil, carriedWindows: Bool? = nil,
+                               replies: [String: LimitWindow] = [:]) {
         for (key, w) in rateLimits {
             hidden.remove(key)
             guard let old = windows[key] else {
@@ -90,8 +98,14 @@ public struct Limits: Sendable, Equatable, Codable {
                 }
                 rec.used = w.usedPercentage
                 rec.resetsAt = w.resetsAt
+                rec.lowered = false
             } else if w.resetsAt == old.resetsAt {
-                rec.used = max(old.used, w.usedPercentage)
+                if let fresh = replies[key], fresh.resetsAt == old.resetsAt, old.lowered || fresh.usedPercentage < old.used {
+                    rec.used = fresh.usedPercentage
+                    rec.lowered = true
+                } else if !old.lowered {
+                    rec.used = max(old.used, w.usedPercentage)
+                }
             } else {
                 // merge already took the latest reset of every file, so no file carries the stored window any more
                 rec = Record(used: w.usedPercentage, resetsAt: w.resetsAt)
@@ -190,6 +204,7 @@ public actor FeedReader {
         }
         var sessions: [OpenSession] = []
         var feeds: [[String: LimitWindow]] = []
+        var replyFeeds: [[String: LimitWindow]] = []   // the feeds of sessions that replied in this scan
         var newestLimits: Date? = nil
         var lastWrite: Date? = nil
         var repliedAt: Date? = nil
@@ -235,7 +250,10 @@ public actor FeedReader {
                 feeds.append(snap.rateLimits ?? [:])
                 if snap.rateLimitsCarriedWindows { carriedWindows = true }
                 if mtime > (newestLimits ?? .distantPast) { newestLimits = mtime }
-                if replied { repliedAt = max(repliedAt ?? mtime, mtime) }
+                if replied {
+                    repliedAt = max(repliedAt ?? mtime, mtime)
+                    if let rl = snap.rateLimits { replyFeeds.append(rl) }
+                }
             }
             nextFigures[snap.sessionId] = figures
             if OpenSessionsRule.isOpen(writtenAt: mtime, now: now) { sessions.append(OpenSession(snapshot: snap)) }
@@ -247,7 +265,8 @@ public actor FeedReader {
         let ahead = limits.map { OpenSessionsRule.isAhead($0.fedAt, now: now) || OpenSessionsRule.isAhead($0.asOf, now: now) } ?? false
         if let t = newestLimits, ahead || t > (limits?.fedAt ?? .distantPast) {
             var l = limits ?? Limits(asOf: t)
-            l.apply(Limits.merge(feeds, now: now), at: t, repliedAt: repliedAt, carriedWindows: carriedWindows)
+            l.apply(Limits.merge(feeds, now: now), at: t, repliedAt: repliedAt, carriedWindows: carriedWindows,
+                    replies: Limits.merge(replyFeeds, now: now))
             if l != limits {
                 limits = l
                 persistIfDue(now: now)
