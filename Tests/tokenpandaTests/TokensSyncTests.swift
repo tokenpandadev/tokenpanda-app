@@ -7,8 +7,8 @@ import AppKit
 @testable import UI
 
 /// The design system and the app hold one set of values. design/system/tokens.json is built by Style Dictionary into
-/// Generated/DesignTokens.swift; these tests hold the token file, the generated Swift, Tokens.swift and the panel
-/// measures against each other, so none of them can drift from the others.
+/// Sources/Text/DesignTokens.swift, and Tokens.swift, UITokens.swift and the panel measures take their values from it.
+/// These tests hold the token file against the generated Swift value by value, and the app's names against both.
 struct TokensSyncTests {
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
@@ -42,10 +42,12 @@ struct TokensSyncTests {
         }
     }
 
-    /// Reads Tokens.swift itself, so a colour added to the app without the token file fails here.
+    /// Reads Tokens.swift itself, so a colour added to the app without the token file fails here, and so does a colour
+    /// typed as a literal there instead of taken from DesignTokens.
     @Test func tokensSwiftHasNoTokenTheSystemLacks() throws {
         let src = try String(contentsOf: Self.root.appendingPathComponent("Sources/Text/Tokens.swift"), encoding: .utf8)
-        let rx = try NSRegularExpression(pattern: #"public static let (\w+) = RGBA\("#)
+        #expect(src.range(of: #"RGBA\((?:hex: *0x|r: *\d)"#, options: .regularExpression) == nil, "Tokens.swift types a colour; take it from DesignTokens")
+        let rx = try NSRegularExpression(pattern: #"public static let (\w+) = (?:RGBA\(|DesignTokens\.)"#)
         let names = rx.matches(in: src, range: NSRange(src.startIndex..., in: src)).compactMap { Range($0.range(at: 1), in: src).map { String(src[$0]) } }
         #expect(names.count >= Self.app.count)
         for n in names {
@@ -71,11 +73,33 @@ struct TokensSyncTests {
                 #expect(table[Self.swiftName(key)] == RGBA(hex: rgb, alpha: alpha), "\(mode) \(key)")
             }
         }
-        let size = try #require(json["size"] as? [String: Any])
-        #expect(Self.number(size["panel-width"]) == DesignTokens.Size.panelWidth)
-        #expect(Self.number(size["line"]) == DesignTokens.Size.line)
-        let cells = try #require(json["cells"] as? [String: Any])
-        #expect((cells["popover"] as? [String: Any])?["$value"] as? Int == DesignTokens.Cells.popover)
+        // every number and chrome colour: the token file's value is the generated one, and no token is left out
+        let S = DesignTokens.Size.self, N = DesignTokens.Cells.self, F = DesignTokens.Font.self, C = DesignTokens.Chrome.self
+        let groups: [(String, [String: Any])] = [
+            ("size", ["panelWidth": S.panelWidth, "line": S.line, "padTop": S.padTop, "padSide": S.padSide, "padBottom": S.padBottom,
+                      "screenMargin": S.screenMargin, "panelMinimum": S.panelMinimum, "focusRing": S.focusRing, "focusOffset": S.focusOffset,
+                      "tipGap": S.tipGap, "itemHeight": S.itemHeight, "itemGap": S.itemGap, "itemCell": S.itemCell]),
+            ("cells", ["popover": N.popover, "barWindow": N.barWindow, "barRow": N.barRow, "barWeek": N.barWeek, "nameColumn": N.nameColumn,
+                       "figureColumn": N.figureColumn, "memoryColumns": N.memoryColumns, "memoryRows": N.memoryRows]),
+            ("chrome", ["menubarDarkGround": C.menubarDarkGround, "menubarDarkInk": C.menubarDarkInk, "menubarLightGround": C.menubarLightGround,
+                        "menubarLightInk": C.menubarLightInk, "itemStaleOpacity": C.itemStaleOpacity, "bannerGround": C.bannerGround,
+                        "bannerEdge": C.bannerEdge, "bannerTitle": C.bannerTitle, "bannerBody": C.bannerBody, "bannerTime": C.bannerTime,
+                        "bannerWidth": C.bannerWidth, "bannerRadius": C.bannerRadius, "bannerLine": C.bannerLine]),
+        ]
+        for (name, table) in groups {
+            let group = try #require(json[name] as? [String: Any]).filter { !$0.key.hasPrefix("$") }
+            #expect(group.count == table.count, "\(name) count")
+            for (key, entry) in group {
+                let generated = try #require(table[Self.swiftName(key)], "\(name).\(key) is not in DesignTokens")
+                #expect(Self.same(entry, generated), "\(name).\(key)")
+            }
+        }
+        let font = try #require(json["font"] as? [String: Any])
+        let fontSize = try #require(font["size"] as? [String: Any]), weight = try #require(font["weight"] as? [String: Any])
+        #expect(fontSize.count == 3 && weight.count == 3)
+        #expect(Self.number(fontSize["body"]) == F.sizeBody && Self.number(fontSize["item"]) == F.sizeItem && Self.number(fontSize["time"]) == F.sizeTime)
+        #expect(Self.same(weight["regular"] as Any, F.weightRegular) && Self.same(weight["bold"] as Any, F.weightBold)
+                && Self.same(weight["semibold"] as Any, F.weightSemibold))
     }
 
     @Test @MainActor func panelMeasuresAreTheViewsOwn() throws {
@@ -142,6 +166,17 @@ struct TokensSyncTests {
         let k = key.hasPrefix("hue-") ? String(key.dropFirst(4)) : key
         let parts = k.split(separator: "-").map(String.init)
         return parts.enumerated().map { $0.offset == 0 ? $0.element : $0.element.prefix(1).uppercased() + $0.element.dropFirst() }.joined()
+    }
+
+    /// Whether a token's $value (a colour, a dimension or a plain number) is the generated value.
+    static func same(_ entry: Any, _ generated: Any) -> Bool {
+        guard let value = (entry as? [String: Any])?["$value"] else { return false }
+        if let colour = value as? [String: Any], let hexString = colour["hex"] as? String, let rgb = UInt32(hexString.dropFirst(), radix: 16) {
+            return generated as? RGBA == RGBA(hex: rgb, alpha: (colour["alpha"] as? Double) ?? 1)
+        }
+        let n = number(entry) ?? (value as? Double)
+        if let i = generated as? Int { return n == Double(i) }
+        return n != nil && n == generated as? Double
     }
 
     static func number(_ entry: Any?) -> Double? {

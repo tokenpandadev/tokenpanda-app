@@ -4,14 +4,14 @@ The panel's design in code: one token file, a Storybook of the parts and flows, 
 
 ## What is where
 
-- `tokens.json`: every value, in W3C DTCG format. Colour has two modes. Dark is the table in `Sources/Text/Tokens.swift`; light is its partner from `Tokens.light`, plus `tintLight` and `stageLight`. It also holds the panel measures of `LineView`, `PanelSize` and `Grammar`.
+- `tokens.json`: every value, in W3C DTCG format, and the one place each is defined. Colour has two modes. Dark is the table in `Sources/Text/Tokens.swift`; light is its partner from `Tokens.light`, plus `tintLight` and `stageLight`. It also holds the panel measures of `LineView`, `PanelSize`, `Grammar` and `ItemImage`.
 - `style-dictionary.config.js`: builds three files from `tokens.json`:
   - `build/css/tokens.css`: CSS variables `--tp-*`, dark and light under `[data-theme]`
   - `build/json/tokens.json`: a flat list for the Storybook pages
-  - `../../Tests/tokenpandaTests/Generated/DesignTokens.swift`: the tokens as Swift, compiled into the tests only
+  - `../../Sources/Text/DesignTokens.swift`: the tokens as Swift, part of the app's Text module. `Tokens.swift`, `UITokens.swift`, `Grammar`, `LineView`, `PanelSize` and `ItemImage` take their values from it and keep their own names
 
   `build/` is gitignored; the generated Swift is committed.
-- `Tests/tokenpandaTests/TokensSyncTests.swift`: holds `tokens.json`, the generated Swift, `Tokens.swift` and the panel measures against each other. It reads `Tokens.swift`, so a colour added there and not to the token file fails the test, and so does the other way round.
+- `Tests/tokenpandaTests/TokensSyncTests.swift`: holds `tokens.json` against the generated Swift value by value, and the app's names against both. It reads `Tokens.swift`, so a colour added there and not to the token file fails the test, and so does a colour typed there as a literal.
 - `src/panel.js`, `src/panel.css`: the line grammar (bars, rows, tabs, chips, weeks, memory grid, settings rows, tooltip), drawn in HTML from the token variables. It uses the sample data of `Sources/UI/Fixtures.swift`.
 - `src/mermaid-theme.js`: themes the flows in `../wireframes/flows/*.mmd` from the tokens.
 - `stories/`: the Storybook pages.
@@ -29,7 +29,7 @@ From this folder (`npm ci --offline` installs from the npm cache; the versions a
 
 ```sh
 npm ci --offline
-npm run tokens            # tokens.json to CSS, JSON and the test Swift
+npm run tokens            # tokens.json to CSS, JSON and the app's Swift
 npm run build-storybook   # static output in storybook-static/ (gitignored)
 npm run storybook         # dev server on 127.0.0.1:6007
 ```
@@ -46,7 +46,7 @@ After a deliberate change to the look, write the references anew and look at eve
 TP_RECORD_SNAPSHOTS=1 swift test --filter PanelSnapshotTests
 ```
 
-To change a value, edit `tokens.json`, run `npm run tokens`, then make the same change in `Tokens.swift` or the view. The sync test fails until all three agree.
+To change a value, edit `tokens.json` and run `npm run tokens`; the app takes the new value from `Sources/Text/DesignTokens.swift`. The sync test fails while the two disagree.
 
 ## Dependency advisories
 

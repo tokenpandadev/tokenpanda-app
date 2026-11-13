@@ -10,10 +10,10 @@ import Text
 /// x x (weekly) or - - (5h). The semibold figure carries over pace.
 public enum ItemImage {
     // nonisolated: NSImage and NSFont are usable off the main actor; the item is also drawn by the snapshot flag
-    public static let height: CGFloat = 22
-    public static let gap: CGFloat = 5
+    public static let height = CGFloat(DesignTokens.Size.itemHeight)
+    public static let gap = CGFloat(DesignTokens.Size.itemGap)
     /// Side of one panda pixel in points; seven of them make the mark.
-    static let cell: CGFloat = 2
+    static let cell = CGFloat(DesignTokens.Size.itemCell)
     static var glyphFont: NSFont { NSFont.monospacedSystemFont(ofSize: UITokens.itemGlyphSize, weight: .regular) }
 
     /// The panda, row by row from the top: ears, head, the eye patches and the nose left open. Same grid as the app icon.

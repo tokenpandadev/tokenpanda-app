@@ -8,8 +8,8 @@ import Text
 /// How tall the panel is: as tall as its lines, at most the visible height of the screen less 60 pt (the arrow, the gap
 /// under the menu bar and a margin at the bottom), never under 200 pt. Without a screen, the lines' height.
 public enum PanelSize {
-    public static let margin: CGFloat = 60
-    public static let minimum: CGFloat = 200
+    public static let margin = CGFloat(DesignTokens.Size.screenMargin)
+    public static let minimum = CGFloat(DesignTokens.Size.panelMinimum)
     public static func height(content: CGFloat, visible: CGFloat?) -> CGFloat {
         guard let visible else { return content }
         return min(content, max(minimum, visible - margin))
@@ -81,11 +81,11 @@ final class PanelElement: NSAccessibilityElement {
 /// right; Space and Return press the focused one. The focus ring is the style guide's: a 1 pt accent outline, 1 pt out.
 @MainActor
 public final class LineView: NSView {
-    public static let lineHeight: CGFloat = 16
-    public static let width: CGFloat = 380
-    public let padTop: CGFloat = 12
-    public let padSide: CGFloat = 10
-    public let padBottom: CGFloat = 10
+    public static let lineHeight = CGFloat(DesignTokens.Size.line)
+    public static let width = CGFloat(DesignTokens.Size.panelWidth)
+    public let padTop = CGFloat(DesignTokens.Size.padTop)
+    public let padSide = CGFloat(DesignTokens.Size.padSide)
+    public let padBottom = CGFloat(DesignTokens.Size.padBottom)
 
     public var lines: [Line] = [] {
         didSet { hoverLine = nil; hoverTip = nil; rebuildHits(); needsDisplay = true; window?.invalidateCursorRects(for: self) }

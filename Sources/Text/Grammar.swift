@@ -86,12 +86,12 @@ public enum Grammar {
         if let itemScreen { return itemScreen }
         return anyScreen ? nil : false
     }
-    public static let popCells = 47      // content cells in the 380 pt popover at SF Mono 12
-    public static let popBar = 36        // the window bar
-    public static let rowBar = 24
-    public static let weekBar = 20
-    public static let memCols = 20
-    public static let memRows = 10
+    public static let popCells = DesignTokens.Cells.popover      // content cells in the 380 pt popover at SF Mono 12
+    public static let popBar = DesignTokens.Cells.barWindow        // the window bar
+    public static let rowBar = DesignTokens.Cells.barRow
+    public static let weekBar = DesignTokens.Cells.barWeek
+    public static let memCols = DesignTokens.Cells.memoryColumns
+    public static let memRows = DesignTokens.Cells.memoryRows
 
     static let blank = Line()
     static func L(_ pieces: Piece...) -> Line { Line(pieces) }
@@ -304,16 +304,17 @@ public enum Grammar {
 
     /// The figure column of a list: five cells, wider when a figure needs it ("10.00B", "1000%"), never wider than 20.
     public static func figureCells(_ list: [RowView]) -> Int {
-        min(20, max(5, list.map { Cells.width($0.figure) }.max() ?? 5))
+        let least = DesignTokens.Cells.figureColumn
+        return min(20, max(least, list.map { Cells.width($0.figure) }.max() ?? least))
     }
 
     // 6.5 table row
     /// figureCells: the list's figure column; the bar gives up the cells a wider column takes, so the row stays in the panel.
-    public static func row(_ r: RowView, figureCells fw: Int = 5) -> Line {
-        let bar = Bar.render(width: rowBar - (fw - 5), used: Double(r.share), elapsed: nil, options: BarOptions(color: r.hue, plain: true))
+    public static func row(_ r: RowView, figureCells fw: Int = DesignTokens.Cells.figureColumn) -> Line {
+        let bar = Bar.render(width: rowBar - (fw - DesignTokens.Cells.figureColumn), used: Double(r.share), elapsed: nil, options: BarOptions(color: r.hue, plain: true))
         let fig = Piece(Format.rcol(Format.cut(r.figure, fw), fw), .text, tip: r.tip)
         // the readout is in the label, so it is not said a second time as help
-        return Line([sp(" "), sp(Format.col(r.name, 14)), sp(" "), .bar(bar), sp("  "), fig], hover: true,
+        return Line([sp(" "), sp(Format.col(r.name, DesignTokens.Cells.nameColumn)), sp(" "), .bar(bar), sp("  "), fig], hover: true,
                     label: "\(r.name), " + Spoken.words(r.tip), help: "")
     }
 
