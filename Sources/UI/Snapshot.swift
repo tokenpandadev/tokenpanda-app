@@ -34,7 +34,7 @@ public enum SnapshotWriter {
     public static func writeItem(_ st: ItemState, to url: URL) throws {
         let image = ItemImage.make(st)
         let strip = StripView(image: image, stale: st.stale)
-        guard let data = png(of: strip, size: NSSize(width: image.size.width + 24, height: 24)) else { return }
+        guard let data = png(of: strip, size: NSSize(width: image.size.width + 2 * UITokens.stripInsetX, height: UITokens.stripHeight)) else { return }
         try data.write(to: url)
     }
 
@@ -45,7 +45,7 @@ public enum SnapshotWriter {
         required init?(coder: NSCoder) { fatalError() }
         override var isFlipped: Bool { true }
         override func draw(_ dirtyRect: NSRect) {
-            NSColor(srgbRed: 28 / 255, green: 30 / 255, blue: 38 / 255, alpha: 1).setFill(); bounds.fill()
+            UITokens.stripGround.setFill(); bounds.fill()
             // a template image on a dark bar is drawn white by the OS; here by hand
             let tinted = NSImage(size: image.size, flipped: false) { rect in
                 NSColor.white.set()
@@ -53,7 +53,7 @@ public enum SnapshotWriter {
                 rect.fill(using: .sourceIn)
                 return true
             }
-            tinted.draw(in: NSRect(x: 12, y: 1, width: image.size.width, height: image.size.height), from: .zero, operation: .sourceOver,
+            tinted.draw(in: NSRect(x: UITokens.stripInsetX, y: UITokens.stripInsetY, width: image.size.width, height: image.size.height), from: .zero, operation: .sourceOver,
                         fraction: stale ? 0.5 : 0.92, respectFlipped: true, hints: nil)
         }
     }

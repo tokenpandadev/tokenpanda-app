@@ -61,7 +61,9 @@ struct FreeResetTests {
         try FileManager.default.createDirectory(at: dir.appendingPathComponent("sessions"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         func write(_ id: String, used: Int, tokens: Int, at time: Date) throws {
-            let json = #"{"session_id":"\#(id)","context_window":{"context_window_size":1000000,"current_usage":{"input_tokens":2,"output_tokens":\#(tokens),"cache_creation_input_tokens":0,"cache_read_input_tokens":0},"used_percentage":4},"cost":{"total_cost_usd":0.1},"rate_limits":{"seven_day":{"used_percentage":\#(used),"resets_at":\#(Int(reset.timeIntervalSince1970))}}}"#
+            let usage = #""current_usage":{"input_tokens":2,"output_tokens":\#(tokens),"cache_creation_input_tokens":0,"cache_read_input_tokens":0}"#
+            let limits = #""rate_limits":{"seven_day":{"used_percentage":\#(used),"resets_at":\#(Int(reset.timeIntervalSince1970))}}"#
+            let json = #"{"session_id":"\#(id)","context_window":{"context_window_size":1000000,\#(usage),"used_percentage":4},"cost":{"total_cost_usd":0.1},\#(limits)}"#
             let url = dir.appendingPathComponent("sessions/\(id).json"), tmp = dir.appendingPathComponent("sessions/\(id).json.tmp")
             try Data(json.utf8).write(to: tmp)
             try FileManager.default.setAttributes([.modificationDate: time], ofItemAtPath: tmp.path)

@@ -97,10 +97,10 @@ struct TokensSyncTests {
         // a table row: one space, the name column, one space, the bar, two spaces, the figure column
         let row = Grammar.row(RowView(name: "sample", hue: Tokens.blue, share: 50, figure: "1.2M", tip: "sample"))
         #expect(row.pieces.map(\.cells) == [1, DesignTokens.Cells.nameColumn, 1, DesignTokens.Cells.barRow, 2, DesignTokens.Cells.figureColumn])
-        // the focus ring and the tooltip gap are literals in the drawing code
+        // the focus ring's outset is a UI token; its line width and the tooltip gap are literals in the drawing code
+        #expect(Double(UITokens.focusRingOutset) == DesignTokens.Size.focusOffset)
         let draw = try String(contentsOf: Self.root.appendingPathComponent("Sources/UI/LineView.swift"), encoding: .utf8)
-        let o = Self.literal(DesignTokens.Size.focusOffset), w = Self.literal(DesignTokens.Size.focusRing), g = Self.literal(DesignTokens.Size.tipGap)
-        #expect(draw.contains("insetBy(dx: -\(o), dy: -\(o))"))
+        let w = Self.literal(DesignTokens.Size.focusRing), g = Self.literal(DesignTokens.Size.tipGap)
         #expect(draw.contains("path.lineWidth = \(w)"))
         // the gap between a tooltip and its row: the box ends that far short of its lines on the row's side (0.1.19)
         #expect(draw.contains("lineY(first + n) - \(g)"))
@@ -111,8 +111,8 @@ struct TokensSyncTests {
         #expect(Double(ItemImage.height) == DesignTokens.Size.itemHeight)
         #expect(Double(ItemImage.gap) == DesignTokens.Size.itemGap)
         #expect(Double(ItemImage.cell) == DesignTokens.Size.itemCell)
-        let src = try String(contentsOf: Self.root.appendingPathComponent("Sources/UI/ItemImage.swift"), encoding: .utf8)
-        #expect(src.contains("monospacedDigitSystemFont(ofSize: \(Self.literal(DesignTokens.Font.sizeItem)), weight: st.over ? .semibold : .regular)"))
+        #expect(Double(UITokens.itemDigitsSize) == DesignTokens.Font.sizeItem)
+        #expect(Double(UITokens.panelFontSize) == DesignTokens.Font.sizeBody)
     }
 
     /// The chrome tokens are the stage of the style guide: docs/docs.css draws the strips and the banner with them.

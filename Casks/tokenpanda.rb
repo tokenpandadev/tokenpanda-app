@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: 2026 tokenpanda
 # SPDX-License-Identifier: MIT
 # The cask for the tap repository tokenpandadev/homebrew-tap, copied there as Casks/tokenpanda.rb.
-# RELEASE_VERSION and RELEASE_SHA256 are set by the release: the version of the tag, and the SHA-256 in the
-# tokenpanda-<version>.zip.sha256 that .github/workflows/release.yml attaches to the draft (the zip CI built).
+# It mirrors the live tap cask: each release sets version to the tag and sha256 to the one in the
+# tokenpanda-<version>.zip.sha256 that .github/workflows/release.yml attaches to the draft (the zip CI built), here and in the tap.
 cask "tokenpanda" do
-  version "RELEASE_VERSION"
-  sha256 "RELEASE_SHA256"
+  version "0.1.19"
+  sha256 "3135f81ec777d598306c92ddcf5ecf24274731f58d73d791227825431eb5c1ea"
 
   url "https://github.com/tokenpandadev/tokenpanda-app/releases/download/v#{version}/tokenpanda-#{version}.zip"
   name "tokenpanda"

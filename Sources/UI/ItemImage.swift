@@ -14,7 +14,7 @@ public enum ItemImage {
     public static let gap: CGFloat = 5
     /// Side of one panda pixel in points; seven of them make the mark.
     static let cell: CGFloat = 2
-    static var glyphFont: NSFont { NSFont.monospacedSystemFont(ofSize: 12, weight: .regular) }
+    static var glyphFont: NSFont { NSFont.monospacedSystemFont(ofSize: UITokens.itemGlyphSize, weight: .regular) }
 
     /// The panda, row by row from the top: ears, head, the eye patches and the nose left open. Same grid as the app icon.
     static let panda = [
@@ -52,7 +52,7 @@ public enum ItemImage {
     }
 
     public static func make(_ st: ItemState) -> NSImage {
-        let digitsFont = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: st.over ? .semibold : .regular)
+        let digitsFont = NSFont.monospacedDigitSystemFont(ofSize: UITokens.itemDigitsSize, weight: st.over ? .semibold : .regular)
         let glyphFont = Self.glyphFont
         let black = NSColor.black
         let digits = st.used.map { NSAttributedString(string: "\($0)%", attributes: [.font: digitsFont, .foregroundColor: black]) }

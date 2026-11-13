@@ -117,8 +117,8 @@ public final class LineView: NSView {
         needsDisplay = true
     }
 
-    let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
-    let boldFont = NSFont.monospacedSystemFont(ofSize: 12, weight: .bold)
+    let font = NSFont.monospacedSystemFont(ofSize: UITokens.panelFontSize, weight: .regular)
+    let boldFont = NSFont.monospacedSystemFont(ofSize: UITokens.panelFontSize, weight: .bold)
     let cellWidth: CGFloat
     let baseline: CGFloat
     let barTop: CGFloat
@@ -166,9 +166,9 @@ public final class LineView: NSView {
             ruleTop = baseline - ruleRect.maxY
             ruleHeight = ruleRect.height
         } else {
-            ruleTop = barTop; ruleHeight = 1.5
+            ruleTop = barTop; ruleHeight = UITokens.ruleFallbackHeight
         }
-        super.init(frame: NSRect(x: 0, y: 0, width: LineView.width, height: 100))
+        super.init(frame: NSRect(x: 0, y: 0, width: LineView.width, height: UITokens.initialHeight))
         wantsLayer = false
         let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil)
         addTrackingArea(area)
@@ -575,7 +575,7 @@ public final class LineView: NSView {
         }
         if focusVisible, let f = focus, f < controls.count {
             // the style guide's ring: 1 pt accent outline, 1 pt outside the control
-            let r = controlRect(controls[f]).insetBy(dx: -1.5, dy: -1.5)
+            let r = controlRect(controls[f]).insetBy(dx: -UITokens.focusRingOutset, dy: -UITokens.focusRingOutset)
             Tokens.accent.ink(isLight).setStroke()
             let path = NSBezierPath(rect: r); path.lineWidth = 1; path.stroke()
         }
