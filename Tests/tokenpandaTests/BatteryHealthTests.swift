@@ -253,6 +253,18 @@ struct BatteryHealthTests {
         return (out, Date().timeIntervalSince(t))
     }
 
+    /// The baseline: the longest of three runs of a tool that answers at once, on this machine, in this test run. The
+    /// time limits below are measured against it, so a slow runner moves the baseline and not the verdict.
+    static let quick: TimeInterval = {
+        guard let t = try? tool("printf ok") else { return 0 }
+        return (0..<3).map { _ in run(t.path, answerSeconds: 5).1 }.max() ?? 0
+    }()
+    /// What a stop may take beyond the baseline: the 0.5 s answer limit, the 0.3 s stop wait, the kill and wide slack.
+    static let stopAllowance: TimeInterval = 4
+    /// A quit of a tool given a 20 s answer limit: done in well under half of it.
+    static let quitAllowance: TimeInterval = 9
+    static func stoppedInTime(_ took: TimeInterval) -> Bool { took < quick + stopAllowance }
+
     /// A tool stopped before its first line wrote no pid file: it is gone as well.
     static func gone(_ pidFile: String) -> Bool {
         guard let text = try? String(contentsOfFile: pidFile, encoding: .utf8),
@@ -276,7 +288,7 @@ struct BatteryHealthTests {
         let t = try Self.tool("exec sleep 300")
         let (out, took) = Self.run(t.path)
         #expect(out == nil)
-        #expect(took < 5)
+        #expect(Self.stoppedInTime(took))
         #expect(Self.gone(t.pidFile))
     }
 
@@ -284,7 +296,7 @@ struct BatteryHealthTests {
         let t = try Self.tool("trap '' TERM\nexec sleep 300")
         let (out, took) = Self.run(t.path)
         #expect(out == nil)
-        #expect(took < 5)
+        #expect(Self.stoppedInTime(took))
         #expect(Self.gone(t.pidFile))
     }
 
@@ -293,7 +305,7 @@ struct BatteryHealthTests {
         let t = try Self.tool("exec >&-\nexec sleep 300")
         let (out, took) = Self.run(t.path)
         #expect(out == nil)
-        #expect(took < 5)
+        #expect(Self.stoppedInTime(took))
         #expect(Self.gone(t.pidFile))
     }
 
@@ -301,7 +313,7 @@ struct BatteryHealthTests {
         let t = try Self.tool("exec yes")
         let (out, took) = Self.run(t.path)
         #expect(out == nil)
-        #expect(took < 5)
+        #expect(Self.stoppedInTime(took))
         #expect(Self.gone(t.pidFile))
     }
 
@@ -319,7 +331,7 @@ struct BatteryHealthTests {
         let t = try Self.tool("sleep 10 &\nexit 0")
         let (out, took) = Self.run(t.path)
         #expect(out == nil)
-        #expect(took < 5)
+        #expect(Self.stoppedInTime(took))
     }
 
     @Test func aQuitStopsARunningTool() async throws {
@@ -330,7 +342,7 @@ struct BatteryHealthTests {
         for _ in 0..<500 where tools.count != 1 { try await Task.sleep(for: .milliseconds(20)) }
         tools.killAll()
         #expect(await run.value == nil)
-        #expect(Date().timeIntervalSince(began) < 10)
+        #expect(Date().timeIntervalSince(began) < Self.quick + Self.quitAllowance)   // far short of the 20 s answer limit
         #expect(Self.gone(t.pidFile))
     }
 
@@ -342,7 +354,7 @@ struct BatteryHealthTests {
         #expect(!tools.add(Process()))
         let began = Date()
         #expect(BatteryHealthReader.run(tool: t.path, arguments: [], answerSeconds: 20, stopSeconds: 1, tools: tools) == nil)
-        #expect(Date().timeIntervalSince(began) < 5)
+        #expect(Self.stoppedInTime(Date().timeIntervalSince(began)))
         #expect(!FileManager.default.fileExists(atPath: t.pidFile))   // it never started
     }
 

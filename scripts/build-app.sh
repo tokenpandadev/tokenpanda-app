@@ -15,7 +15,12 @@ APP="$BUILD/$NAME.app"
 # No debug information at all: with it the binary's debug map lists every object file with the folder it was built in
 # (audit F-18). Until 0.1.18 the linker's -S left the map out, and dsymutil then warned "no debug symbols in executable"
 # at every release build (audit F-64); with -debug-info-format none there is nothing to map, so neither appears.
-swift build -c release -debug-info-format none 2>&1 | grep -v "ld: warning: search path" || true
+# The SDK stamp: SwiftPM links without the SDK's version, so the binary would say SDK 14.0 (the deployment target) and
+# macOS would treat the app as built for macOS 14. The stamp is set to the SDK the code is compiled against.
+SDK_VERSION=$(xcrun --sdk macosx --show-sdk-version)
+MIN_MACOS=$(sed -n 's/.*\.macOS(\.v\([0-9]*\)).*/\1/p' Package.swift).0
+swift build -c release -debug-info-format none -Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_MACOS" -Xlinker "$SDK_VERSION" 2>&1 \
+    | grep -v "ld: warning: search path" || true
 BIN=".build/release/$NAME"
 [ -x "$BIN" ] || { echo "release binary missing"; exit 1; }
 

@@ -32,6 +32,7 @@ public enum Tokens {
     public static let warningOnAccent = RGBA(hex: 0x7a4e00)
     public static let box = RGBA(hex: 0x373737)       // the tooltip ground
     public static let selection = RGBA(r: 39 / 255, g: 61 / 255, b: 76 / 255) // row hover
+    public static let pressAlpha = 0.25                // a pressed control: its ink, or the accent, at a quarter
     public static let inkOnAccent = RGBA(hex: 0x000000)
     public static let inkOnBold = RGBA(hex: 0x191d27)
     public static let white = RGBA(hex: 0xffffff)

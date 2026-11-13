@@ -588,10 +588,10 @@ public final class LineView: NSView {
     func pressColor(_ c: Control) -> RGBA {
         var cell = 0
         for p in lines[c.line].pieces {
-            if cell == c.startCell { return p.style.bg != nil ? p.style.fg.with(alpha: 0.25) : Tokens.accent.with(alpha: 0.25) }
+            if cell == c.startCell { return p.style.bg != nil ? p.style.fg.with(alpha: Tokens.pressAlpha) : Tokens.accent.with(alpha: Tokens.pressAlpha) }
             cell += p.cells
         }
-        return Tokens.accent.with(alpha: 0.25)
+        return Tokens.accent.with(alpha: Tokens.pressAlpha)
     }
 
     /// A run of the rule glyph only.
