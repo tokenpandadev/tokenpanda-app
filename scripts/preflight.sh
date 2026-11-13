@@ -61,5 +61,6 @@ step "README links";                for u in $(grep -oE 'https://[^) "]+' README
 # every place the app writes or deletes, and no launcher that leaves the real temp folder in a test run (05.11)
 step "write places";                python3 -I scripts/write-places.py || warn "a write or delete place is new, or a launcher misses TMPDIR: see scripts/write-places.txt"
 # a stand-in app named like a real one, left in a temp folder, made macOS call that app damaged (05.11)
+step "fake apps check skips only the gate's run folder"; zsh scripts/fake-apps-test.sh || exit 1
 step "no fake apps in temp folders"; python3 -I scripts/fake-apps.py || warn "move them out of the temp folders before reporting the run"
 [ "$WARNS" = 0 ] && print "preflight: all passed" || print "preflight: passed with $WARNS warnings"
