@@ -246,16 +246,20 @@ struct WritePlacesTests {
     }
 
     /// The login item is the app's own (SMAppService.mainApp, never another item, agent or daemon), registered or
-    /// unregistered in one place, Controller.setLogin, which only the Open at login switch calls (and the debug flag
-    /// --login-item, which runs the same function).
+    /// unregistered by the Open at login switch through LoginSwitch.click(SMAppService.mainApp), and by the debug flag
+    /// --login-item through Controller.setLogin.
     @Test func theLoginItemIsChangedOnlyByTheOpenAtLoginSwitch() throws {
         let changes = try Self.hits(#"SMAppService[^\n]*\.(register|unregister)\(\)"#)
         #expect(changes.map(\.file) == ["Sources/App/Controller.swift"])
         #expect(changes.map(\.line) == ["if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }"])
         #expect(try Self.hits(#"SMAppService\.(loginItem|agent|daemon)\("#).isEmpty)
         #expect(try Self.hits(#"SMLoginItemSetEnabled|LSSharedFileList"#).isEmpty)
+        // setLogin is the debug flag's only (--login-item); the switch goes through LoginSwitch with the app's own item
         let callers = try Self.hits(#"setLogin\(on:"#).filter { !$0.line.hasPrefix("static func") }
-        #expect(callers.map(\.file) == ["Sources/App/Controller.swift", "Sources/App/main.swift"])
+        #expect(callers.map(\.file) == ["Sources/App/main.swift"])
+        let clicks = try Self.hits(#"LoginSwitch\.click\("#)
+        #expect(clicks.map(\.file) == ["Sources/App/Controller.swift"])
+        #expect(clicks.allSatisfy { $0.line.contains("LoginSwitch.click(SMAppService.mainApp)") })
         #expect(try Self.hits(#"clickLogin\(\)"#).map(\.line).contains("case .toggle(let key) where key == Grammar.loginKey: clickLogin()"))
     }
 

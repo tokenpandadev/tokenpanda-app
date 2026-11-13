@@ -382,13 +382,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     /// The row's click: while the system waits for the user's OK, it opens Login Items; otherwise it flips the system's state.
     func clickLogin() {
-        login = Self.loginStatus()
-        if login == .needsApproval {
-            SMAppService.openSystemSettingsLoginItems()
-            return
-        }
-        let failed = Self.setLogin(on: login == .off)
-        loginError = failed?.message; faults.login = failed?.fault
+        let failed = LoginSwitch.click(SMAppService.mainApp) { SMAppService.openSystemSettingsLoginItems() }
+        loginError = failed.map { "Could not turn it \($0.on ? "on" : "off"): " + $0.error.localizedDescription }
+        faults.login = failed.map { ReportFaults.login(on: $0.on, $0.error) }
         login = Self.loginStatus()
     }
 
