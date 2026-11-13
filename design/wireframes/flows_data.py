@@ -18,6 +18,7 @@ plus the real data folder of the running 0.1.7 on this Mac, read only, and file:
 Screenshots were taken in a scratch folder and are not kept in the repository.
 """
 import json
+from prune import prune
 import re
 
 
@@ -329,8 +330,7 @@ body{padding:16px}.wrap{display:flex;gap:16px;align-items:flex-start}
     # flows/flows.md and one Mermaid file per flow
     fd = here / 'flows'
     fd.mkdir(exist_ok=True)
-    for old in fd.glob('*.mmd'):
-        old.unlink()
+    written = []
     md = ['# tokenpanda user flows, as built', '',
           'Brought to 0.1.15 (4.11.2026, main at 274b15c; the screens draw 0.1.15 too). Each flow as numbered steps; the screens are in ../screens, the walk in ../walk.html, the results in ../flow-test.md. One Mermaid diagram per flow sits next to this file.', '']
     for f in flows:
@@ -355,7 +355,9 @@ body{padding:16px}.wrap{display:flex;gap:16px;align-items:flex-start}
         for a, b2 in zip(f['steps'], f['steps'][1:]):
             lines.append(f'  S{a["n"]} --> S{b2["n"]}')
         (fd / name).write_text('\n'.join(lines) + '\n')
+        written.append(name)
     (fd / 'flows.md').write_text('\n'.join(md))
+    prune(fd, '*.mmd', written)   # written first; stale diagrams go after, none when no flow was written
 
     # flow-test.md
     t = ['# Flow test of tokenpanda as built (31.10.2026)', '',

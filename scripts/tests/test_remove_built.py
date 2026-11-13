@@ -1,0 +1,88 @@
+# SPDX-FileCopyrightText: 2026 tokenpanda
+# SPDX-License-Identifier: MIT
+"""The failure cases of scripts/remove-built.sh, the only delete of build-app.sh. Each case runs on a copy of the
+script in a temp repo, never on the real build folder.
+    python3 -I scripts/tests/test_remove_built.py   (or pytest)"""
+import atexit, os, shutil, subprocess, sys, tempfile, time
+from pathlib import Path
+
+
+_made = []
+
+
+def _tmp():
+    # every temp folder this test makes goes when the run ends, so nothing is left behind
+    d = tempfile.mkdtemp()
+    _made.append(d)
+    return Path(d)
+
+
+atexit.register(lambda: [shutil.rmtree(d, ignore_errors=True) for d in _made])
+
+SCRIPT = Path(__file__).resolve().parent.parent / "remove-built.sh"
+
+
+def repo():
+    r = _tmp()
+    (r / "scripts").mkdir()
+    shutil.copy(SCRIPT, r / "scripts" / "remove-built.sh")
+    (r / "build").mkdir()
+    return r
+
+
+def run(r, arg):
+    return subprocess.run(["/bin/sh", str(r / "scripts" / "remove-built.sh"), arg], capture_output=True, text=True)
+
+
+def test_remove_built_keeps_a_running_app():
+    r = repo()
+    macos = r / "build" / "x.app" / "Contents" / "MacOS"
+    macos.mkdir(parents=True)
+    exe = macos / "x"
+    # a real binary, as the built app is (a copied system binary is stopped by macOS, so build one)
+    subprocess.run(["cc", "-x", "c", "-", "-o", str(exe)], input="#include <unistd.h>\nint main(void){sleep(30);return 0;}\n",
+                   text=True, check=True)
+    p = subprocess.Popen([str(exe), "30"])
+    try:
+        time.sleep(0.3)
+        res = run(r, "build/x.app")
+        assert res.returncode == 1 and "running" in res.stdout
+        assert exe.exists()
+    finally:
+        p.kill(); p.wait()
+    assert run(r, "build/x.app").returncode == 0
+    assert not (r / "build" / "x.app").exists()
+
+
+def test_remove_built_refuses_paths_outside_build():
+    r = repo()
+    (r / "keep.txt").write_text("x")
+    (r / "build" / "a").mkdir()
+    (r / "build" / "a" / "b").write_text("x")
+    for arg in ["", "keep.txt", "build/", "build/../keep.txt", "build/a/b", "/tmp", "../x"]:
+        assert run(r, arg).returncode == 1, arg
+    assert (r / "keep.txt").exists() and (r / "build" / "a" / "b").exists()
+
+
+def test_remove_built_refuses_a_link():
+    r = repo()
+    outside = _tmp()
+    (outside / "keep.zip").write_text("x")
+    (r / "build" / "t.zip").symlink_to(outside / "keep.zip")
+    assert run(r, "build/t.zip").returncode == 1
+    assert (outside / "keep.zip").exists()
+
+
+def test_remove_built_removes_the_zip():
+    r = repo()
+    (r / "build" / "t-1.zip").write_text("x")
+    assert run(r, "build/t-1.zip").returncode == 0
+    assert not (r / "build" / "t-1.zip").exists()
+    assert run(r, "build/missing.zip").returncode == 0
+
+
+if __name__ == "__main__":
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_"):
+            fn()
+            print("ok", name)

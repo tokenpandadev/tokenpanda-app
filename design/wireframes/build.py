@@ -888,13 +888,12 @@ def main():
     import sys
     sys.path.insert(0, str(HERE))
     from flows_data import FLOWS, write_all
+    from prune import prune
     out = HERE / 'screens'
     out.mkdir(exist_ok=True)
-    for old in out.glob('*.html'):
-        if old.stem not in SC:
-            old.unlink()
     for sid, s in SC.items():
         (out / f'{sid}.html').write_text(page(sid, s))
+    prune(out, '*.html', [f'{sid}.html' for sid in SC])   # written first; stale screens go after, none when SC is empty
     missing = sorted({sc for f in FLOWS for st in f['steps'] for sc in st['screens'] if sc not in SC})
     if missing:
         raise SystemExit(f'flow steps name screens that do not exist: {missing}')

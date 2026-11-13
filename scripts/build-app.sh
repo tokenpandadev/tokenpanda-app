@@ -24,7 +24,7 @@ swift build -c release -debug-info-format none -Xlinker -platform_version -Xlink
 BIN=".build/release/$NAME"
 [ -x "$BIN" ] || { echo "release binary missing"; exit 1; }
 
-rm -rf "$APP"
+scripts/remove-built.sh "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/$NAME"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
@@ -55,7 +55,7 @@ codesign --force --sign - --identifier "$BUNDLE_ID" "$APP"
 codesign --verify --verbose=2 "$APP"
 
 ZIP="$BUILD/$NAME-$VERSION.zip"
-rm -f "$ZIP"
+scripts/remove-built.sh "$ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
 ( cd "$BUILD" && shasum -a 256 "$(basename "$ZIP")" ) | tee "$ZIP.sha256"
 echo "built $APP and $ZIP"

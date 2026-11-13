@@ -89,6 +89,7 @@ jobs:
           # a re-run of the workflow: the draft exists, its files and notes are replaced; a published release stops it
           if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null); then
             [ "$draft" = true ] || { echo "$GITHUB_REF_NAME is published already; nothing is replaced"; exit 1; }
+            # delete-guard: gh release view says the release is a draft; published or no answer replaces nothing test: test_release_step_clobbers_only_a_draft
             gh release upload "$GITHUB_REF_NAME" --clobber "$@"
             gh release edit "$GITHUB_REF_NAME" --notes-file build/notes.md
           else

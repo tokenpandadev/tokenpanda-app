@@ -200,6 +200,32 @@ struct FeedTests {
         #expect(fm.fileExists(atPath: sessions.appendingPathComponent("3f1a9c2e-0000-4000-8000-000000000001.json").path))
     }
 
+    @Test func hookScriptDeletesNothingOutsideASessionsFolder() throws {
+        // the clean up runs only when DIR is filled in, absolute and ends in /sessions: a folder of another name, a
+        // relative path and the unrendered template keep every old file
+        let fm = FileManager.default
+        for dirValue in ["data", "rel/sessions", "__DIR__"] {
+            let base = try tempDir()
+            let folder = base.appendingPathComponent(dirValue)
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            let old = folder.appendingPathComponent("aaaaaaaa-0000-4000-8000-000000000009.json")
+            try "{}".write(to: old, atomically: true, encoding: .utf8)
+            try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-180)], ofItemAtPath: old.path)
+            let script = base.appendingPathComponent("hook.sh")
+            let text = dirValue == "__DIR__" ? HookScript.template.replacingOccurrences(of: "'__PREV__'", with: "''")
+                : HookScript.render(sessionsDir: dirValue == "data" ? folder.path : dirValue, previousCommand: nil)
+            try text.write(to: script, atomically: true, encoding: .utf8)
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = [script.path]
+            p.currentDirectoryURL = base
+            let inPipe = Pipe(); p.standardInput = inPipe; p.standardOutput = Pipe()
+            try p.run()
+            inPipe.fileHandleForWriting.write(try fixture("feed-sample")); inPipe.fileHandleForWriting.closeFile()
+            p.waitUntilExit()
+            #expect(fm.fileExists(atPath: old.path), "\(dirValue)")
+        }
+    }
+
     @Test func anInstalledOlderScriptIsBroughtToTheCurrentOneKeepingItsCommand() throws {
         // the real scripts of 0.1.10 (DIR in double quotes) and 0.1.12 (single quotes, no clean up), as they were installed
         let quoted = #"echo '\''mine'\''"#
