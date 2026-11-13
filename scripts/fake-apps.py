@@ -5,9 +5,10 @@
 macOS registers any .app it sees; a test stand-in named like a real app made the Mac report that app as damaged (05.11.2026).
 Read only. Exit 1 when one is found.
 Inside the release gate RELEASE_GATE_SRC names the gate's own build copy (<run>/src); its run folder is skipped, since
-the gate's app-bundle check builds tokenpanda there on purpose. For the test only: FAKE_APPS_ROOTS (folders to scan,
+the gate's app-bundle check builds tokenpanda there on purpose. Build copies of any product's release gate
+(<tmp>/<product>-release-gate/<run>/src) are skipped as well. For the test only: FAKE_APPS_ROOTS (folders to scan,
 separated by ":") and FAKE_APPS_REAL (names and bundle ids that count as real, separated by ":")."""
-import glob, os, plistlib, subprocess, sys
+import glob, os, plistlib, re, subprocess, sys
 
 def info(app):
     try:
@@ -38,6 +39,10 @@ for p in found:
     if "/Library/Caches/com.apple.python/" in p or not os.path.isfile(os.path.join(p, "Contents", "Info.plist")):
         continue
     if skip and os.path.realpath(p).startswith(skip):
+        continue
+    # any product's release gate builds its app in <tmp>/<product>-release-gate/<run>/src on purpose (13.11.2026: the
+    # Planner app's gate run beside ours)
+    if re.search(r"/[^/]+-release-gate/[^/]+/src/", os.path.realpath(p)):
         continue
     bid = info(p).lower()
     if s.lower() in names or (bid and bid in ids):

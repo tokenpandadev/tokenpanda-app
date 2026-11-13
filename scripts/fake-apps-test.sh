@@ -17,4 +17,7 @@ RELEASE_GATE_SRC="$T/run/src" python3 -I scripts/fake-apps.py >/dev/null || { ec
 make_app "$T/other/tp-standin-test.app"
 if RELEASE_GATE_SRC="$T/run/src" python3 -I scripts/fake-apps.py >/dev/null; then echo "FAIL: a stand-in outside the run folder was missed"; exit 1; fi
 if python3 -I scripts/fake-apps.py >/dev/null; then echo "FAIL: without the gate variable the run folder must be scanned"; exit 1; fi
-echo "fake-apps test: 3 cases passed"
+rm -r "$T/other" "$T/run"
+make_app "$T/x-release-gate/20261113-1-abc/src/build/tp-standin-test.app"
+python3 -I scripts/fake-apps.py >/dev/null || { echo "FAIL: another product's gate copy was not skipped"; exit 1; }
+echo "fake-apps test: 4 cases passed"
