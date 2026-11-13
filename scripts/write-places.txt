@@ -6,8 +6,8 @@
 a19b15ccf776 debug flag only: --live-snapshot <folder> given on the command line
 1149e22fb687 debug flag only: --live-snapshot <folder>, live-panel.png
 7acc7e92a297 debug build only: --snapshot <folder>
-e596454fde0b data folder: old sessions/<id>.json files
-9e1919e4d488 data folder: sessions/ files that are not regular files or too large
+e596454fde0b data folder: old sessions/*.tmp files a cancelled hook run left behind
+9e1919e4d488 data folder: old sessions/<id>.json files, after 60 s without a write
 5a8db44eec2a data folder: limits.json folder
 cb3744f24431 data folder: limits.json
 33cbf38d5cbb data folder: statusline-before.json

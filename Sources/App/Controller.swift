@@ -139,6 +139,12 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                                                queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.scroll.scrollerStyle = .overlay }
         }
+        // the process keeps the time zone it started with until told: a change in System Settings (or travel) resets it,
+        // so reset times and the clock are drawn in the new zone at once
+        NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { [weak self] _ in
+            NSTimeZone.resetSystemTimeZone()
+            MainActor.assumeIsolated { self?.render() }
+        }
         scroll.documentView = lineView
         root.addSubview(scroll)
         // pinned to the root on all four edges: the popover shrinks and grows while open as lines come and go,
