@@ -24,5 +24,9 @@ for abs in "$(pwd -P)/$p" "$(pwd -L)/$p"; do
 done
 # started by a relative path (build/x.app/Contents/MacOS/x) its command line holds no absolute path; lsof sees the open
 # binary whatever the path it was started by (code review CR-4, 15.11.2026)
-if [ -d "$p" ] && [ -n "$(lsof -t +D "$p" 2>/dev/null)" ]; then echo "remove-built: refused, something runs from $p; quit it first"; exit 1; fi
+# by its full path, so a short PATH cannot hide it; missing, nothing goes (verifier NF-2)
+if [ -d "$p" ]; then
+  [ -x /usr/sbin/lsof ] || { echo "remove-built: refused, /usr/sbin/lsof missing, cannot tell whether $p runs"; exit 1; }
+  if [ -n "$(/usr/sbin/lsof -t +D "$p" 2>/dev/null)" ]; then echo "remove-built: refused, something runs from $p; quit it first"; exit 1; fi
+fi
 rm -rf "$p"  # delete-guard: the path is one item in build/, no link, nothing running from it test: test_remove_built_keeps_a_running_app

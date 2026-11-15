@@ -30,8 +30,8 @@ def repo():
     return r
 
 
-def run(r, arg):
-    return subprocess.run(["/bin/sh", str(r / "scripts" / "remove-built.sh"), arg], capture_output=True, text=True)
+def run(r, arg, env=None):
+    return subprocess.run(["/bin/sh", str(r / "scripts" / "remove-built.sh"), arg], capture_output=True, text=True, env=env)
 
 
 def test_remove_built_keeps_a_running_app():
@@ -67,6 +67,10 @@ def test_remove_built_keeps_an_app_started_by_a_relative_path():
         time.sleep(0.3)
         res = run(r, "build/x.app")
         assert res.returncode == 1 and ("running" in res.stdout or "runs from" in res.stdout)
+        assert exe.exists()
+        # a short PATH without /usr/sbin still finds lsof (verifier NF-2)
+        res = run(r, "build/x.app", env={"PATH": "/usr/bin:/bin"})
+        assert res.returncode == 1 and "runs from" in res.stdout, res.stdout
         assert exe.exists()
     finally:
         p.kill(); p.wait()
