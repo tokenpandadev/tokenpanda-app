@@ -6,7 +6,7 @@
 #   scripts/build-app.sh [version]
 set -eu
 cd "$(dirname "$0")/.."
-VERSION="${1:-0.1.19}"
+VERSION="${1:-0.1.20}"
 NAME="tokenpanda"
 BUNDLE_ID="dev.tokenpanda.app"
 BUILD="build"
@@ -19,8 +19,13 @@ APP="$BUILD/$NAME.app"
 # macOS would treat the app as built for macOS 14. The stamp is set to the SDK the code is compiled against.
 SDK_VERSION=$(xcrun --sdk macosx --show-sdk-version)
 MIN_MACOS=$(sed -n 's/.*\.macOS(\.v\([0-9]*\)).*/\1/p' Package.swift).0
-swift build -c release -debug-info-format none -Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_MACOS" -Xlinker "$SDK_VERSION" 2>&1 \
-    | grep -v "ld: warning: search path" || true
+# the build's own exit decides, never the filter's: a failed build must not package an older binary (audit F-88)
+LOG=$(mktemp "${TMPDIR:-/tmp}/tokenpanda-build.XXXXXX")
+if swift build -c release -debug-info-format none -Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_MACOS" \
+    -Xlinker "$SDK_VERSION" > "$LOG" 2>&1; then rc=0; else rc=$?; fi
+grep -v "ld: warning: search path" "$LOG" || true
+rm -f "$LOG"
+[ "$rc" -eq 0 ] || { echo "release build failed (exit $rc)"; exit "$rc"; }
 BIN=".build/release/$NAME"
 [ -x "$BIN" ] || { echo "release binary missing"; exit 1; }
 

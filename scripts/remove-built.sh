@@ -17,6 +17,12 @@ esac
 [ -e "$p" ] || [ -L "$p" ] || exit 0
 if [ -L "$p" ] || [ -L build ]; then echo "remove-built: refused, $p is a link"; exit 1; fi
 for abs in "$(pwd -P)/$p" "$(pwd -L)/$p"; do
-  if pgrep -f "$abs/" >/dev/null 2>&1; then echo "remove-built: refused, $abs is running; quit it first"; exit 1; fi
+  # 0 running, 1 nothing found; anything else (a path pgrep cannot read as a pattern) is doubt, so nothing goes (audit F-89)
+  rc=0; pgrep -f "$abs/" >/dev/null 2>&1 || rc=$?
+  if [ "$rc" -eq 0 ]; then echo "remove-built: refused, $abs is running; quit it first"; exit 1; fi
+  if [ "$rc" -ne 1 ]; then echo "remove-built: refused, cannot tell whether $abs runs (pgrep exit $rc)"; exit 1; fi
 done
+# started by a relative path (build/x.app/Contents/MacOS/x) its command line holds no absolute path; lsof sees the open
+# binary whatever the path it was started by (code review CR-4, 15.11.2026)
+if [ -d "$p" ] && [ -n "$(lsof -t +D "$p" 2>/dev/null)" ]; then echo "remove-built: refused, something runs from $p; quit it first"; exit 1; fi
 rm -rf "$p"  # delete-guard: the path is one item in build/, no link, nothing running from it test: test_remove_built_keeps_a_running_app

@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 tokenpanda
 # SPDX-License-Identifier: MIT
 # scripts/fake-apps.py skips the release gate's own run folder and still finds a stand-in anywhere else.
+# A gate copy left behind (its run folder unchanged for 3 hours) is reported.
 # The stand-in carries a made-up name and bundle id, so macOS has no real app to confuse it with.
 set -e
 cd "$(dirname "$0")/.."
@@ -20,4 +21,6 @@ if python3 -I scripts/fake-apps.py >/dev/null; then echo "FAIL: without the gate
 rm -r "$T/other" "$T/run"
 make_app "$T/x-release-gate/20261113-1-abc/src/build/tp-standin-test.app"
 python3 -I scripts/fake-apps.py >/dev/null || { echo "FAIL: another product's gate copy was not skipped"; exit 1; }
-echo "fake-apps test: 4 cases passed"
+touch -t 202611130000 "$T/x-release-gate/20261113-1-abc"
+if python3 -I scripts/fake-apps.py >/dev/null; then echo "FAIL: a gate copy left behind was not reported"; exit 1; fi
+echo "fake-apps test: 5 cases passed"

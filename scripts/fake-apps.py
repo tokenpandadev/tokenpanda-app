@@ -6,9 +6,12 @@ macOS registers any .app it sees; a test stand-in named like a real app made the
 Read only. Exit 1 when one is found.
 Inside the release gate RELEASE_GATE_SRC names the gate's own build copy (<run>/src); its run folder is skipped, since
 the gate's app-bundle check builds tokenpanda there on purpose. Build copies of any product's release gate
-(<tmp>/<product>-release-gate/<run>/src) are skipped as well. For the test only: FAKE_APPS_ROOTS (folders to scan,
+(<tmp>/<product>-release-gate/<run>/src) are skipped as well while the run lives (its folder changed in the last 3
+hours); an older copy left behind is reported. For the test only: FAKE_APPS_ROOTS (folders to scan,
 separated by ":") and FAKE_APPS_REAL (names and bundle ids that count as real, separated by ":")."""
-import glob, os, plistlib, re, subprocess, sys
+import glob, os, plistlib, re, subprocess, sys, time
+
+GATE_RUN_LIVE = 3 * 3600  # seconds a gate run folder counts as running after its last change
 
 def info(app):
     try:
@@ -42,7 +45,10 @@ for p in found:
         continue
     # any product's release gate builds its app in <tmp>/<product>-release-gate/<run>/src on purpose (13.11.2026: the
     # Planner app's gate run beside ours)
-    if re.search(r"/[^/]+-release-gate/[^/]+/src/", os.path.realpath(p)):
+    # only while that run lives: its run folder changed in the last 3 hours; a copy left behind is reported (code review
+    # CR-6, 15.11.2026)
+    m = re.search(r"^(.*/[^/]+-release-gate/[^/]+)/src/", os.path.realpath(p))
+    if m and time.time() - os.path.getmtime(m.group(1)) < GATE_RUN_LIVE:
         continue
     bid = info(p).lower()
     if s.lower() in names or (bid and bid in ids):
