@@ -70,10 +70,10 @@ public struct Limits: Sendable, Equatable, Codable {
     /// highest percentage, the stored one included: the server's figure only rises within a window, lower ones are older
     /// cached replies. One exception: Claude can reset a limit mid-week without moving its reset time. `replies` are the
     /// merged windows of the files whose session replied in this scan. `drops` are the replies lower than the same
-    /// session's own figure before, at the same reset: that is the reset, it wins, and it is seen again for a second
-    /// reset in the same week. `newReplies` come from sessions with no figure before (a session started after the reset):
-    /// lower than the stored figure, they are the reset too, but only once per window, so a second account's new
-    /// sessions cannot pull it down again. After a reset only replies move the figure, and only up: a second account with
+    /// session's own figure from an earlier reply, at the same reset: that is the reset, it wins, and it is seen again
+    /// for a second reset in the same week. `newReplies` come from sessions with no reply before since launch (started
+    /// after the reset, or the reset came while the app was closed): lower than the stored figure, they are the reset
+    /// too, but only once per window, so a second account's new sessions cannot pull it down again. After a reset only replies move the figure, and only up: a second account with
     /// the same reset second, whose own figure never drops, cannot make it flip (code review CR-1, verifier NF-1). A new reset that follows a stored window which had already passed is the next window of the same
     /// account and is checked against the key's length. A reset that moves while the stored window still runs, earlier or
     /// later, is another account (/login, or two accounts open at once): it replaces the record without the check.
@@ -192,6 +192,7 @@ public actor FeedReader {
     var limits: Limits?
     var figuresSeen: [String: ReplyFigures] = [:]   // session id to the figures of its file in the last scan, to tell a reply
     var windowsSeen: [String: [String: LimitWindow]] = [:]   // session id to the windows of its file in the last scan, to tell a reset
+    var repliedSessions: Set<String> = []   // sessions that replied with windows since launch: their figure before is a reply
     var parsed: [String: Parsed] = [:]              // file name to its last parse, kept while the file does not change
     public private(set) var parseCount = 0          // files parsed since launch, for the tests
 
@@ -271,7 +272,9 @@ public actor FeedReader {
                     repliedAt = max(repliedAt ?? mtime, mtime)
                     if let rl = snap.rateLimits {
                         replyFeeds.append(rl)
-                        if let before = windowsSeen[snap.sessionId] {
+                        // a figure before only counts once the session replied in this run: the first look after a
+                        // launch may already show a reset that came while the app was closed (verifier NF-4)
+                        if let before = windowsSeen[snap.sessionId], repliedSessions.contains(snap.sessionId) {
                             let dropped = rl.filter { key, w in
                                 before[key].map { $0.resetsAt == w.resetsAt && w.usedPercentage < $0.usedPercentage } ?? false
                             }
@@ -279,6 +282,7 @@ public actor FeedReader {
                         } else {
                             newReplyFeeds.append(rl)
                         }
+                        repliedSessions.insert(snap.sessionId)
                     }
                 }
             }
@@ -288,6 +292,7 @@ public actor FeedReader {
         }
         figuresSeen = nextFigures
         windowsSeen = nextWindows
+        repliedSessions.formIntersection(nextWindows.keys)
         parsed = nextParsed   // a deleted or vanished file leaves the cache with its scan
         // a stored time after now was written while the clock was ahead: it would hold back every file until the clock
         // catches up, so the newest file is taken whatever its time

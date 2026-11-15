@@ -90,7 +90,8 @@ struct FreeResetTests {
     }
 
     /// Two accounts in one sessions folder whose weeks reset at the same second, both replying in turn: 60 and 20.
-    /// Neither session's own figure drops, so the figure never flips (code review CR-1, verifier NF-1).
+    /// The second account's first reply reads as a reset once (it cannot be told from a reset that came while the app
+    /// was closed, verifier NF-4); after that neither session's own figure drops, so it never flips (CR-1, NF-1).
     @Test func twoAccountsWithTheSameResetSecondDoNotFlip() async throws {
         let f = try Folder(reset: reset)
         defer { f.remove() }
@@ -105,7 +106,27 @@ struct FreeResetTests {
             if i % 2 == 1 { try f.write("b", used: 20, tokens: 4 + i, at: at) } else { try f.write("a", used: 60, tokens: 4 + i, at: at) }
             seen.append(await reader.scan(now: at.addingTimeInterval(1)).limits?.windows["seven_day"]?.used ?? -1)
         }
-        #expect(seen == [60, 60, 60, 60, 60, 60])
+        #expect(seen == [20, 60, 60, 60, 60, 60])
+    }
+
+    /// A reset that came while the app was closed: at launch the session's file already shows the lower figure, and its
+    /// next reply lowers the stored one (verifier NF-4).
+    @Test func aResetWhileTheAppWasClosedShowsAtTheFirstReply() async throws {
+        let f = try Folder(reset: reset)
+        defer { f.remove() }
+        let now = Date()
+        let before = FeedReader(dataDir: f.dir)
+        try f.write("a", used: 60, tokens: 4, at: now)
+        _ = await before.scan(now: now)
+        try f.write("a", used: 61, tokens: 5, at: now.addingTimeInterval(2))
+        #expect(await before.scan(now: now.addingTimeInterval(3)).limits?.windows["seven_day"]?.used == 61)
+        // 60 to 61 changed the record, so limits.json was written at once (persistIfDue)
+        // the app is closed; the reset comes and the session writes 1
+        try f.write("a", used: 1, tokens: 6, at: now.addingTimeInterval(10))
+        let after = FeedReader(dataDir: f.dir)
+        _ = await after.scan(now: now.addingTimeInterval(11))
+        try f.write("a", used: 2, tokens: 7, at: now.addingTimeInterval(13))
+        #expect(await after.scan(now: now.addingTimeInterval(14)).limits?.windows["seven_day"]?.used == 2)
     }
 
     /// Two resets in one week: each shows, since each is the session's own figure dropping (verifier NF-1).
