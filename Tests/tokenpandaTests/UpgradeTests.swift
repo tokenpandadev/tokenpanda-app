@@ -20,6 +20,8 @@ struct UpgradeTests {
     }()
     /// From this version on the app writes restore.json (Reopen, 0.1.7).
     static let restoreFromPatch = 7
+    /// From this version on limits.json carries fedAt and restore.json carries configDir (0.1.19).
+    static let fedAtFromPatch = 19
 
     func url(_ stem: String, _ version: String?, _ ext: String) throws -> URL {
         let name = version.map { "\(stem)-\($0)" } ?? stem
@@ -35,11 +37,12 @@ struct UpgradeTests {
     func minor(_ version: String) -> [Int] { version.split(separator: ".").compactMap { Int($0) } }
 
     @Test func everyReleasedVersionHasItsFilesHere() {
-        // 0.1.0 to 0.1.18, one for each set of files (the release gate's upgrade_paths); the two below are the ones the
+        // 0.1.0 to 0.1.19, one for each set of files (the release gate's upgrade_paths); the two below are the ones the
         // groups are named after
         #expect(Self.versions.count >= 15, "\(Self.versions)")
         #expect(Self.versions.first == "0.1.0")
         #expect(Self.versions.contains("0.1.18"))
+        #expect(Self.versions.contains("0.1.19"))
     }
 
     @Test(arguments: UpgradeTests.versions) func limitsJsonIsReadWithoutLoss(version: String) async throws {
@@ -57,6 +60,12 @@ struct UpgradeTests {
         #expect(limits.asOf == stored.asOf, Comment(rawValue: version))
         // a file without fedAt (before 0.1.19) takes its asOf
         #expect(limits.fedAt == stored.fedAt, Comment(rawValue: version))
+        // 0.1.19 wrote fedAt itself, and it is kept as written (not replaced by asOf)
+        if minor(version)[2] >= Self.fedAtFromPatch {
+            let raw = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: dir.appendingPathComponent("limits.json"))) as? [String: Any])
+            #expect(raw["fedAt"] != nil, Comment(rawValue: version))
+            #expect(limits.fedAt == Date(timeIntervalSince1970: try #require(raw["fedAt"] as? Double)), Comment(rawValue: version))
+        }
     }
 
     @Test(arguments: UpgradeTests.versions) func weeksJsonIsReadWithoutLoss(version: String) throws {
@@ -82,7 +91,11 @@ struct UpgradeTests {
         let e = try #require(record.entries.first)
         #expect(e.id == "3f1a9c2e-0000-4000-8000-000000000001" && e.folder == "/Users/someone/workspace", Comment(rawValue: version))
         #expect(e.transcript?.hasSuffix("3f1a9c2e-0000-4000-8000-000000000001.jsonl") == true, Comment(rawValue: version))
-        #expect(e.configDir == nil, Comment(rawValue: version))   // before 0.1.19 none: it reads as ~/.claude
+        if minor(version)[2] >= Self.fedAtFromPatch {
+            #expect(e.configDir == "/Users/someone/.claude", Comment(rawValue: version))   // 0.1.19 writes it, and it is kept
+        } else {
+            #expect(e.configDir == nil, Comment(rawValue: version))   // before 0.1.19 none: it reads as ~/.claude
+        }
         #expect(e.label == "workspace", Comment(rawValue: version))
     }
 
