@@ -70,7 +70,8 @@ public struct Limits: Sendable, Equatable, Codable {
     /// highest percentage, the stored one included: the server's figure only rises within a window, lower ones are older
     /// cached replies. One exception: Claude can reset a limit mid-week without moving its reset time. `replies` are the
     /// merged windows of the files whose session replied in this scan; a reply lower than the stored figure inside the
-    /// same reset is that reset, and it wins. From then on, until the reset time moves, only replies move the figure. A new reset that follows a stored window which had already passed is the next window of the same
+    /// same reset is that reset, and it wins. From then on, until the reset time moves, only replies move the figure, and
+    /// only up, so a second account with the same reset second cannot make it flip. A new reset that follows a stored window which had already passed is the next window of the same
     /// account and is checked against the key's length. A reset that moves while the stored window still runs, earlier or
     /// later, is another account (/login, or two accounts open at once): it replaces the record without the check.
     /// A stored key the scan does not carry is retired, not deleted. `repliedAt` is the time of the newest reply in this
@@ -100,7 +101,11 @@ public struct Limits: Sendable, Equatable, Codable {
                 rec.resetsAt = w.resetsAt
                 rec.lowered = false
             } else if w.resetsAt == old.resetsAt {
-                if let fresh = replies[key], fresh.resetsAt == old.resetsAt, old.lowered || fresh.usedPercentage < old.used {
+                if let fresh = replies[key], fresh.resetsAt == old.resetsAt, old.lowered {
+                    // after the reset only replies move it, and only up: a lower reply now is another account with the
+                    // same reset second, never a second reset (code review CR-1, 15.11.2026)
+                    rec.used = max(old.used, fresh.usedPercentage)
+                } else if let fresh = replies[key], fresh.resetsAt == old.resetsAt, fresh.usedPercentage < old.used {
                     rec.used = fresh.usedPercentage
                     rec.lowered = true
                 } else if !old.lowered {

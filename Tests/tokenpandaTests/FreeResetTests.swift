@@ -45,6 +45,21 @@ struct FreeResetTests {
         #expect(l.windows["seven_day"]?.lowered == false)
     }
 
+    /// Two accounts in one sessions folder whose weeks reset at the same second: their replies alternate 60 and 20.
+    /// The first lower reply reads as a reset; after that the figure only rises, so it never flips (code review CR-1).
+    @Test func twoAccountsWithTheSameResetSecondDoNotFlip() {
+        let t = Date()
+        var l = Limits(asOf: t)
+        l.apply(w(60), at: t)
+        var seen: [Double] = []
+        for (i, used) in [20.0, 60, 20, 60, 20].enumerated() {
+            let at = t.addingTimeInterval(Double(5 * (i + 1)))
+            l.apply(w(60), at: at, repliedAt: at, replies: w(used))
+            seen.append(l.windows["seven_day"]?.used ?? -1)
+        }
+        #expect(seen == [20, 60, 60, 60, 60])
+    }
+
     @Test func theFlagSurvivesARestartAndOldFilesReadWithout() throws {
         var l = Limits(asOf: Date())
         l.windows["seven_day"] = .init(used: 1, resetsAt: reset, lowered: true)
