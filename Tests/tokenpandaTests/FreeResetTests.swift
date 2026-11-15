@@ -18,7 +18,7 @@ struct FreeResetTests {
         l.apply(w(69), at: t.addingTimeInterval(5))
         #expect(l.windows["seven_day"]?.used == 70)
         // a reply after the reset says 1, idle files in the same scan still say 69
-        l.apply(w(69), at: t.addingTimeInterval(10), repliedAt: t.addingTimeInterval(10), replies: w(1))
+        l.apply(w(69), at: t.addingTimeInterval(10), repliedAt: t.addingTimeInterval(10), replies: w(1), drops: w(1))
         #expect(l.windows["seven_day"]?.used == 1)
         #expect(l.windows["seven_day"]?.lowered == true)
         // idle files alone: the figure stays at the reply's
@@ -36,7 +36,7 @@ struct FreeResetTests {
         l.apply(w(41), at: t.addingTimeInterval(5), repliedAt: t.addingTimeInterval(5), replies: w(41))
         #expect(l.windows["seven_day"]?.used == 41)
         #expect(l.windows["seven_day"]?.lowered == false)
-        l.apply(w(41), at: t.addingTimeInterval(9), repliedAt: t.addingTimeInterval(9), replies: w(2))
+        l.apply(w(41), at: t.addingTimeInterval(9), repliedAt: t.addingTimeInterval(9), replies: w(2), drops: w(2))
         #expect(l.windows["seven_day"]?.lowered == true)
         // the week ends: a new reset clears the flag
         let next = ["seven_day": LimitWindow(key: "seven_day", usedPercentage: 0, resetsAt: reset.addingTimeInterval(7 * 86400))]
@@ -45,19 +45,18 @@ struct FreeResetTests {
         #expect(l.windows["seven_day"]?.lowered == false)
     }
 
-    /// Two accounts in one sessions folder whose weeks reset at the same second: their replies alternate 60 and 20.
-    /// The first lower reply reads as a reset; after that the figure only rises, so it never flips (code review CR-1).
-    @Test func twoAccountsWithTheSameResetSecondDoNotFlip() {
+    /// A session started after the reset has no figure before: lower than the stored one, it is the reset. Only once per
+    /// window, so a second account's new sessions cannot pull the figure down again.
+    @Test func aNewSessionsLowerReplyIsTheResetOnce() {
         let t = Date()
         var l = Limits(asOf: t)
         l.apply(w(60), at: t)
-        var seen: [Double] = []
-        for (i, used) in [20.0, 60, 20, 60, 20].enumerated() {
-            let at = t.addingTimeInterval(Double(5 * (i + 1)))
-            l.apply(w(60), at: at, repliedAt: at, replies: w(used))
-            seen.append(l.windows["seven_day"]?.used ?? -1)
-        }
-        #expect(seen == [20, 60, 60, 60, 60])
+        l.apply(w(60), at: t.addingTimeInterval(5), repliedAt: t.addingTimeInterval(5), replies: w(1), newReplies: w(1))
+        #expect(l.windows["seven_day"]?.used == 1)
+        l.apply(w(60), at: t.addingTimeInterval(10), repliedAt: t.addingTimeInterval(10), replies: w(60))
+        #expect(l.windows["seven_day"]?.used == 60)
+        l.apply(w(60), at: t.addingTimeInterval(15), repliedAt: t.addingTimeInterval(15), replies: w(1), newReplies: w(1))
+        #expect(l.windows["seven_day"]?.used == 60)
     }
 
     @Test func theFlagSurvivesARestartAndOldFilesReadWithout() throws {
@@ -68,6 +67,62 @@ struct FreeResetTests {
         #expect(try dec.decode(Limits.self, from: enc.encode(l)).windows["seven_day"]?.lowered == true)
         let old = Data(#"{"asOf":1794523168,"windows":{"seven_day":{"used":70,"resetsAt":1794758400,"contradicts":false,"retired":false}}}"#.utf8)
         #expect(try dec.decode(Limits.self, from: old).windows["seven_day"]?.lowered == false)
+    }
+
+    /// The sessions folder of one scan test, with a writer for one session's file.
+    struct Folder {
+        let dir = TestTemp.root.appendingPathComponent("tokenpanda-tests-\(UUID().uuidString)", isDirectory: true)
+        let reset: Date
+        init(reset: Date) throws {
+            self.reset = reset
+            try FileManager.default.createDirectory(at: dir.appendingPathComponent("sessions"), withIntermediateDirectories: true)
+        }
+        func write(_ id: String, used: Int, tokens: Int, at time: Date) throws {
+            let usage = #""current_usage":{"input_tokens":2,"output_tokens":\#(tokens),"cache_creation_input_tokens":0,"cache_read_input_tokens":0}"#
+            let limits = #""rate_limits":{"seven_day":{"used_percentage":\#(used),"resets_at":\#(Int(reset.timeIntervalSince1970))}}"#
+            let json = #"{"session_id":"\#(id)","context_window":{"context_window_size":1000000,\#(usage),"used_percentage":4},"cost":{"total_cost_usd":0.1},\#(limits)}"#
+            let url = dir.appendingPathComponent("sessions/\(id).json"), tmp = dir.appendingPathComponent("sessions/\(id).json.tmp")
+            try Data(json.utf8).write(to: tmp)
+            try FileManager.default.setAttributes([.modificationDate: time], ofItemAtPath: tmp.path)
+            _ = rename(tmp.path, url.path)
+        }
+        func remove() { try? FileManager.default.removeItem(at: dir) }
+    }
+
+    /// Two accounts in one sessions folder whose weeks reset at the same second, both replying in turn: 60 and 20.
+    /// Neither session's own figure drops, so the figure never flips (code review CR-1, verifier NF-1).
+    @Test func twoAccountsWithTheSameResetSecondDoNotFlip() async throws {
+        let f = try Folder(reset: reset)
+        defer { f.remove() }
+        let now = Date()
+        let reader = FeedReader(dataDir: f.dir)
+        try f.write("a", used: 60, tokens: 4, at: now)
+        try f.write("b", used: 20, tokens: 4, at: now)
+        #expect(await reader.scan(now: now).limits?.windows["seven_day"]?.used == 60)
+        var seen: [Double] = []
+        for i in 1...6 {
+            let at = now.addingTimeInterval(Double(2 * i))
+            if i % 2 == 1 { try f.write("b", used: 20, tokens: 4 + i, at: at) } else { try f.write("a", used: 60, tokens: 4 + i, at: at) }
+            seen.append(await reader.scan(now: at.addingTimeInterval(1)).limits?.windows["seven_day"]?.used ?? -1)
+        }
+        #expect(seen == [60, 60, 60, 60, 60, 60])
+    }
+
+    /// Two resets in one week: each shows, since each is the session's own figure dropping (verifier NF-1).
+    @Test func aSecondResetInTheSameWeekShows() async throws {
+        let f = try Folder(reset: reset)
+        defer { f.remove() }
+        let now = Date()
+        let reader = FeedReader(dataDir: f.dir)
+        try f.write("a", used: 70, tokens: 4, at: now)
+        #expect(await reader.scan(now: now).limits?.windows["seven_day"]?.used == 70)
+        var seen: [Double] = []
+        for (i, used) in [1, 30, 2].enumerated() {
+            let at = now.addingTimeInterval(Double(2 * (i + 1)))
+            try f.write("a", used: used, tokens: 10 + i, at: at)
+            seen.append(await reader.scan(now: at.addingTimeInterval(1)).limits?.windows["seven_day"]?.used ?? -1)
+        }
+        #expect(seen == [1, 30, 2])
     }
 
     /// The whole scan: session a idles at 70, session b replies with 1 after the reset.

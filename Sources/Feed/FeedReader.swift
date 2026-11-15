@@ -69,9 +69,12 @@ public struct Limits: Sendable, Equatable, Codable {
     /// Applies the merged rate_limits of one scan (or one feed). Per key the latest reset wins, and inside one reset the
     /// highest percentage, the stored one included: the server's figure only rises within a window, lower ones are older
     /// cached replies. One exception: Claude can reset a limit mid-week without moving its reset time. `replies` are the
-    /// merged windows of the files whose session replied in this scan; a reply lower than the stored figure inside the
-    /// same reset is that reset, and it wins. From then on, until the reset time moves, only replies move the figure, and
-    /// only up, so a second account with the same reset second cannot make it flip. A new reset that follows a stored window which had already passed is the next window of the same
+    /// merged windows of the files whose session replied in this scan. `drops` are the replies lower than the same
+    /// session's own figure before, at the same reset: that is the reset, it wins, and it is seen again for a second
+    /// reset in the same week. `newReplies` come from sessions with no figure before (a session started after the reset):
+    /// lower than the stored figure, they are the reset too, but only once per window, so a second account's new
+    /// sessions cannot pull it down again. After a reset only replies move the figure, and only up: a second account with
+    /// the same reset second, whose own figure never drops, cannot make it flip (code review CR-1, verifier NF-1). A new reset that follows a stored window which had already passed is the next window of the same
     /// account and is checked against the key's length. A reset that moves while the stored window still runs, earlier or
     /// later, is another account (/login, or two accounts open at once): it replaces the record without the check.
     /// A stored key the scan does not carry is retired, not deleted. `repliedAt` is the time of the newest reply in this
@@ -82,7 +85,8 @@ public struct Limits: Sendable, Equatable, Codable {
     /// `at` is the newest file time of the feeds applied. The record's time (asOf) becomes `repliedAt`; without a reply
     /// it stays, unless it lies after `at` (the clock was ahead when it was written), when the file time replaces it.
     public mutating func apply(_ rateLimits: [String: LimitWindow], at: Date, repliedAt: Date? = nil, carriedWindows: Bool? = nil,
-                               replies: [String: LimitWindow] = [:]) {
+                               replies: [String: LimitWindow] = [:], drops: [String: LimitWindow] = [:],
+                               newReplies: [String: LimitWindow] = [:]) {
         for (key, w) in rateLimits {
             hidden.remove(key)
             guard let old = windows[key] else {
@@ -101,14 +105,18 @@ public struct Limits: Sendable, Equatable, Codable {
                 rec.resetsAt = w.resetsAt
                 rec.lowered = false
             } else if w.resetsAt == old.resetsAt {
-                if let fresh = replies[key], fresh.resetsAt == old.resetsAt, old.lowered {
-                    // after the reset only replies move it, and only up: a lower reply now is another account with the
-                    // same reset second, never a second reset (code review CR-1, 15.11.2026)
-                    rec.used = max(old.used, fresh.usedPercentage)
-                } else if let fresh = replies[key], fresh.resetsAt == old.resetsAt, fresh.usedPercentage < old.used {
+                if let d = drops[key], d.resetsAt == old.resetsAt {
+                    // a session's own figure dropped: a reset, the first or a second one in the same week
+                    rec.used = d.usedPercentage
+                    rec.lowered = true
+                } else if old.lowered {
+                    // after the reset only replies move it, and only up: another account's lower figure never drops
+                    // its own sessions' figures, so it cannot pull this one down (code review CR-1, 15.11.2026)
+                    if let fresh = replies[key], fresh.resetsAt == old.resetsAt { rec.used = max(old.used, fresh.usedPercentage) }
+                } else if let fresh = newReplies[key], fresh.resetsAt == old.resetsAt, fresh.usedPercentage < old.used {
                     rec.used = fresh.usedPercentage
                     rec.lowered = true
-                } else if !old.lowered {
+                } else {
                     rec.used = max(old.used, w.usedPercentage)
                 }
             } else {
@@ -183,6 +191,7 @@ public actor FeedReader {
     let limitsFile: URL
     var limits: Limits?
     var figuresSeen: [String: ReplyFigures] = [:]   // session id to the figures of its file in the last scan, to tell a reply
+    var windowsSeen: [String: [String: LimitWindow]] = [:]   // session id to the windows of its file in the last scan, to tell a reset
     var parsed: [String: Parsed] = [:]              // file name to its last parse, kept while the file does not change
     public private(set) var parseCount = 0          // files parsed since launch, for the tests
 
@@ -210,6 +219,9 @@ public actor FeedReader {
         var sessions: [OpenSession] = []
         var feeds: [[String: LimitWindow]] = []
         var replyFeeds: [[String: LimitWindow]] = []   // the feeds of sessions that replied in this scan
+        var dropFeeds: [[String: LimitWindow]] = []    // replies lower than the same session's own figure at the same reset
+        var newReplyFeeds: [[String: LimitWindow]] = []   // replies of sessions whose file carried no windows before
+        var nextWindows: [String: [String: LimitWindow]] = [:]
         var newestLimits: Date? = nil
         var lastWrite: Date? = nil
         var repliedAt: Date? = nil
@@ -257,13 +269,25 @@ public actor FeedReader {
                 if mtime > (newestLimits ?? .distantPast) { newestLimits = mtime }
                 if replied {
                     repliedAt = max(repliedAt ?? mtime, mtime)
-                    if let rl = snap.rateLimits { replyFeeds.append(rl) }
+                    if let rl = snap.rateLimits {
+                        replyFeeds.append(rl)
+                        if let before = windowsSeen[snap.sessionId] {
+                            let dropped = rl.filter { key, w in
+                                before[key].map { $0.resetsAt == w.resetsAt && w.usedPercentage < $0.usedPercentage } ?? false
+                            }
+                            if !dropped.isEmpty { dropFeeds.append(dropped) }
+                        } else {
+                            newReplyFeeds.append(rl)
+                        }
+                    }
                 }
             }
             nextFigures[snap.sessionId] = figures
+            if let rl = snap.rateLimits { nextWindows[snap.sessionId] = rl }
             if OpenSessionsRule.isOpen(writtenAt: mtime, now: now) { sessions.append(OpenSession(snapshot: snap)) }
         }
         figuresSeen = nextFigures
+        windowsSeen = nextWindows
         parsed = nextParsed   // a deleted or vanished file leaves the cache with its scan
         // a stored time after now was written while the clock was ahead: it would hold back every file until the clock
         // catches up, so the newest file is taken whatever its time
@@ -271,7 +295,8 @@ public actor FeedReader {
         if let t = newestLimits, ahead || t > (limits?.fedAt ?? .distantPast) {
             var l = limits ?? Limits(asOf: t)
             l.apply(Limits.merge(feeds, now: now), at: t, repliedAt: repliedAt, carriedWindows: carriedWindows,
-                    replies: Limits.merge(replyFeeds, now: now))
+                    replies: Limits.merge(replyFeeds, now: now), drops: Limits.merge(dropFeeds, now: now),
+                    newReplies: Limits.merge(newReplyFeeds, now: now))
             if l != limits {
                 limits = l
                 persistIfDue(now: now)
