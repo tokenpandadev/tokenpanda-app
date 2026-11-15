@@ -68,6 +68,17 @@ struct UpgradeTests {
         }
     }
 
+    /// The 0.1.19 file with fedAt later than asOf (an idle file written after the last reply): fedAt is read as written,
+    /// never taken from asOf, so this check can fail (verifier NF-3: in the fixture both are equal).
+    @Test func aFedAtLaterThanAsOfIsReadAsWritten() throws {
+        var raw = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url("limits", "0.1.19", "json"))) as? [String: Any])
+        let asOf = try #require(raw["asOf"] as? Double)
+        raw["fedAt"] = asOf + 120
+        let limits = try JSONDecoder.seconds.decode(Limits.self, from: JSONSerialization.data(withJSONObject: raw))
+        #expect(limits.asOf == Date(timeIntervalSince1970: asOf))
+        #expect(limits.fedAt == Date(timeIntervalSince1970: asOf + 120))
+    }
+
     @Test(arguments: UpgradeTests.versions) func weeksJsonIsReadWithoutLoss(version: String) throws {
         let records = WeekRecords.load(from: try url("weeks", version, "json"))
         #expect(records.records.count == 1, Comment(rawValue: version))
