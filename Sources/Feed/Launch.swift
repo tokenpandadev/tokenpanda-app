@@ -564,7 +564,8 @@ extension LaunchOptions {
     /// walked with the same table keptNoting uses, so the flag's text as another option's value does not count.
     public static func skipsPermissions(_ options: [String]?) -> Bool {
         guard let o = options else { return false }
-        var skips = false
+        var dangerous = false
+        var mode: String?           // the last --permission-mode wins, as with any plain option
         var i = 0
         while i < o.count {
             let a = o[i]
@@ -573,10 +574,9 @@ extension LaunchOptions {
             let name = a.hasPrefix("--") ? String(a.split(separator: "=", maxSplits: 1)[0]) : a
             let inline = a.hasPrefix("--") && a.contains("=")
             if name == "--restricted" { return false }
-            if name == "--dangerously-skip-permissions" { skips = true }
+            if name == "--dangerously-skip-permissions" { dangerous = true }
             if name == "--permission-mode" {
-                let value = inline ? String(a.split(separator: "=", maxSplits: 1)[1]) : (i < o.count ? o[i] : "")
-                skips = skips || value == "bypassPermissions"
+                mode = inline ? String(a.split(separator: "=", maxSplits: 1)[1]) : (i < o.count ? o[i] : "")
             }
             guard !inline, let kind = keep[name] ?? drop[name] else { continue }
             switch kind {
@@ -586,7 +586,7 @@ extension LaunchOptions {
             case .variadic: while i < o.count, !o[i].hasPrefix("-") { i += 1 }
             }
         }
-        return skips
+        return dangerous || mode == "bypassPermissions"
     }
 }
 

@@ -27,6 +27,9 @@ struct ReopenNoticeTests {
         #expect(!LaunchOptions.skipsPermissions(["--append-system-prompt", "--dangerously-skip-permissions"]))
         #expect(!LaunchOptions.skipsPermissions(["--model", "--permission-mode", "bypassPermissions"]))
         #expect(LaunchOptions.skipsPermissions(["--add-dir", "/a", "/b", "--dangerously-skip-permissions"]))
+        // a repeated --permission-mode: the last value wins
+        #expect(!LaunchOptions.skipsPermissions(["--permission-mode", "bypassPermissions", "--permission-mode", "plan"]))
+        #expect(LaunchOptions.skipsPermissions(["--permission-mode", "plan", "--permission-mode=bypassPermissions"]))
         // a settings file is not read
         #expect(!LaunchOptions.skipsPermissions(["--settings", "/x/bypass.json"]))
     }
