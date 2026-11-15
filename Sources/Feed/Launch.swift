@@ -556,3 +556,34 @@ public enum SessionNames {
         }
     }
 }
+
+extension LaunchOptions {
+    /// Whether a reopen starts the session without permission checks: --dangerously-skip-permissions, or --permission-mode
+    /// bypassPermissions. --allow-dangerously-skip-permissions only offers that mode and does not count.
+    public static func skipsPermissions(_ options: [String]?) -> Bool {
+        guard let o = options else { return false }
+        for (i, a) in o.enumerated() {
+            if a == "--dangerously-skip-permissions" || a == "--permission-mode=bypassPermissions" { return true }
+            if a == "--permission-mode", i + 1 < o.count, o[i + 1] == "bypassPermissions" { return true }
+        }
+        return false
+    }
+}
+
+/// What the restart offer and the end notice say when Reopen starts a session without permission checks, as it was
+/// started (decided 15.11.2026: the notice says so).
+public enum ReopenNotice {
+    public static func offerNote(_ entries: [RestoreRecord.Entry]) -> String? {
+        let skip = entries.filter { LaunchOptions.skipsPermissions($0.options) }
+        guard !skip.isEmpty else { return nil }
+        if entries.count == 1 { return "It runs without permission checks again, as before." }
+        if skip.count == entries.count { return "They run without permission checks again, as before." }
+        let names = SessionNames.list(skip.map(\.label), named: Set(skip.compactMap(\.name)))
+        return "\(names) \(skip.count == 1 ? "runs" : "run") without permission checks again, as before."
+    }
+
+    public static func endedBody(at: String, window: String, options: [String]?) -> String {
+        "At \(at). \(window) is still open. Reopen starts it again as it was started"
+            + (LaunchOptions.skipsPermissions(options) ? ", without permission checks as before." : ".")
+    }
+}

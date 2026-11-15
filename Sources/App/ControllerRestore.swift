@@ -41,7 +41,8 @@ extension Controller {
             restoreLog.info("restore: posting the offer")
             let app = ReopenApp.current.title
             let o = (title: "\(n) Claude Code session\(n == 1 ? " was" : "s were") open before the restart",
-                     body: "\(names). Reopen opens \(n == 1 ? "it" : "each") in \(app) as \(n == 1 ? "it was" : "they were") started.",
+                     body: "\(names). Reopen opens \(n == 1 ? "it" : "each") in \(app) as \(n == 1 ? "it was" : "they were") started."
+                        + (ReopenNotice.offerNote(lost).map { " " + $0 } ?? ""),
                      id: "reopen-\(Int(boot.timeIntervalSince1970))")
             offer = o
             notifier.post(title: o.title, body: o.body, id: o.id, category: Notifier.reopenCategory)
@@ -162,7 +163,7 @@ extension Controller {
                 let at = now.formatted(date: .omitted, time: .shortened)
                 // the app the window is in, found from the shell's parents: it need not be the one Reopen opens in
                 let window = ReopenApp.windowApp(of: parent).map { "Its \($0.title) window" } ?? "Its window"
-                notifier.postAsking(title: "\(e.label) ended", body: "At \(at). \(window) is still open. Reopen starts it again as it was started.",
+                notifier.postAsking(title: "\(e.label) ended", body: ReopenNotice.endedBody(at: at, window: window, options: e.options),
                                     id: id, category: Notifier.endedCategory)
             }
         }
