@@ -559,31 +559,56 @@ public enum SessionNames {
 
 extension LaunchOptions {
     /// Whether a reopen starts the session without permission checks: --dangerously-skip-permissions, or --permission-mode
-    /// bypassPermissions. --allow-dangerously-skip-permissions only offers that mode and does not count.
+    /// bypassPermissions. --allow-dangerously-skip-permissions only offers that mode and does not count; --restricted
+    /// refuses the mode. Read from the command line only: a mode set in a settings file is not known here. The options are
+    /// walked with the same table keptNoting uses, so the flag's text as another option's value does not count.
     public static func skipsPermissions(_ options: [String]?) -> Bool {
         guard let o = options else { return false }
-        for (i, a) in o.enumerated() {
-            if a == "--dangerously-skip-permissions" || a == "--permission-mode=bypassPermissions" { return true }
-            if a == "--permission-mode", i + 1 < o.count, o[i + 1] == "bypassPermissions" { return true }
+        var skips = false
+        var i = 0
+        while i < o.count {
+            let a = o[i]
+            i += 1
+            guard a.hasPrefix("-") else { continue }
+            let name = a.hasPrefix("--") ? String(a.split(separator: "=", maxSplits: 1)[0]) : a
+            let inline = a.hasPrefix("--") && a.contains("=")
+            if name == "--restricted" { return false }
+            if name == "--dangerously-skip-permissions" { skips = true }
+            if name == "--permission-mode" {
+                let value = inline ? String(a.split(separator: "=", maxSplits: 1)[1]) : (i < o.count ? o[i] : "")
+                skips = skips || value == "bypassPermissions"
+            }
+            guard !inline, let kind = keep[name] ?? drop[name] else { continue }
+            switch kind {
+            case .flag: break
+            case .value: i += 1
+            case .optional: if i < o.count, !o[i].hasPrefix("-") { i += 1 }
+            case .variadic: while i < o.count, !o[i].hasPrefix("-") { i += 1 }
+            }
         }
-        return false
+        return skips
     }
 }
 
 /// What the restart offer and the end notice say when Reopen starts a session without permission checks, as it was
 /// started (decided 15.11.2026: the notice says so).
 public enum ReopenNotice {
+    static let without = "without permission checks again, as before."
+
     public static func offerNote(_ entries: [RestoreRecord.Entry]) -> String? {
         let skip = entries.filter { LaunchOptions.skipsPermissions($0.options) }
         guard !skip.isEmpty else { return nil }
-        if entries.count == 1 { return "It runs without permission checks again, as before." }
-        if skip.count == entries.count { return "They run without permission checks again, as before." }
-        let names = SessionNames.list(skip.map(\.label), named: Set(skip.compactMap(\.name)))
-        return "\(names) \(skip.count == 1 ? "runs" : "run") without permission checks again, as before."
+        if entries.count == 1 { return "It runs \(without)" }
+        if skip.count == entries.count { return "They run \(without)" }
+        // names only when each one points at a single session; else a count, so a shared folder name is never misread
+        let labels = entries.map(\.label)
+        let clear = skip.count <= 4 && skip.allSatisfy { e in labels.filter { $0 == e.label }.count == 1 }
+        guard clear else { return "\(skip.count) of them \(skip.count == 1 ? "runs" : "run") \(without)" }
+        return "\(SessionNames.join(skip.map(\.label))) \(skip.count == 1 ? "runs" : "run") \(without)"
     }
 
     public static func endedBody(at: String, window: String, options: [String]?) -> String {
         "At \(at). \(window) is still open. Reopen starts it again as it was started"
-            + (LaunchOptions.skipsPermissions(options) ? ", without permission checks as before." : ".")
+            + (LaunchOptions.skipsPermissions(options) ? ", without permission checks, as before." : ".")
     }
 }

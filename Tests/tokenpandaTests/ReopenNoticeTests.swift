@@ -21,6 +21,14 @@ struct ReopenNoticeTests {
         #expect(!LaunchOptions.skipsPermissions(["--permission-mode"]))
         #expect(!LaunchOptions.skipsPermissions([]))
         #expect(!LaunchOptions.skipsPermissions(nil))
+        #expect(!LaunchOptions.skipsPermissions(["--permission-mode=plan"]))
+        // --restricted refuses the mode; the flag's text as another option's value is that option's value
+        #expect(!LaunchOptions.skipsPermissions(["--restricted", "--dangerously-skip-permissions"]))
+        #expect(!LaunchOptions.skipsPermissions(["--append-system-prompt", "--dangerously-skip-permissions"]))
+        #expect(!LaunchOptions.skipsPermissions(["--model", "--permission-mode", "bypassPermissions"]))
+        #expect(LaunchOptions.skipsPermissions(["--add-dir", "/a", "/b", "--dangerously-skip-permissions"]))
+        // a settings file is not read
+        #expect(!LaunchOptions.skipsPermissions(["--settings", "/x/bypass.json"]))
     }
 
     @Test func theOfferSaysItOnlyWhenOneSkips() {
@@ -34,9 +42,22 @@ struct ReopenNoticeTests {
                 == "a and b run without permission checks again, as before.")
     }
 
+    @Test func aNameThatPointsAtSeveralSessionsGivesACount() {
+        func unnamed(_ folder: String, _ options: [String]?) -> RestoreRecord.Entry {
+            RestoreRecord.Entry(id: UUID().uuidString.lowercased(), folder: "/tmp/\(folder)", transcript: nil, lastSeen: t0, options: options)
+        }
+        let skip = ["--dangerously-skip-permissions"]
+        #expect(ReopenNotice.offerNote([unnamed("proj", skip), unnamed("proj", nil), unnamed("other", nil)])
+                == "1 of them runs without permission checks again, as before.")
+        #expect(ReopenNotice.offerNote([entry("review", skip), entry("review", skip), entry("c", nil)])
+                == "2 of them run without permission checks again, as before.")
+        let many = (1...7).map { entry("s\($0)", skip) } + [entry("s8", nil)]
+        #expect(ReopenNotice.offerNote(many) == "7 of them run without permission checks again, as before.")
+    }
+
     @Test func theEndNoticeSaysIt() {
         #expect(ReopenNotice.endedBody(at: "14:05", window: "Its Terminal window", options: ["--dangerously-skip-permissions"])
-                == "At 14:05. Its Terminal window is still open. Reopen starts it again as it was started, without permission checks as before.")
+                == "At 14:05. Its Terminal window is still open. Reopen starts it again as it was started, without permission checks, as before.")
         #expect(ReopenNotice.endedBody(at: "14:05", window: "Its window", options: nil)
                 == "At 14:05. Its window is still open. Reopen starts it again as it was started.")
     }
