@@ -325,8 +325,19 @@ extension Reopen {
         return FileManager.default.temporaryDirectory
     }
 
-    /// Deletes the Reopen folders in `temp` last changed more than `age` ago. Only folders whose name has the prefix,
-    /// only real folders (a link is left alone), only directly in `temp`. Returns the names it deleted.
+    /// What a script leaves in its own place once it has run: a plain login shell. iTerm keeps the file's path as the
+    /// start command of the window it opened, and every split of that window runs the path again; a file that deleted
+    /// itself left a dead pane with "no such file or directory" (17.11.2026). Terminal and Ghostty open a split or tab
+    /// with their own shell, and the stub costs them nothing.
+    public static let stub = "#!/bin/zsh -l\nexec \"${SHELL:-/bin/zsh}\" -l\n"
+    /// How long a stub stays: a window older than this that is split gets the dead pane again.
+    public static let stubAge: TimeInterval = 30 * 24 * 3600
+
+    /// Cleans the Reopen folders in `temp` last changed more than `age` ago. Only folders whose name has the prefix,
+    /// only real folders (a link is left alone), only directly in `temp`. A folder with no stub in it goes whole (its
+    /// scripts never ran: a cancelled Ghostty prompt, an app that did not open). In one with stubs, the scripts that
+    /// never ran go, and each stub once it is older than `stubAge`; the folder goes when it is empty. Returns the names
+    /// of the folders it deleted.
     @discardableResult
     public static func removeLeftovers(in temp: URL, now: Date, olderThan age: TimeInterval = leftoverAge) -> [String] {
         let fm = FileManager.default
@@ -338,10 +349,33 @@ extension Reopen {
             guard lstat(url.path, &st) == 0, (st.st_mode & S_IFMT) == S_IFDIR else { continue }
             let changed = Date(timeIntervalSince1970: TimeInterval(st.st_mtimespec.tv_sec))
             guard now.timeIntervalSince(changed) > age else { continue }
-            do { try fm.removeItem(at: url); removed.append(n) } catch { FileLog.failed("a Reopen folder (delete)", error) }
+            let files = (try? fm.contentsOfDirectory(atPath: url.path)) ?? []
+            let stubs = files.compactMap { f in stubDate(url.appendingPathComponent(f).path).map { (f, $0) } }
+            if stubs.isEmpty {
+                do { try fm.removeItem(at: url); removed.append(n) } catch { FileLog.failed("a Reopen folder (delete)", error) }
+                continue
+            }
+            let keep = Set(stubs.filter { now.timeIntervalSince($0.1) <= stubAge }.map(\.0))
+            for f in files where !keep.contains(f) {
+                do { try fm.removeItem(at: url.appendingPathComponent(f)) } catch { FileLog.failed("a Reopen script (delete)", error) }
+            }
+            if keep.isEmpty, rmdir(url.path) == 0 { removed.append(n) }
         }
         return removed
     }
+
+    /// The time a stub was last changed, or nil when the path is not a regular file holding exactly the stub.
+    static func stubDate(_ path: String) -> Date? {
+        let want = Data(stub.utf8)
+        var st = stat()
+        guard lstat(path, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG, st.st_size == want.count,
+              FileManager.default.contents(atPath: path) == want else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(st.st_mtimespec.tv_sec))
+    }
+
+    /// The script's first line: writes the stub next to it and renames it over the script, so the shell that reads
+    /// the script keeps reading the old file.
+    static let stubLine = "print -rn -- " + quote(stub) + " >| \"$0.t\" && chmod 700 \"$0.t\" && mv -f -- \"$0.t\" \"$0\"\n"
 
     /// How long a failed start may take for the script to try the next, plainer one. A session that ran longer and then
     /// ended with an error is not started again.
@@ -364,8 +398,8 @@ extension Reopen {
         if remoteControl { tries.append(full + ["--remote-control"]) }
         tries.append(full)
         if full != plain { tries.append(plain) }
-        // the file deletes itself, and the last one its folder too (rmdir leaves a folder that still holds a file)
-        var s = "#!/bin/zsh -l\nrm -f -- \"$0\"\nrmdir -- \"${0:h}\" 2>/dev/null\ncd " + quote(folder) + " || exit 1\n"
+        // the file puts the stub in its own place, so a split of an iTerm window gets a shell, not a dead pane
+        var s = "#!/bin/zsh -l\n" + stubLine + "cd " + quote(folder) + " || exit 1\n"
         var depth = 0
         let env = configPrefix(configDir, home: home)
         for (k, t) in tries.enumerated() {

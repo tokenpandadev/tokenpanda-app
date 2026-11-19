@@ -59,31 +59,84 @@ struct RestoreTests {
         #expect(Reopen.script(id: "not-a-uuid; rm -rf ~", folder: "/tmp", name: nil, options: nil, remoteControl: false) == nil)
         #expect(Reopen.script(id: id, folder: "/no/such/folder", name: nil, options: nil, remoteControl: false) == nil)
         let s = Reopen.script(id: id, folder: "/tmp", name: nil, options: nil, remoteControl: false)
-        #expect(s == "#!/bin/zsh -l\nrm -f -- \"$0\"\nrmdir -- \"${0:h}\" 2>/dev/null\ncd '/tmp' || exit 1\n'claude' '--resume' '\(id)'\nexec \"${SHELL:-/bin/zsh}\" -l\n")
+        let stubLine = "print -rn -- '#!/bin/zsh -l\nexec \"${SHELL:-/bin/zsh}\" -l\n' >| \"$0.t\" && chmod 700 \"$0.t\" && mv -f -- \"$0.t\" \"$0\"\n"
+        #expect(s == "#!/bin/zsh -l\n" + stubLine + "cd '/tmp' || exit 1\n'claude' '--resume' '\(id)'\nexec \"${SHELL:-/bin/zsh}\" -l\n")
         #expect(Reopen.quote("it's") == "'it'\\''s'")
     }
 
-    /// The scripts' first lines up to the cd, run by zsh: each file deletes itself, and the last one the folder (0.1.16).
-    @Test func theLastScriptDeletesItsFolder() throws {
+    /// The script's lines up to the cd, run by zsh: the file puts the stub in its own place (owner only, runnable), so
+    /// a split of the iTerm window it opened runs a plain shell, not a missing file (17.11.2026). The stub, run again,
+    /// only starts the shell and leaves itself as it is.
+    @Test func theScriptLeavesAShellStubInItsPlace() throws {
         let s = try #require(Reopen.script(id: id, folder: "/tmp", name: nil, options: nil, remoteControl: false))
-        let head = s.split(separator: "\n", omittingEmptySubsequences: false).prefix(4).joined(separator: "\n") + "\n"
+        let head = try #require(s.components(separatedBy: "cd '/tmp'").first)
         let dir = TestTemp.root.appendingPathComponent(Reopen.folderPrefix + "test-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        let a = dir.appendingPathComponent("a.command"), b = dir.appendingPathComponent("b.command")
-        for f in [a, b] { try Data(head.utf8).write(to: f) }
+        let a = dir.appendingPathComponent("a.command")
+        try Data(head.utf8).write(to: a)
         func run(_ f: URL) throws -> Int32 {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/bin/zsh")
             p.arguments = ["-f", f.path]    // -f: no startup files, the login shell's own setup is not under test
+            p.environment = ["SHELL": "/usr/bin/true", "PATH": "/usr/bin:/bin"]
             try p.run(); p.waitUntilExit()
             return p.terminationStatus
         }
+        // the whole script, with the claude line swapped for a marker: the shell reads on to the end after the rename
+        let done = dir.appendingPathComponent("done")
+        try Data((head + "touch " + Reopen.quote(done.path) + "\n").utf8).write(to: a)
         #expect(try run(a) == 0)
-        #expect(!FileManager.default.fileExists(atPath: a.path))
-        #expect(FileManager.default.fileExists(atPath: dir.path))     // b is still there
-        #expect(try run(b) == 0)
-        #expect(!FileManager.default.fileExists(atPath: dir.path))
+        #expect(FileManager.default.fileExists(atPath: done.path))
+        try FileManager.default.removeItem(at: done)
+        #expect(FileManager.default.contents(atPath: a.path) == Data(Reopen.stub.utf8))
+        let mode = try FileManager.default.attributesOfItem(atPath: a.path)[.posixPermissions] as? Int
+        #expect(mode == 0o700)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path) == ["a.command"])   // no .t, no marker left
+        #expect(try run(a) == 0)
+        #expect(FileManager.default.contents(atPath: a.path) == Data(Reopen.stub.utf8))
+    }
+
+    /// A Reopen folder whose scripts have run keeps their stubs for 30 days, so an older window's split still gets a
+    /// shell; a script that never ran beside them goes after ten minutes, and the folder once its last stub has gone.
+    @Test func stubsStayThirtyDaysAndUnrunScriptsGo() throws {
+        let fm = FileManager.default
+        let temp = TestTemp.root.appendingPathComponent("tokenpanda-tests-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: temp, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: temp) }
+        let now = Date()
+        func folder(_ name: String, stubAge: TimeInterval) throws -> URL {
+            let u = temp.appendingPathComponent(Reopen.folderPrefix + name, isDirectory: true)
+            try fm.createDirectory(at: u, withIntermediateDirectories: true)
+            let stub = u.appendingPathComponent("ran.command"), unrun = u.appendingPathComponent("unrun.command")
+            try Data(Reopen.stub.utf8).write(to: stub)
+            try Data("#!/bin/zsh -l\nclaude\n".utf8).write(to: unrun)
+            try fm.setAttributes([.modificationDate: now.addingTimeInterval(-stubAge)], ofItemAtPath: stub.path)
+            try fm.setAttributes([.modificationDate: now.addingTimeInterval(-11 * 60)], ofItemAtPath: u.path)
+            return u
+        }
+        let recent = try folder("recent", stubAge: 11 * 60)
+        let month = try folder("month", stubAge: 31 * 24 * 3600)
+        // a fresh and an expired stub, a .t a failed write left, and a link: only the fresh stub stays, the link's target too
+        let mixed = try folder("mixed", stubAge: 60)
+        let expired = mixed.appendingPathComponent("expired.command")
+        try Data(Reopen.stub.utf8).write(to: expired)
+        try fm.setAttributes([.modificationDate: now.addingTimeInterval(-31 * 24 * 3600)], ofItemAtPath: expired.path)
+        try Data("#!/bin/zsh".utf8).write(to: mixed.appendingPathComponent("ran.command.t"))
+        let target = temp.appendingPathComponent("target.command")
+        try Data(Reopen.stub.utf8).write(to: target)
+        try fm.createSymbolicLink(at: mixed.appendingPathComponent("link.command"), withDestinationURL: target)
+        try fm.setAttributes([.modificationDate: now.addingTimeInterval(-11 * 60)], ofItemAtPath: mixed.path)
+        // a folder changed under ten minutes ago is not looked into
+        let young = try folder("young", stubAge: 31 * 24 * 3600)
+        try fm.setAttributes([.modificationDate: now.addingTimeInterval(-60)], ofItemAtPath: young.path)
+        #expect(Reopen.removeLeftovers(in: temp, now: now) == [Reopen.folderPrefix + "month"])
+        #expect(try fm.contentsOfDirectory(atPath: recent.path) == ["ran.command"])
+        #expect(try fm.contentsOfDirectory(atPath: mixed.path) == ["ran.command"])
+        #expect(fm.fileExists(atPath: target.path))
+        #expect(try fm.contentsOfDirectory(atPath: young.path).sorted() == ["ran.command", "unrun.command"])
+        #expect(!fm.fileExists(atPath: month.path))
+        #expect(Reopen.stubAge == 30 * 24 * 3600)
     }
 
     /// At launch and before each Reopen: Reopen folders older than ten minutes go, nothing else in the temporary folder.

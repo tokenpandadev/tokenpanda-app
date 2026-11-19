@@ -177,9 +177,9 @@ extension Controller {
     }
 
     /// Reopen: one .command file per session in a private folder under the data folder, opened in the picked app
-    /// (Terminal, iTerm or Ghostty) through Launch Services so no Automation permission is needed. Each file deletes
-    /// itself when it runs, the last one its folder; a folder left over is deleted after ten minutes, at the next Reopen
-    /// or launch, and by the zap with the data folder.
+    /// (Terminal, iTerm or Ghostty) through Launch Services so no Automation permission is needed. Each file puts a
+    /// plain shell stub in its own place when it runs, so a split of an iTerm window gets a shell; scripts that never ran
+    /// go after ten minutes and stubs after 30 days, at the next Reopen or launch, and all by the zap with the data folder.
     func reopen() {
         // a session already open again, from a terminal window or an earlier click, is not opened a second time
         let openNow = Set(feedState.sessions.map(\.snapshot.sessionId)).union(LiveSession.read(settingsFolders: folders).map(\.sessionId))

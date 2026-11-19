@@ -25,6 +25,7 @@ How the tests prove it. The file tests run in a throwaway tree under TestTemp.ro
 | `ffcfd02fbabd` | data folder: remove.sh folder | `installAndRemoveTouchOnlyTheirOwnFiles`, `aRemoveScriptThatCannotBeWrittenIsReported` | WritePlacesTests.swift, HardeningTests.swift |
 | `244aa58826d8` | data folder: remove.sh | `installAndRemoveTouchOnlyTheirOwnFiles`, `removeScriptPutsEverythingBackWithoutTheApp` | WritePlacesTests.swift, AccessTests.swift |
 | `2142234466f8` | data folder: sessions/ after the last Remove | `installAndRemoveTouchOnlyTheirOwnFiles` | WritePlacesTests.swift |
+| `db2984d16e1c` | temp folder (0.1.18 leftovers, at launch) or data folder reopen/: a script that never ran or an expired stub inside a tokenpanda-reopen-* folder (Reopen.removeLeftovers) | `stubsStayThirtyDaysAndUnrunScriptsGo` | RestoreTests.swift |
 | `01d034f8a185` | temp folder (0.1.18 leftovers, at launch) or data folder reopen/: the delete inside the Reopen cleanup (Reopen.removeLeftovers) | `leftoverReopenFoldersOlderThanTenMinutesAreDeleted`, `reopenTempFolderFollowsTMPDIR` | RestoreTests.swift, LaunchTests.swift |
 | `e057ea2b6816` | data folder: restore.json folder | `recordsAreWrittenOnlyToTheirOwnFile` | WritePlacesTests.swift |
 | `7dd20ab2baa0` | data folder: restore.json | `recordsAreWrittenOnlyToTheirOwnFile`, `roundTripsOwnerOnly` | WritePlacesTests.swift, RestoreTests.swift |

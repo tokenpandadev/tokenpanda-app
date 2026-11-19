@@ -793,7 +793,7 @@ reg('notif-ended', 'A session ended while its Terminal window stays open: its na
 reg('desk-reopen-denied', 'After a restart with notifications off: no offer; the Reopen row says so', 'Reopen',
     desk(item('', dim=True, href='pop-settings-denied'), 'Mon 19 Oct 08:02', over=tip('<b>Friction.</b> With notifications denied the offer is not posted (Notifier.post). Settings says so under Reopen sessions too, as the link to System Settings, Notifications; turned on there, the next notices come without a restart.', 760, 40, 330)))
 reg('term-reopen', 'Terminal: each session started again as it was started, with Remote Control where it had it', 'Reopen',
-    plain(term('Terminal, ~/workspace', [('d', '(a 0700 folder in the temporary folder, one script per session, each deletes itself)'), ('p', '$ claude --resume 3f1a9c2e-... --name Backend --remote-control'), ('d', ' ...'),
+    plain(term('Terminal, ~/workspace', [('d', '(a 0700 folder under the data folder, one script per session, each leaves a shell stub in its place)'), ('p', '$ claude --resume 3f1a9c2e-... --name Backend --remote-control'), ('d', ' ...'),
                                           ('p', '$ claude --resume 7b2d4e6f-... --permission-mode plan --name Docs'), ('d', ' ...')])
           + tip('The options the session was started with come back, then its name, then Remote Control. If that start fails within 20 s, the same without Remote Control follows, then a plain claude --resume; a start prompt is not sent again (Reopen.script). The window keeps a shell when the session ends.', 760, 520, 330, n=True), app='Terminal'))
 reg('term-pmset', 'Terminal: pmset lists the tokenpanda assertion', 'Keep awake',
