@@ -56,7 +56,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
 </plist>
 EOF
 printf 'APPL????' > "$APP/Contents/PkgInfo"
-codesign --force --sign - --identifier "$BUNDLE_ID" "$APP"
+codesign --force --options runtime --sign - --identifier "$BUNDLE_ID" "$APP"   # hardened runtime, as notarisation will need it
 codesign --verify --verbose=2 "$APP"
 
 ZIP="$BUILD/$NAME-$VERSION.zip"
