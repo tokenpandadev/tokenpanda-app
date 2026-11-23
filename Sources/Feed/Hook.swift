@@ -271,6 +271,7 @@ public struct Hook: Sendable {
                     // Through a link (a dotfiles folder whose file did not exist yet) the file Install wrote goes and the
                     // link stays as the user had it; deleting the link left the entry in the file it pointed at (to 0.1.13).
                     let target = (try? SettingsFile.resolve(settingsURL)) ?? settingsURL
+                    try unchangedSinceRead(text.data)
                     do { try fm.removeItem(at: target) } catch { throw HookError.cannotWriteSettings(error.localizedDescription, cause: error) }
                 } else {
                     try writeSettings(settings, original: text.data)
@@ -282,12 +283,25 @@ public struct Hook: Sendable {
         try? fm.removeItem(at: backupPath)
     }
 
+    /// The reason given when settings.json changed between the read and the write.
+    static let changedSinceRead = "it changed while tokenpanda was editing it, so nothing was written; click again"
+
+    /// settings.json must still hold the bytes it was read with (nil: it did not exist), checked just before the write or
+    /// the delete, so a change Claude Code or an editor made in between is never overwritten (audit F-95). A change in the
+    /// moment between this check and the rename can still be lost; the window is a file read long, not the whole edit.
+    func unchangedSinceRead(_ original: Data?) throws {
+        let exists = FileManager.default.fileExists(atPath: settingsURL.path)
+        let now = exists ? SafeFile.read(settingsURL) : nil
+        if exists != (original != nil) || now != original { throw HookError.cannotWriteSettings(Self.changedSinceRead) }
+    }
+
     /// Only the statusLine member changes: the file's other bytes stay as they were, key order, number spelling, spacing
     /// and all (0.1.19; until 0.1.18 the system JSON writer wrote the whole file anew, audit F-52). A new file, or one the
     /// member edit cannot place (SettingsText), is written whole by the system writer, pretty printed with slashes
     /// unescaped. A settings.json that is a link (into a dotfiles folder) stays a link: the file it points at is written,
     /// atomically, and keeps its mode; a new file is made owner only.
     func writeSettings(_ settings: [String: Any], original: Data? = nil) throws {
+        try unchangedSinceRead(original)
         do {
             let data = try original.flatMap { SettingsText.edit($0, to: settings) }
                 ?? JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .withoutEscapingSlashes])
