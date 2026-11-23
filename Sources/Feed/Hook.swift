@@ -913,8 +913,7 @@ public struct HookSet: Sendable {
           # or an editor makes meanwhile is left as it is (audit F-95)
           (set -C; umask 077; /bin/cat "$T" > "$N.read") 2>/dev/null || { echo "tokenpanda: could not read $S, its status line entry is still there" >&2; FAIL=1; return 0; }
           same() { /usr/bin/cmp -s "$N.read" "$T"; }
-          # tests only: another writer's file put in place after the read (RemoveScriptRaceTests); unset in every real run
-          [ -z "${TOKENPANDA_TEST_OTHER_WRITER:-}" ] || /bin/cp "$TOKENPANDA_TEST_OTHER_WRITER" "$T"
+          # after-read
           if OUT=$(/usr/bin/osascript -l JavaScript -e "$EDIT" "$T" "$J" 2>/dev/null) && [ -n "$OUT" ]; then
             OUT=${OUT%x}
             # the JavaScript drops a byte order mark (JSON.parse refuses one): put it back
@@ -947,6 +946,7 @@ public struct HookSet: Sendable {
           if [ -f "$B" ] && [ "$(/usr/bin/plutil -extract createdSettings raw -o - "$B" 2>/dev/null)" = "true" ] \\
              && [ "$(/usr/bin/plutil -convert json -o - "$S" 2>/dev/null)" = "{}" ]; then
             T=$(/usr/bin/readlink -f "$S" 2>/dev/null) || T="$S"
+            # before-delete
             # still the empty object just checked, not a file another writer filled meanwhile
             [ "$(/usr/bin/plutil -convert json -o - "$T" 2>/dev/null)" = "{}" ] && rm -f "$T"
           fi

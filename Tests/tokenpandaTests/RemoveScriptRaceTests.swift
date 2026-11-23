@@ -5,7 +5,8 @@ import Foundation
 @testable import Feed
 
 /// Audit F-95 (0.1.20), the uninstall script: remove.sh, which brew's zap runs, writes settings.json only while the file
-/// still holds the bytes it read. TOKENPANDA_TEST_OTHER_WRITER puts another writer's file in place right after the read.
+/// still holds the bytes it read. The tests run a copy of the script with another writer's file copied in at one of its
+/// two marker lines, "# after-read" or "# before-delete"; the shipped script has only the comments.
 /// Every file is made under TestTemp.root.
 struct RemoveScriptRaceTests {
     struct Setup { let file: URL; let set: HookSet; let root: URL }
@@ -22,13 +23,17 @@ struct RemoveScriptRaceTests {
         return Setup(file: file, set: set, root: root)
     }
 
-    func zap(_ s: Setup, otherWriter: URL?) throws -> (status: Int32, out: String) {
+    func zap(_ s: Setup, otherWriter: URL?, at marker: String = "# after-read") throws -> (status: Int32, out: String) {
+        var script = try String(contentsOf: try #require(s.set.removeScriptPath), encoding: .utf8)
+        if let other = otherWriter {
+            #expect(script.contains(marker))
+            script = script.replacingOccurrences(of: marker, with: "/bin/cp '" + other.path + "' \"$T\"")
+        }
+        let copy = s.root.appendingPathComponent("remove-test.sh")
+        try script.write(to: copy, atomically: true, encoding: .utf8)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = [try #require(s.set.removeScriptPath).path]
-        var env = ProcessInfo.processInfo.environment
-        env["TOKENPANDA_TEST_OTHER_WRITER"] = otherWriter?.path
-        p.environment = env
+        p.arguments = [copy.path]
         let pipe = Pipe()
         p.standardOutput = pipe; p.standardError = pipe
         try p.run()
@@ -54,10 +59,33 @@ struct RemoveScriptRaceTests {
 
     @Test func withoutAChangeTheEntryIsRemoved() throws {
         let s = try installed("{\"model\": \"a\"}\n")
-        let r = try zap(s, otherWriter: nil)
+        let r = try zap(s, otherWriter: nil)   // the shipped script as it is
         #expect(r.status == 0, "\(r.out)")
         let back = try #require((try JSONSerialization.jsonObject(with: Data(contentsOf: s.file))) as? [String: Any])
         #expect(back["statusLine"] == nil)
         #expect(back["model"] as? String == "a")
+    }
+
+    @Test func aFileInstallCreatedIsKeptWhenAnotherWriterFilledIt() throws {
+        let root = TestTemp.root.appendingPathComponent("removerace-\(UUID().uuidString)", isDirectory: true)
+        let home = root.appendingPathComponent("home"), data = root.appendingPathComponent("data")
+        let claude = home.appendingPathComponent(".claude")
+        try FileManager.default.createDirectory(at: claude, withIntermediateDirectories: true)
+        let set = HookSet(folders: [claude], dataDir: data, home: home)
+        _ = try set.install()   // no settings.json before: Install creates it
+        let file = claude.appendingPathComponent("settings.json")
+        let s = Setup(file: file, set: set, root: root)
+        let theirs = "{\"model\": \"b\"}\n"
+        let other = root.appendingPathComponent("theirs.json")
+        try Data(theirs.utf8).write(to: other)
+        _ = try zap(s, otherWriter: other, at: "# before-delete")
+        #expect(try String(contentsOf: file, encoding: .utf8) == theirs)
+    }
+
+    @Test func theShippedScriptCarriesNoTestCode() throws {
+        let s = try installed("{}\n")
+        let script = try String(contentsOf: try #require(s.set.removeScriptPath), encoding: .utf8)
+        #expect(!script.contains("TOKENPANDA_TEST"))
+        #expect(script.contains("# after-read") && script.contains("# before-delete"))
     }
 }

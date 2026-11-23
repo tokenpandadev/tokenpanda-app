@@ -92,7 +92,9 @@ struct SettingsRaceTests {
         let h = try hook()
         try Data("{\"model\": \"a\"}\n".utf8).write(to: h.settingsURL)
         _ = try h.install()
-        let theirs = "{\"model\": \"b\", \"statusLine\": {\"type\": \"command\", \"command\": \(String(reflecting: h.hookCommand))}}\n"
+        let object: [String: Any] = ["model": "b", "statusLine": ["type": "command", "command": h.hookCommand]]
+        let theirs = String(decoding: try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]), as: UTF8.self)
+        #expect((try JSONSerialization.jsonObject(with: Data(theirs.utf8))) is [String: Any])
         #expect(throws: HookError.self) { try racing(h, with: theirs).uninstall(previousCommand: nil) }
         #expect(try String(contentsOf: h.settingsURL, encoding: .utf8) == theirs)
     }
