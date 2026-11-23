@@ -3,13 +3,15 @@
 # SPDX-License-Identifier: MIT
 # Notarises a Developer ID build made by scripts/build-app.sh: sends build/tokenpanda-<version>.zip to Apple's notary
 # service, waits for the answer, staples the ticket to build/tokenpanda.app, checks that Gatekeeper accepts it, then
-# zips the stapled app again and rewrites the SHA-256. Runs on the maintainer's Mac only: it needs the Apple login saved
-# with `xcrun notarytool store-credentials <profile>` (the profile name comes from TOKENPANDA_NOTARY_PROFILE, default
+# zips the stapled app again and rewrites the SHA-256 and the SBOM, whose hash is the zip's. Runs on the maintainer's
+# Mac only: it needs the Apple login saved with `xcrun notarytool store-credentials <profile>` (the profile name comes from TOKENPANDA_NOTARY_PROFILE, default
 # tokenpanda) and never reads or prints it.
 #   scripts/notarise.sh <version>
+#   scripts/notarise.sh <version> <submission id>   waits for a submission already sent, instead of sending again
 set -eu
 cd "$(dirname "$0")/.."
-VERSION="${1:?usage: scripts/notarise.sh <version>}"
+VERSION="${1:?usage: scripts/notarise.sh <version> [submission id]}"
+RESUME="${2:-}"
 PROFILE="${TOKENPANDA_NOTARY_PROFILE:-tokenpanda}"
 BUILD="build"
 APP="$BUILD/tokenpanda.app"
@@ -26,11 +28,19 @@ codesign --verify --strict --verbose=2 "$APP"
 OUT=$(mktemp "${TMPDIR:-/tmp}/tokenpanda-notary.XXXXXX")
 trap 'rm -f "$OUT"' EXIT
 # the zip that build-app.sh wrote is the one sent; --wait returns once Apple has answered (most finish in minutes)
-if xcrun notarytool submit "$ZIP" --keychain-profile "$PROFILE" --wait --timeout 2h --output-format json > "$OUT"; then
+if [ -n "$RESUME" ]; then
+  if xcrun notarytool wait "$RESUME" --keychain-profile "$PROFILE" --timeout 2h --output-format json > "$OUT"; then
+    rc=0; else rc=$?; fi
+elif xcrun notarytool submit "$ZIP" --keychain-profile "$PROFILE" --wait --timeout 2h --output-format json > "$OUT"; then
   rc=0; else rc=$?; fi
 id=$(plutil -extract id raw -o - "$OUT" 2>/dev/null || true)
 status=$(plutil -extract status raw -o - "$OUT" 2>/dev/null || true)
 echo "notary submission ${id:-unknown}: ${status:-no answer} (exit $rc)"
+if [ "$status" = "In Progress" ] && [ -n "$id" ]; then
+  # Apple has the zip; sending it again would count as a second submission, so the rerun waits for this one
+  echo "still in progress at Apple; to wait for it without sending again: scripts/notarise.sh $VERSION $id"
+  exit 1
+fi
 if [ "$status" != "Accepted" ]; then
   # Apple's log names each problem by file; it holds no secret
   [ -z "$id" ] || xcrun notarytool log "$id" --keychain-profile "$PROFILE" || true
@@ -47,4 +57,6 @@ grep -q "source=Notarized Developer ID" "$OUT" || { echo "Gatekeeper does not re
 scripts/remove-built.sh "$ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
 ( cd "$BUILD" && shasum -a 256 "$(basename "$ZIP")" ) | tee "$ZIP.sha256"
+# the SBOM records the zip's hash, so it is written again for the zip that ships
+scripts/sbom.sh "$VERSION"
 echo "notarised and stapled $APP, zipped $ZIP"

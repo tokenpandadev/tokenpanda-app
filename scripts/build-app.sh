@@ -2,9 +2,11 @@
 # SPDX-FileCopyrightText: 2026 tokenpanda
 # SPDX-License-Identifier: MIT
 # Builds the .app bundle from the release binary: Info.plist with LSUIElement, the app icon and the privacy manifest as resources,
-# a signature, then a zip with its SHA-256 and the CycloneDX SBOM (scripts/sbom.sh). No Xcode, no network.
+# a signature, then a zip with its SHA-256 and the CycloneDX SBOM (scripts/sbom.sh). No Xcode; no network unless signed
+# with Developer ID, whose secure timestamp comes from Apple's timestamp server.
 # The signature is ad hoc unless TOKENPANDA_SIGN_ID names a Developer ID Application identity in the keychain; a release
 # is built that way on the maintainer's Mac and then notarised with scripts/notarise.sh. CI and tests build ad hoc.
+# A Developer ID build must come from a committed tree, so the SBOM's commit is the code that was signed.
 #   scripts/build-app.sh [version]
 #   TOKENPANDA_SIGN_ID="Developer ID Application: <name> (<team>)" scripts/build-app.sh <version>
 set -eu
@@ -20,6 +22,10 @@ APP="$BUILD/$NAME.app"
 # at every release build (audit F-64); with -debug-info-format none there is nothing to map, so neither appears.
 # The SDK stamp: SwiftPM links without the SDK's version, so the binary would say SDK 14.0 (the deployment target) and
 # macOS would treat the app as built for macOS 14. The stamp is set to the SDK the code is compiled against.
+SIGN_ID="${TOKENPANDA_SIGN_ID:--}"
+if [ "$SIGN_ID" != "-" ] && [ -n "$(git status --porcelain)" ]; then
+  echo "a Developer ID build needs a committed tree; git status shows changes"; exit 1
+fi
 SDK_VERSION=$(xcrun --sdk macosx --show-sdk-version)
 MIN_MACOS=$(sed -n 's/.*\.macOS(\.v\([0-9]*\)).*/\1/p' Package.swift).0
 # the build's own exit decides, never the filter's: a failed build must not package an older binary (audit F-88)
@@ -59,7 +65,6 @@ cat > "$APP/Contents/Info.plist" <<EOF
 </plist>
 EOF
 printf 'APPL????' > "$APP/Contents/PkgInfo"
-SIGN_ID="${TOKENPANDA_SIGN_ID:--}"
 if [ "$SIGN_ID" = "-" ]; then
   codesign --force --options runtime --sign - --identifier "$BUNDLE_ID" "$APP"
 else

@@ -5,7 +5,7 @@
 .github/workflows/release.yml and run with bash -e as GitHub runs it. Both run against a stub gh that records its
 calls; nothing reaches GitHub.
     python3 -I scripts/tests/test_release_upload.py   (or pytest)"""
-import atexit, os, shutil, subprocess, tempfile
+import atexit, json, os, shutil, subprocess, tempfile
 from pathlib import Path
 
 
@@ -63,22 +63,81 @@ def run(view):
     return res, log
 
 
-def upload(view, good_sum=True):
-    # a copy of the script in a throwaway repo layout, so its cd lands in the temp folder and never in build/ here
+PLIST = """<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>%s</string></dict></plist>
+"""
+XCRUN = """#!/bin/sh
+echo "xcrun $*" >> "$GH_LOG"
+[ "$1 $2" = "stapler validate" ] && exit "${STUB_STAPLE:-0}"
+exit 0
+"""
+SPCTL = """#!/bin/sh
+echo "${STUB_SPCTL:-tokenpanda.app: accepted
+source=Notarized Developer ID}" >&2
+"""
+
+
+def _git(d, *args):
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+    return subprocess.run(["git", *args], cwd=d, env=env, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def upload(view, good_sum=True, inside="9.9.9", sbom_hash=None, sbom_commit=None, **stubs):
+    # a copy of the script in a throwaway repo, so its cd lands in the temp folder and never in build/ here
     d = _tmp()
     _stub(d)
+    for name, text in (("xcrun", XCRUN), ("spctl", SPCTL)):
+        (d / "bin" / name).write_text(text); (d / "bin" / name).chmod(0o755)
     (d / "scripts").mkdir()
     shutil.copy(UPLOAD, d / "scripts" / "release-upload.sh")
+    _git(d, "init", "-q"); _git(d, "commit", "-q", "--allow-empty", "-m", "x"); _git(d, "tag", "v9.9.9")
+    commit = _git(d, "rev-parse", "HEAD")
+    app = d / "stage" / "tokenpanda.app" / "Contents"
+    app.mkdir(parents=True)
+    (app / "Info.plist").write_text(PLIST % inside)
     z = d / "build" / "tokenpanda-9.9.9.zip"
-    z.write_bytes(b"zip")
+    subprocess.run(["ditto", "-c", "-k", "--keepParent", str(d / "stage" / "tokenpanda.app"), str(z)], check=True)
     digest = subprocess.run(["shasum", "-a", "256", z.name], cwd=d / "build", capture_output=True, text=True).stdout
     (d / "build" / "tokenpanda-9.9.9.zip.sha256").write_text(digest if good_sum else "0" * 64 + "  " + z.name + "\n")
-    (d / "build" / "tokenpanda-9.9.9.cdx.json").write_text("{}")
-    env = dict(os.environ, PATH=str(d / "bin") + ":" + os.environ["PATH"], GH_LOG=str(d / "gh.log"), STUB_VIEW=view)
+    sbom = {"metadata": {"component": {"hashes": [{"alg": "SHA-256", "content": sbom_hash or digest.split()[0]}],
+                                       "properties": [{"name": "git:commit", "value": sbom_commit or commit}]}}}
+    (d / "build" / "tokenpanda-9.9.9.cdx.json").write_text(json.dumps(sbom))
+    env = dict(os.environ, PATH=str(d / "bin") + ":" + os.environ["PATH"], GH_LOG=str(d / "gh.log"), STUB_VIEW=view,
+               **stubs)
     res = subprocess.run(["sh", str(d / "scripts" / "release-upload.sh"), "9.9.9"], cwd=d, env=env,
                          capture_output=True, text=True)
     log = (d / "gh.log").read_text() if (d / "gh.log").exists() else ""
     return res, log
+
+
+def test_upload_refuses_a_zip_without_a_stapled_ticket():
+    res, log = upload("draft", STUB_STAPLE="1")
+    assert res.returncode == 1 and "no stapled notarisation ticket" in res.stdout
+    assert "release " not in log
+
+
+def test_upload_refuses_an_app_gatekeeper_does_not_accept_as_notarised():
+    res, log = upload("draft", STUB_SPCTL="tokenpanda.app: rejected\nsource=no usable signature")
+    assert res.returncode == 1 and "not accept" in res.stdout
+    assert "release " not in log
+
+
+def test_upload_refuses_a_zip_of_another_version():
+    res, log = upload("draft", inside="9.9.8")
+    assert res.returncode == 1 and "not 9.9.9" in res.stdout
+    assert "release " not in log
+
+
+def test_upload_refuses_an_sbom_of_another_zip():
+    res, log = upload("draft", sbom_hash="1" * 64)
+    assert res.returncode == 1 and "SBOM names another zip" in res.stdout
+    assert "release " not in log
+
+
+def test_upload_refuses_a_build_from_another_commit_than_the_tag():
+    res, log = upload("draft", sbom_commit="2" * 40)
+    assert res.returncode == 1 and "the tag v9.9.9 is" in res.stdout
+    assert "release " not in log
 
 
 def test_upload_clobbers_only_a_draft():
@@ -95,7 +154,7 @@ def test_upload_replaces_nothing_on_a_published_release():
 
 def test_upload_replaces_nothing_when_view_fails():
     res, log = upload("error")
-    assert res.returncode == 1 and "--clobber" not in log
+    assert res.returncode == 1 and "--clobber" not in log and "could not read the release" in res.stdout
 
 
 def test_upload_refuses_a_zip_that_does_not_match_its_sum():
