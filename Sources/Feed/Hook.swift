@@ -65,6 +65,8 @@ public enum HookError: Error, Sendable, CustomStringConvertible {
     case cannotReadSettings(String)
     case cannotWriteSettings(String, cause: (any Error)? = nil)
     case cannotWriteScript(String, cause: (any Error)? = nil)
+    /// settings.json changed between tokenpanda's read and its write; the file was left as the other writer left it.
+    case settingsChanged
     case inFolder(String, Error)
 
     public var description: String {
@@ -73,6 +75,7 @@ public enum HookError: Error, Sendable, CustomStringConvertible {
         case .cannotReadSettings(let m): return "cannot read settings.json: " + m
         case .cannotWriteSettings(let m, _): return "cannot write settings.json: " + m
         case .cannotWriteScript(let m, _): return "cannot write the hook script: " + m
+        case .settingsChanged: return "settings.json changed while tokenpanda was editing it and was left as it is; click again"
         }
     }
 
@@ -80,7 +83,7 @@ public enum HookError: Error, Sendable, CustomStringConvertible {
     public var cause: (any Error)? {
         switch self {
         case .inFolder(_, let e): return (e as? HookError)?.cause ?? e
-        case .cannotReadSettings: return nil
+        case .cannotReadSettings, .settingsChanged: return nil
         case .cannotWriteSettings(_, let c), .cannotWriteScript(_, let c): return c
         }
     }
@@ -105,6 +108,8 @@ public struct Hook: Sendable {
     public var sessionsDir: URL { dataDir.appendingPathComponent("sessions", isDirectory: true) }
     public static let refreshInterval = 5
 
+    /// Tests only: runs just before each check that settings.json is unchanged, to stand in for another writer.
+    var beforeCheck: (@Sendable () -> Void)? = nil
     public init(settingsURL: URL, dataDir: URL, id: String? = nil) { self.settingsURL = settingsURL; self.dataDir = dataDir; self.id = id }
 
     /// A refreshInterval longer than the hook's own, which Install lowers to 5.
@@ -202,6 +207,8 @@ public struct Hook: Sendable {
         if previous == nil, alreadyOurs, backup == nil { previous = previousFallback }
         if let p = previous, isOurs(p) { previous = nil }
         let script = HookScript.render(sessionsDir: sessionsDir.path, previousCommand: previous)
+        // checked before anything is written too, so a change made by now leaves the script and the backup untouched
+        try unchangedSinceRead(original)
         do {
             try fm.createDirectory(at: sessionsDir, withIntermediateDirectories: true)
             try script.write(to: hookPath, atomically: true, encoding: .utf8)
@@ -283,16 +290,14 @@ public struct Hook: Sendable {
         try? fm.removeItem(at: backupPath)
     }
 
-    /// The reason given when settings.json changed between the read and the write.
-    static let changedSinceRead = "it changed while tokenpanda was editing it, so nothing was written; click again"
-
     /// settings.json must still hold the bytes it was read with (nil: it did not exist), checked just before the write or
     /// the delete, so a change Claude Code or an editor made in between is never overwritten (audit F-95). A change in the
     /// moment between this check and the rename can still be lost; the window is a file read long, not the whole edit.
     func unchangedSinceRead(_ original: Data?) throws {
+        beforeCheck?()
         let exists = FileManager.default.fileExists(atPath: settingsURL.path)
         let now = exists ? SafeFile.read(settingsURL) : nil
-        if exists != (original != nil) || now != original { throw HookError.cannotWriteSettings(Self.changedSinceRead) }
+        if exists != (original != nil) || now != original { throw HookError.settingsChanged }
     }
 
     /// Only the statusLine member changes: the file's other bytes stay as they were, key order, number spelling, spacing
@@ -903,6 +908,13 @@ public struct HookSet: Sendable {
           if [ -f "$B" ]; then J=$(/usr/bin/plutil -extract statusLine json -o - "$B" 2>/dev/null) || J=""; fi
           T=$(/usr/bin/readlink -f "$S" 2>/dev/null) || T="$S"
           ok=""
+          N="$(/usr/bin/dirname "$T")/.$(/usr/bin/basename "$T").tokenpanda-$$"
+          # the bytes as read: each write below goes ahead only while the file still holds them, so a change Claude Code
+          # or an editor makes meanwhile is left as it is (audit F-95)
+          (set -C; umask 077; /bin/cat "$T" > "$N.read") 2>/dev/null || { echo "tokenpanda: could not read $S, its status line entry is still there" >&2; FAIL=1; return 0; }
+          same() { /usr/bin/cmp -s "$N.read" "$T"; }
+          # tests only: another writer's file put in place after the read (RemoveScriptRaceTests); unset in every real run
+          [ -z "${TOKENPANDA_TEST_OTHER_WRITER:-}" ] || /bin/cp "$TOKENPANDA_TEST_OTHER_WRITER" "$T"
           if OUT=$(/usr/bin/osascript -l JavaScript -e "$EDIT" "$T" "$J" 2>/dev/null) && [ -n "$OUT" ]; then
             OUT=${OUT%x}
             # the JavaScript drops a byte order mark (JSON.parse refuses one): put it back
@@ -910,22 +922,22 @@ public struct HookSet: Sendable {
               BOM=$(printf '\\357\\273\\277')
               case "$OUT" in "$BOM"*) ;; *) OUT="$BOM$OUT" ;; esac
             fi
-            N="$(/usr/bin/dirname "$T")/.$(/usr/bin/basename "$T").tokenpanda-$$"
             M=$(/usr/bin/stat -f %Lp "$T" 2>/dev/null) || M=600
             if (set -C; umask 077; printf '%s' "$OUT" > "$N") 2>/dev/null && /bin/chmod "$M" "$N" 2>/dev/null \\
-               && /bin/mv -f "$N" "$T" 2>/dev/null; then
+               && same && /bin/mv -f "$N" "$T" 2>/dev/null; then
               ok=1
             else
               /bin/rm -f "$N" 2>/dev/null
             fi
           fi
-          if [ -z "$ok" ]; then
+          if [ -z "$ok" ] && same; then
             if [ -n "$J" ]; then
               /usr/bin/plutil -replace statusLine -json "$J" "$T" >/dev/null 2>&1 && ok=1
             else
               /usr/bin/plutil -remove statusLine "$T" >/dev/null 2>&1 && ok=1
             fi
           fi
+          /bin/rm -f "$N.read" 2>/dev/null
           now=$(/usr/bin/plutil -extract statusLine.command raw -o - "$S" 2>/dev/null) || now=""
           if [ -z "$ok" ] || [ "$now" = "$OURS" ]; then
             echo "tokenpanda: could not write $S, its status line entry is still there" >&2
@@ -935,7 +947,8 @@ public struct HookSet: Sendable {
           if [ -f "$B" ] && [ "$(/usr/bin/plutil -extract createdSettings raw -o - "$B" 2>/dev/null)" = "true" ] \\
              && [ "$(/usr/bin/plutil -convert json -o - "$S" 2>/dev/null)" = "{}" ]; then
             T=$(/usr/bin/readlink -f "$S" 2>/dev/null) || T="$S"
-            rm -f "$T"
+            # still the empty object just checked, not a file another writer filled meanwhile
+            [ "$(/usr/bin/plutil -convert json -o - "$T" 2>/dev/null)" = "{}" ] && rm -f "$T"
           fi
           echo "tokenpanda: status line entry removed from $S"
         }

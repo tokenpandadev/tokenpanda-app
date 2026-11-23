@@ -17,6 +17,8 @@ public enum ReportFaults {
         case .cannotWriteSettings?:
             if let c = cause, SettingsFile.isMissingFolder(c) { return Fault(.statusLine, verb, step: .writeSettings, reason: .linkToMissingFolder) }
             return Fault(.statusLine, verb, step: .writeSettings, code: cause.map(ErrorCode.init))
+        case .settingsChanged?:
+            return Fault(.statusLine, verb, step: .writeSettings, reason: .changedSinceRead)
         case .cannotWriteScript?:
             return Fault(.statusLine, verb, step: .writeScript, code: cause.map(ErrorCode.init))
         default:

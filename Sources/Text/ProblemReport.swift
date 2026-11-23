@@ -88,6 +88,7 @@ public struct Fault: Sendable, Equatable {
         case tooLarge = "over 1 MB"
         case notRegularFile = "not a regular file"
         case linkToMissingFolder = "a link into a folder that does not exist"
+        case changedSinceRead = "it changed while tokenpanda was editing it"
     }
 
     public var area: Area
