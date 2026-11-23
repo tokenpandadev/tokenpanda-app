@@ -1,0 +1,50 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 tokenpanda
+# SPDX-License-Identifier: MIT
+# Notarises a Developer ID build made by scripts/build-app.sh: sends build/tokenpanda-<version>.zip to Apple's notary
+# service, waits for the answer, staples the ticket to build/tokenpanda.app, checks that Gatekeeper accepts it, then
+# zips the stapled app again and rewrites the SHA-256. Runs on the maintainer's Mac only: it needs the Apple login saved
+# with `xcrun notarytool store-credentials <profile>` (the profile name comes from TOKENPANDA_NOTARY_PROFILE, default
+# tokenpanda) and never reads or prints it.
+#   scripts/notarise.sh <version>
+set -eu
+cd "$(dirname "$0")/.."
+VERSION="${1:?usage: scripts/notarise.sh <version>}"
+PROFILE="${TOKENPANDA_NOTARY_PROFILE:-tokenpanda}"
+BUILD="build"
+APP="$BUILD/tokenpanda.app"
+ZIP="$BUILD/tokenpanda-$VERSION.zip"
+
+[ -d "$APP" ] && [ -f "$ZIP" ] || { echo "no build for $VERSION: run scripts/build-app.sh $VERSION first"; exit 1; }
+built=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Contents/Info.plist")
+[ "$built" = "$VERSION" ] || { echo "build/tokenpanda.app is $built, not $VERSION"; exit 1; }
+# an ad hoc build would only come back Invalid after the upload; stop before anything leaves the Mac
+codesign -dv --verbose=2 "$APP" 2>&1 | grep -q "^Authority=Developer ID Application:" \
+  || { echo "build/tokenpanda.app is not signed with Developer ID: set TOKENPANDA_SIGN_ID and build again"; exit 1; }
+codesign --verify --strict --verbose=2 "$APP"
+
+OUT=$(mktemp "${TMPDIR:-/tmp}/tokenpanda-notary.XXXXXX")
+trap 'rm -f "$OUT"' EXIT
+# the zip that build-app.sh wrote is the one sent; --wait returns once Apple has answered (most finish in minutes)
+if xcrun notarytool submit "$ZIP" --keychain-profile "$PROFILE" --wait --timeout 2h --output-format json > "$OUT"; then
+  rc=0; else rc=$?; fi
+id=$(plutil -extract id raw -o - "$OUT" 2>/dev/null || true)
+status=$(plutil -extract status raw -o - "$OUT" 2>/dev/null || true)
+echo "notary submission ${id:-unknown}: ${status:-no answer} (exit $rc)"
+if [ "$status" != "Accepted" ]; then
+  # Apple's log names each problem by file; it holds no secret
+  [ -z "$id" ] || xcrun notarytool log "$id" --keychain-profile "$PROFILE" || true
+  exit 1
+fi
+
+xcrun stapler staple "$APP"
+xcrun stapler validate "$APP"
+# Gatekeeper's own verdict on the stapled app, as a download would get it
+spctl --assess --type execute --verbose=2 "$APP" 2>&1 | tee "$OUT"
+grep -q "source=Notarized Developer ID" "$OUT" || { echo "Gatekeeper does not report a notarised Developer ID app"; exit 1; }
+
+# the stapled app is what ships: zip it again, same way as build-app.sh, and rewrite its SHA-256
+scripts/remove-built.sh "$ZIP"
+ditto -c -k --keepParent "$APP" "$ZIP"
+( cd "$BUILD" && shasum -a 256 "$(basename "$ZIP")" ) | tee "$ZIP.sha256"
+echo "notarised and stapled $APP, zipped $ZIP"

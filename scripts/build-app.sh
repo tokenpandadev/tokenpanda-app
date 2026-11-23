@@ -2,8 +2,11 @@
 # SPDX-FileCopyrightText: 2026 tokenpanda
 # SPDX-License-Identifier: MIT
 # Builds the .app bundle from the release binary: Info.plist with LSUIElement, the app icon and the privacy manifest as resources,
-# an ad hoc signature, then a zip with its SHA-256 and the CycloneDX SBOM (scripts/sbom.sh). No Xcode, no network.
+# a signature, then a zip with its SHA-256 and the CycloneDX SBOM (scripts/sbom.sh). No Xcode, no network.
+# The signature is ad hoc unless TOKENPANDA_SIGN_ID names a Developer ID Application identity in the keychain; a release
+# is built that way on the maintainer's Mac and then notarised with scripts/notarise.sh. CI and tests build ad hoc.
 #   scripts/build-app.sh [version]
+#   TOKENPANDA_SIGN_ID="Developer ID Application: <name> (<team>)" scripts/build-app.sh <version>
 set -eu
 cd "$(dirname "$0")/.."
 VERSION="${1:-0.1.20}"
@@ -56,7 +59,13 @@ cat > "$APP/Contents/Info.plist" <<EOF
 </plist>
 EOF
 printf 'APPL????' > "$APP/Contents/PkgInfo"
-codesign --force --options runtime --sign - --identifier "$BUNDLE_ID" "$APP"   # hardened runtime, as notarisation will need it
+SIGN_ID="${TOKENPANDA_SIGN_ID:--}"
+if [ "$SIGN_ID" = "-" ]; then
+  codesign --force --options runtime --sign - --identifier "$BUNDLE_ID" "$APP"
+else
+  # Developer ID: hardened runtime and a secure timestamp, both required by notarisation; no entitlements
+  codesign --force --options runtime --timestamp --sign "$SIGN_ID" --identifier "$BUNDLE_ID" "$APP"
+fi
 codesign --verify --verbose=2 "$APP"
 
 ZIP="$BUILD/$NAME-$VERSION.zip"

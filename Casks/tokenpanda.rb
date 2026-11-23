@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # The cask for the tap repository tokenpandadev/homebrew-tap, copied there as Casks/tokenpanda.rb.
 # It mirrors the live tap cask: each release sets version to the tag and sha256 to the one in the
-# tokenpanda-<version>.zip.sha256 that .github/workflows/release.yml attaches to the draft (the zip CI built), here and in the tap.
+# tokenpanda-<version>.zip.sha256 in the draft release (the notarised zip scripts/release-upload.sh put there), here and in the tap.
 cask "tokenpanda" do
   version "0.1.19"
   sha256 "3135f81ec777d598306c92ddcf5ecf24274731f58d73d791227825431eb5c1ea"
@@ -35,11 +35,6 @@ cask "tokenpanda" do
       ]
 
   caveats <<~EOS
-    The app is signed ad hoc, not notarised. On first launch macOS blocks it:
-    open System Settings, Privacy & Security, and click Open Anyway. The warning
-    comes back once more: click Open Anyway again and enter your Mac password
-    or use Touch ID.
-
     brew uninstall --zap removes the status line entry and puts back the one
     you had before, once tokenpanda 0.1.9 or later has run at least once.
     With a plain brew uninstall, first open tokenpanda's Settings tab and

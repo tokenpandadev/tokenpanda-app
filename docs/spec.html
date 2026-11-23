@@ -506,11 +506,16 @@ from Claude Code's own status feed on this Mac.</pre>
 
 <h2 id="packaging">17  Packaging</h2>
 <h3>Build</h3>
-<pre>scripts/build-app.sh 0.1.19  # swift build -c release, then build/tokenpanda.app: Contents/MacOS,
+<pre>scripts/build-app.sh 0.1.20  # swift build -c release, then build/tokenpanda.app: Contents/MacOS,
                              # Contents/Resources (AppIcon.icns, PrivacyInfo.xcprivacy), Info.plist (LSUIElement true,
-                             # CFBundleIconFile AppIcon), ad hoc codesign; then build/tokenpanda-0.1.19.zip and its SHA-256</pre>
+                             # CFBundleIconFile AppIcon), codesign with the hardened runtime: ad hoc, or Developer ID with
+                             # a secure timestamp when TOKENPANDA_SIGN_ID names the identity; then
+                             # build/tokenpanda-0.1.20.zip and its SHA-256
+scripts/notarise.sh 0.1.20   # Developer ID builds only: notarytool submit --wait, staple, spctl must report
+                             # "Notarized Developer ID", then the stapled app is zipped again with a new SHA-256
+scripts/release-upload.sh 0.1.20  # the zip, SHA-256 and SBOM into the tag's draft release; never a published one</pre>
 <p>The binary is built for the host, so a release built on Apple silicon is arm64 only. The cask says so with <code>depends_on arch: :arm64</code> next to <code>depends_on macos: :sonoma</code> (from 0.1.14), and the README's Install section opens with "It runs on a Mac with Apple silicon (M1 or later) on macOS 14 or later."</p>
-<p>Two release paths. Releases are built by path one for now; path two is written here for when the project signs with a Developer ID.</p>
+<p>Two release paths. Releases up to 0.1.19 took path one; from 0.1.20 releases take path two. Path one stays here as the record of how those releases shipped.</p>
 <h3>Path one: unsigned (ad hoc), own tap</h3>
 <p>Ad hoc signing does not satisfy Gatekeeper on a downloaded file, and since macOS Sequoia Control-click no longer overrides it. Apple's current page (published 2026-05-27) gives the flow, which the README repeats:</p>
 <ol>
@@ -524,7 +529,7 @@ from Claude Code's own status feed on this Mac.</pre>
 <ul>
 <li>Apple Developer Program, 99 USD a year, includes the Developer ID certificate; no fee waiver for an individual.</li>
 <li>Sign with Developer ID, hardened runtime (<code>codesign --options runtime</code>), a secure timestamp, no get-task-allow; <code>xcrun notarytool submit app.zip --keychain-profile &lt;profile&gt; --wait</code>; <code>xcrun stapler staple tokenpanda.app</code>. 75 notarisations a day; most finish within five minutes. Stapled, Gatekeeper needs no online check and the user sees no warning.</li>
-<li>GitHub Actions: free for a public repository; the macos-26 image is macOS 26 on Arm64 with Xcode 26.6 by default. Secrets: the base64 .p12, its password, an App Store Connect API key, the team id; a temporary keychain; build, sign, notarytool, stapler, release.</li>
+<li>Where: on the maintainer's Mac, never on GitHub (decision 2026-11-23): the Developer ID key and the notary login (an app-specific password saved with <code>xcrun notarytool store-credentials tokenpanda</code>) stay in that Mac's keychain. GitHub's release workflow runs the tests, checks that the public code builds and opens the draft with the notes; it no longer makes the zip, so the GitHub build provenance of releases up to 0.1.19 ends with them.</li>
 <li>The main Homebrew cask repo then becomes possible once the repo meets its notability rule: "at least 30 forks, 30 watchers or 75 stars", "at least 90 forks, 90 watchers or 225 stars for a self-submission by the repository owner", and not under 30 days old. Until then the own tap serves notarised builds too.</li>
 </ul>
 
@@ -553,7 +558,7 @@ from Claude Code's own status feed on this Mac.</pre>
 <ul>
 <li>Install the hook on a Mac with no status line and on one with an existing status line; confirm the existing one still renders and settings.json keeps its other keys.</li>
 <li>Start a Claude Code session; confirm "Live from Claude Code" after the first reply and the open session row; quit the session; confirm the row leaves after 60 s and "As of HH:MM, last Claude Code session" appears; set the clock forward an hour and confirm the stale form.</li>
-<li>Open Anyway flow on a clean user account (path one), or a clean Gatekeeper pass (path two).</li>
+<li>A clean Gatekeeper pass on a fresh Mac (path two): the downloaded, quarantined zip opens with only the question whether to open an app from the internet, and no Open Anyway step.</li>
 <li>Reduce motion on: no animation. VoiceOver: every label of the style guide's table reads as written.</li>
 <li>Light and dark menu bar; a Mac on battery; a desktop Mac without a battery; a Mac where macOS gives no health word (health left out).</li>
 <li>macOS 26 and later: System Settings, Menu Bar, the app must be allowed or its item does not show. With the item switched off before the first launch, the hidden icon window comes once and its button opens that pane; before macOS 26 it comes for an icon behind the notch, without a button; on a Mac without a notch it names the full menu bar only; with a menu bar manager (Bartender, Ice) hiding the icon it comes too (testing page, section 5).</li>

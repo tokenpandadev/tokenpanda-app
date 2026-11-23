@@ -46,7 +46,7 @@ shasum -a 256 -c tokenpanda-<version>.zip.sha256
 
 It should print `OK`. Unzip it and move `tokenpanda.app` to Applications.
 
-The app is signed ad hoc, not notarised, so macOS blocks it the first time. Open System Settings, Privacy & Security, scroll down and click Open Anyway. The warning comes back once more: click Open Anyway again and enter your Mac password or use Touch ID. From then on it opens normally. On macOS 26 and later, if the item does not show in the menu bar, allow it in System Settings under Menu Bar.
+The app is signed with Developer ID and notarised by Apple, so it opens on the first launch with the usual question whether to open an app from the internet. On macOS 26 and later, if the item does not show in the menu bar, allow it in System Settings under Menu Bar.
 
 With Homebrew, from my tap:
 
@@ -54,7 +54,7 @@ With Homebrew, from my tap:
 brew install --cask tokenpandadev/tap/tokenpanda
 ```
 
-Homebrew trusts a cask installed by its full name, and only that one, so there is no trust step. The Open Anyway steps above apply after a Homebrew install too.
+Homebrew trusts a cask installed by its full name, and only that one, so there is no trust step.
 
 On first launch the Claude tab offers one button, Install the status line entry. Click it, start a Claude Code session, and the figures arrive after the first reply. If you already have a status line, it keeps working.
 
@@ -71,11 +71,10 @@ To uninstall with Homebrew, `brew uninstall --zap tokenpanda` puts your previous
 
 ## Update
 
-tokenpanda never checks for updates itself. With Homebrew: `brew upgrade --cask tokenpandadev/tap/tokenpanda`. From a download: quit tokenpanda and replace tokenpanda.app in Applications with the new one. Your status line entry stays. macOS blocks a downloaded update once more, so click Open Anyway as on the first launch.
+tokenpanda never checks for updates itself. With Homebrew: `brew upgrade --cask tokenpandadev/tap/tokenpanda`. From a download: quit tokenpanda and replace tokenpanda.app in Applications with the new one. Your status line entry stays.
 
 ## Known issues
 
-- Not notarised yet, so you click Open Anyway on the first launch and after each downloaded update.
 - A new Ultra user sees a 5h row until the first reply.
 - The "session ended" notice also comes when you quit a session on purpose.
 - When Reopen uses Ghostty, it asks before each session. iTerm asks until you tick Suppress.
@@ -111,11 +110,11 @@ You need a Mac on macOS 14 or later with the Command Line Tools or Xcode. Swift 
 ```sh
 swift build
 swift test -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
-scripts/build-app.sh 0.1.19
+scripts/build-app.sh 0.1.20
 open build/tokenpanda.app
 ```
 
-The plugin flag is for the Command Line Tools, which ship swift-testing without telling the compiler where its macro plugin lives. With Xcode selected, plain `swift test` works. `scripts/build-app.sh` builds the release binary, assembles `build/tokenpanda.app`, signs it ad hoc, and writes `build/tokenpanda-<version>.zip` with its SHA-256. A debug build also takes `--snapshot <folder>`, which renders every tab and state of the sample data to PNG, and `--snapshot-stage white` with it, for checking contrast over a bright desktop.
+The plugin flag is for the Command Line Tools, which ship swift-testing without telling the compiler where its macro plugin lives. With Xcode selected, plain `swift test` works. `scripts/build-app.sh` builds the release binary, assembles `build/tokenpanda.app`, signs it ad hoc (or with the Developer ID named in `TOKENPANDA_SIGN_ID`), and writes `build/tokenpanda-<version>.zip` with its SHA-256. A debug build also takes `--snapshot <folder>`, which renders every tab and state of the sample data to PNG, and `--snapshot-stage white` with it, for checking contrast over a bright desktop.
 
 The documentation is plain HTML in `docs/`: an overview, the style guide, the spec, the privacy page, and the manual VoiceOver and keyboard test in `docs/testing.html`. Changes per version are in [CHANGELOG.md](CHANGELOG.md).
 

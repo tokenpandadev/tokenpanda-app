@@ -9,6 +9,6 @@ bad4dc965e43 build.yml release check: preflight step "release check"
 b87a499859bf build.yml swift test: preflight step "tests" in three zones
 31da52946bb6 release.yml version and CHANGELOG notes: preflight step "CHANGELOG" checks the newest section the same way
 9689ef422134 release.yml swift test: preflight step "tests"
-96695322e4f3 release.yml build-app.sh: not run by preflight, it writes build/tokenpanda.app, which may be the copy that is running; the release build is covered by the load test build, and the CI zip is tried in the clean VM before it is published
-4be24aac8b33 release.yml copy into out/: cannot run here, needs the CI build's files
-32d8a2d6f035 release.yml attestation and draft release: cannot run here, needs the tag on GitHub and its token; its replace-only-a-draft logic runs here against a stub gh (preflight step "delete guard tests")
+96695322e4f3 release.yml build-app.sh: not run by preflight, it writes build/tokenpanda.app, which may be the copy that is running; the release build is covered by the load test build. In CI it only checks that the public code builds; the shipped zip is built, signed and notarised on the maintainer's Mac and tried in the clean VM before it is published
+e832fe512c8f release.yml copy the notes into out/: cannot run here, needs the CI build's notes file; the notes themselves are checked by preflight step "CHANGELOG"
+399d2c73102e release.yml draft release with notes only: cannot run here, needs the tag on GitHub and its token; its draft-only logic runs here against a stub gh (preflight step "delete guard tests")
