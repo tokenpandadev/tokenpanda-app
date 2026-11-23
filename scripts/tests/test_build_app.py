@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 tokenpanda
 # SPDX-License-Identifier: MIT
-"""scripts/build-app.sh stops when the release build fails, so it never packages an older binary (audit F-88).
+"""scripts/build-app.sh stops when the release build fails, so it never packages an older binary (audit F-88), and
+refuses a Developer ID build from a changed tree, so the signed code is always a commit (review 23.11).
 Runs a copy of the script in a temp repo with a stand-in swift that fails and an old binary already in place.
     python3 -I scripts/tests/test_build_app.py   (or pytest)"""
 import atexit, os, shutil, subprocess, tempfile
@@ -40,6 +41,26 @@ def test_build_app_stops_when_the_build_fails():
     assert res.returncode != 0, res.stdout + res.stderr
     assert "release build failed" in res.stdout, res.stdout
     assert not (r / "build").exists()
+
+
+def test_a_developer_id_build_needs_a_committed_tree():
+    r = _tmp()
+    (r / "scripts").mkdir()
+    shutil.copy(SCRIPT, r / "scripts" / "build-app.sh")
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(git + ["init", "-q"], cwd=r, check=True)
+    subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "x"], cwd=r, check=True)
+    (r / "changed.swift").write_text("x")
+    stubs = r / "stubs"
+    stubs.mkdir()
+    (stubs / "swift").write_text("#!/bin/sh\necho swift ran >> \"$LOG\"\n")
+    (stubs / "swift").chmod(0o755)
+    env = dict(os.environ, PATH=f"{stubs}:/usr/bin:/bin", TMPDIR=str(r), LOG=str(r / "log"),
+               TOKENPANDA_SIGN_ID="Developer ID Application: Test (TEAM)")
+    res = subprocess.run(["/bin/sh", str(r / "scripts" / "build-app.sh"), "9.9.9"], capture_output=True, text=True,
+                         env=env, cwd=r)
+    assert res.returncode == 1 and "needs a committed tree" in res.stdout, res.stdout + res.stderr
+    assert not (r / "log").exists()
 
 
 if __name__ == "__main__":

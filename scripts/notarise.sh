@@ -24,6 +24,11 @@ built=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Cont
 codesign -dv --verbose=2 "$APP" 2>&1 | grep -q "^Authority=Developer ID Application:" \
   || { echo "build/tokenpanda.app is not signed with Developer ID: set TOKENPANDA_SIGN_ID and build again"; exit 1; }
 codesign --verify --strict --verbose=2 "$APP"
+# the SBOM is written again below from the current commit, so the tree must still be the one the build came from
+SBOM="$BUILD/tokenpanda-$VERSION.cdx.json"
+built_from=$(python3 -I -c 'import json,sys; c=json.load(open(sys.argv[1]))["metadata"]["component"]; print(next((p["value"] for p in c["properties"] if p["name"] == "git:commit"), ""))' "$SBOM" 2>/dev/null || true)
+[ -z "$(git status --porcelain)" ] && [ "$built_from" = "$(git rev-parse HEAD)" ] \
+  || { echo "the build is not from the current, committed tree (built from ${built_from:-unknown}): build again"; exit 1; }
 
 OUT=$(mktemp "${TMPDIR:-/tmp}/tokenpanda-notary.XXXXXX")
 trap 'rm -f "$OUT"' EXIT

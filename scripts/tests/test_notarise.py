@@ -4,7 +4,7 @@
 that record their calls; nothing reaches Apple and no keychain is read. Each refusal must leave the zip and its
 SHA-256 as they were.
     python3 -I scripts/tests/test_notarise.py   (or pytest)"""
-import atexit, os, shutil, subprocess, tempfile
+import atexit, json, os, shutil, subprocess, tempfile
 from pathlib import Path
 
 _made = []
@@ -50,8 +50,17 @@ rm -f "$1"
 """
 
 
-def run(*args, version="9.9.9", **stubs):
+def _git(d, *args):
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+    return subprocess.run(["git", *args], cwd=d, env=env, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def run(*args, version="9.9.9", dirty=False, built_from=None, **stubs):
     d = _tmp()
+    (d / ".gitignore").write_text("build/\nbin/\nscripts/\nlog\n")
+    _git(d, "init", "-q"); _git(d, "add", ".gitignore"); _git(d, "commit", "-q", "-m", "x")
+    if dirty:
+        (d / "changed.swift").write_text("x")
     for name, text in (("codesign", CODESIGN), ("xcrun", XCRUN), ("spctl", SPCTL)):
         (d / "bin").mkdir(exist_ok=True)
         (d / "bin" / name).write_text(text); (d / "bin" / name).chmod(0o755)
@@ -64,6 +73,8 @@ def run(*args, version="9.9.9", **stubs):
     (app / "Info.plist").write_text(PLIST % version)
     (d / "build" / "tokenpanda-9.9.9.zip").write_bytes(b"first zip")
     (d / "build" / "tokenpanda-9.9.9.zip.sha256").write_text("first sum\n")
+    sbom = {"metadata": {"component": {"properties": [{"name": "git:commit", "value": built_from or _git(d, "rev-parse", "HEAD")}]}}}
+    (d / "build" / "tokenpanda-9.9.9.cdx.json").write_text(json.dumps(sbom))
     env = dict(os.environ, PATH=str(d / "bin") + ":" + os.environ["PATH"], LOG=str(d / "log"), **stubs)
     res = subprocess.run(["sh", str(d / "scripts" / "notarise.sh"), "9.9.9", *args], cwd=d, env=env,
                          capture_output=True, text=True)
@@ -82,6 +93,18 @@ def test_an_ad_hoc_build_is_never_sent():
 def test_a_build_of_another_version_is_never_sent():
     res, log, untouched = run(version="9.9.8")
     assert res.returncode == 1 and "is 9.9.8, not 9.9.9" in res.stdout
+    assert "notarytool" not in log and untouched
+
+
+def test_a_changed_tree_is_never_sent():
+    res, log, untouched = run(dirty=True)
+    assert res.returncode == 1 and "not from the current, committed tree" in res.stdout
+    assert "notarytool" not in log and untouched
+
+
+def test_a_build_of_another_commit_is_never_sent():
+    res, log, untouched = run(built_from="3" * 40)
+    assert res.returncode == 1 and "not from the current, committed tree" in res.stdout
     assert "notarytool" not in log and untouched
 
 

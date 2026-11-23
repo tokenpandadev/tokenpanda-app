@@ -20,12 +20,9 @@ DUMP="$(mktemp -t tokenpanda-sbom)"
 trap 'rm -f "$DUMP"' EXIT
 swift package dump-package > "$DUMP"
 
-# the tag's commit when the version is tagged, else the current commit; its time is the SBOM's time, so a rerun gives the same file
-if git rev-parse -q --verify "refs/tags/v$VERSION^{commit}" >/dev/null; then
-  COMMIT="$(git rev-parse "v$VERSION^{commit}")"
-else
-  COMMIT="$(git rev-parse HEAD)"
-fi
+# the commit the build came from, never the tag's by name, so scripts/release-upload.sh can tell a build of another commit
+# from the tagged one; its time is the SBOM's time, so a rerun on the same commit gives the same file
+COMMIT="$(git rev-parse HEAD)"
 STAMP="$(TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$COMMIT")"
 ZIP="$BUILD/tokenpanda-$VERSION.zip"
 ZIPSHA=""
