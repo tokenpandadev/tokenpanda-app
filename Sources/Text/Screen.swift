@@ -76,8 +76,8 @@ public struct RowView: Sendable, Equatable {
 public struct TokensView: Sendable, Equatable {
     public var section: Int                 // 0 models, 1 projects, 2 sessions
     public var rows: [[RowView]]            // three lists
-    public var priceChip: String?           // "[list price equivalent  USD 1,140]"
-    public var agentChip: String?           // "[44% by subagents]"
+    public var priceChip: String?           // "[list price equivalent  7 days  USD 1,140]"
+    public var agentChip: String?           // "[44% by subagents  7 days]"
     public var empty: String?               // "No transcripts in ~/.claude/projects", naming the folders looked in
     public var errorLine: String?           // the error's own message, under "Cannot read ~/.claude/projects"
     public var noTranscripts = false        // no transcript folder exists: week over week is left out with the chips (spec 14)

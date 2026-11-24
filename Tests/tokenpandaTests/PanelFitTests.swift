@@ -194,12 +194,12 @@ struct PanelFitTests {
     // MARK: 5 price chip
 
     @Test func aWrappedChipsSecondLineStandsOneCellIn() {
-        let t = TokensView(section: 0, rows: [[], [], []], priceChip: "[list price equivalent  USD 1.50  one model unpriced]", agentChip: nil)
+        let t = TokensView(section: 0, rows: [[], [], []], priceChip: "[list price equivalent  7 days  USD 1.50  one model unpriced]", agentChip: nil)
         let chip = Grammar.tokens(t).map(\.plain).filter { $0.contains("list price") || $0.contains("unpriced]") }
-        #expect(chip == [" [list price equivalent  USD 1.50", "  one model unpriced]"])
+        #expect(chip == [" [list price equivalent  7 days  USD 1.50", "  one model unpriced]"])
         // a chip that fits stays one line, one cell in
-        let one = TokensView(section: 0, rows: [[], [], []], priceChip: "[list price equivalent  USD 1,140]", agentChip: nil)
-        #expect(Grammar.tokens(one).map(\.plain).contains(" [list price equivalent  USD 1,140]"))
+        let one = TokensView(section: 0, rows: [[], [], []], priceChip: "[list price equivalent  7 days  USD 1,140]", agentChip: nil)
+        #expect(Grammar.tokens(one).map(\.plain).contains(" [list price equivalent  7 days  USD 1,140]"))
     }
 
     @Test func theSessionTooltipHasNoPriceWhenListPriceIsOff() {

@@ -36,7 +36,7 @@ public enum Spoken {
     /// "Weekly (all models)" as "Weekly, all models".
     public static func title(_ s: String) -> String { s.replacingOccurrences(of: " (", with: ", ").replacingOccurrences(of: ")", with: "") }
 
-    /// "[list price equivalent  USD 1,140]" as "list price equivalent, 1,140 US dollars".
+    /// "[list price equivalent  7 days  USD 1,140]" as "list price equivalent, 7 days, 1,140 US dollars".
     public static func chip(_ s: String) -> String {
         var t = s.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
         if let r = t.range(of: "USD ") {
@@ -343,7 +343,7 @@ public enum Grammar {
         }
         let fw = figureCells(list)
         for r in list { out.append(row(r, figureCells: fw)) }
-        // a chip longer than the panel ("[list price equivalent  USD 0.63  one model unpriced]") wraps at its double
+        // a chip longer than the panel ("[list price equivalent  7 days  USD 0.63  one model unpriced]") wraps at its double
         // spaces and is still read as one line (0.1.18; cut off at the panel's edge since 0.1.17 showed cents). Its
         // second line stands one cell in, under the text after the bracket, so the bracket reads as one chip (0.1.19).
         for chip in [t.priceChip, t.agentChip].compactMap({ $0 }) {

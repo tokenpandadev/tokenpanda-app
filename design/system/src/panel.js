@@ -315,7 +315,7 @@ export const SAMPLE = {
     ],
   },
   // the totals of spec 5, one dim line at the end of the token section (0.1.19)
-  chips: { price: '[list price equivalent  USD 1,140]', agents: '[44% by subagents]', totals: 'today 72.4M  7 days 2.10B  30 days 9.80B' },
+  chips: { price: '[list price equivalent  7 days  USD 1,140]', agents: '[44% by subagents  7 days]', totals: 'today 72.4M  7 days 2.10B  30 days 9.80B' },
   weeks: [
     { date: '21 Sep', used: 88 },
     { date: '28 Sep', used: 100, hit: true, note: 'Thu 16:10' },

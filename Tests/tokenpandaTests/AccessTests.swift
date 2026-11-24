@@ -670,7 +670,7 @@ struct AccessTests {
         #expect(claude.contains("Week of 28 September, 100%, hit the limit Thursday 16:10"))
         #expect(claude.contains("Week of 12 October, 61%, so far"))
         #expect(claude.contains("Fable 5.1, 1.02 billion tokens, 49% of 7 days"))
-        #expect(claude.contains("list price equivalent, 1,140 US dollars"))
+        #expect(claude.contains("list price equivalent, 7 days, 1,140 US dollars"))
         // the section's other lines are not read a second time
         #expect(!claude.contains { $0.hasPrefix("Resets Sun") || $0 == "0.5% an hour left" })
         let mac = try spokenTree("mac")

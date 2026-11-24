@@ -262,12 +262,12 @@ struct BarTests {
             input.tokens?.listPrice7d = usd
             return ScreenBuilder.tokensView(input).priceChip
         }
-        #expect(chip(0.318) == "[list price equivalent  USD 0.32]")
-        #expect(chip(1) == "[list price equivalent  USD 1.00]")
-        #expect(chip(1.498) == "[list price equivalent  USD 1.50]")
-        #expect(chip(9.994) == "[list price equivalent  USD 9.99]")
-        #expect(chip(10) == "[list price equivalent  USD 10]")
-        #expect(chip(1140) == "[list price equivalent  USD 1,140]")
+        #expect(chip(0.318) == "[list price equivalent  7 days  USD 0.32]")
+        #expect(chip(1) == "[list price equivalent  7 days  USD 1.00]")
+        #expect(chip(1.498) == "[list price equivalent  7 days  USD 1.50]")
+        #expect(chip(9.994) == "[list price equivalent  7 days  USD 9.99]")
+        #expect(chip(10) == "[list price equivalent  7 days  USD 10]")
+        #expect(chip(1140) == "[list price equivalent  7 days  USD 1,140]")
     }
 
     /// A long chip wraps inside the panel and VoiceOver still reads it once, whole (flow test 0.1.18, step 16.4: "[list

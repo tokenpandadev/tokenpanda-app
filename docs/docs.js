@@ -239,8 +239,8 @@ function claudeTab(st, sub, price, anim) {
   s += L(' ' + sp(title, 'b'));
   s += L(' ' + subTabs(sub));
   s += rows([MODELS, PROJECTS, SESSIONS][sub], sub === 2 ? 'today' : '7 days', {anim});
-  if (price) s += L(' ' + sp('[list price equivalent  USD 1,140]', 'd'));
-  s += L(' ' + sp('[44% by subagents]', 'd'));
+  if (price) s += L(' ' + sp('[list price equivalent  7 days  USD 1,140]', 'd'));
+  s += L(' ' + sp('[44% by subagents  7 days]', 'd'));
   s += L(' ' + sp('today 72.4M  7 days 2.10B  30 days 9.80B', 'd'));   /* the totals of spec 5 (0.1.19) */
   s += BL + L(' ' + sp('Week over week', 'b'));
   s += week('21 Sep', 88, {anim}) + week('28 Sep', 100, {hit:true, note:'Thu 16:10', anim}) + week('5 Oct', 96, {anim}) + week('12 Oct', mW.used, {E:mW.E, over:mW.over && !st.stale, note:'so far', anim});

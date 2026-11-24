@@ -123,7 +123,7 @@
 <tr><td class="gl">↓ ↑</td><td>arrows</td><td>allowed as scroll hints at the edge of a list; unused</td></tr>
 <tr><td class="gl">⌘</td><td>command</td><td>the shortcut after Quit</td></tr>
 <tr><td class="gl">…</td><td>ellipsis</td><td>a name cut to its column: 13 cells and the ellipsis</td></tr>
-<tr><td class="gl">[ ]  [x]</td><td>brackets</td><td>the checkbox, off and on; and the dim chip "[list price equivalent  USD 1,140]"</td></tr>
+<tr><td class="gl">[ ]  [x]</td><td>brackets</td><td>the checkbox, off and on; and the dim chip "[list price equivalent  7 days  USD 1,140]"</td></tr>
 </table>
 <div class="spec"><div class="t" id="sp-glyphs"></div></div>
 <p>The wide cell glyphs (⛁ ⛀ ⛶ ⛝) take two cells each; the sheet sets them in a 2ch box so the grid stays square. ❯ and ⚠ take one cell in a 1ch box. In a name, a wide character (Chinese, Japanese, Korean, fullwidth forms) and an emoji take two cells, as a terminal draws them: every width, cut and column counts them so, and each is drawn in a box of two cells (from 0.1.19; before, they were squeezed into one and an emoji covered the next letter).</p>
@@ -234,7 +234,7 @@
 <div class="t"><div id="c-chip"></div><div class="cap">dim brackets  chosen</div></div>
 <div class="t"><div id="c-chipno"></div><div class="cap">inverted text  not chosen</div></div>
 </div></div>
-<p class="use"><b>Use</b> the dim bracketed form for a figure that qualifies a list: "[list price equivalent  USD 1,140]" and "[44% by subagents]" under the token rows. The inverted form was shown and rejected: inverted text already means selected, and a chip is not selectable.</p>
+<p class="use"><b>Use</b> the dim bracketed form for a figure that qualifies a list: "[list price equivalent  7 days  USD 1,140]" and "[44% by subagents  7 days]" under the token rows. The inverted form was shown and rejected: inverted text already means selected, and a chip is not selectable.</p>
 <p class="use">The list price has two decimals under USD 10 (USD 1.50) and whole dollars from there (USD 1,140). A chip longer than the panel wraps at its double spaces; its second line stands one cell in, under the text after the bracket, so the bracket reads as one chip (0.1.19). After the chips, one dim line closes the section with the totals: "today 72.4M  7 days 2.10B  30 days 9.80B".</p>
 <p class="use"><b>Do not</b> put a chip anywhere but directly under the rows it qualifies. Never write "spent".</p>
 
@@ -316,8 +316,8 @@
 <li><b>The percent</b>: " 61% used" after the bar, one space before. "used" is lower case.</li>
 <li><b>Updated line</b>: "Live from Claude Code" while a session feeds; "As of 13:05, last Claude Code session" between sessions; "Waiting for a Claude Code session" before the first feed. Stale sections say "as of 13:05" under the reset line, and the stale Claude tab adds "limits are shared with the Claude app and other Macs, so the real figure may be higher".</li>
 <li><b>Context figure</b>: "405.6k of 1M", k and M with one decimal, the window size without one.</li>
-<li><b>"list price equivalent"</b>, never "spent", never "cost you". The chip reads "[list price equivalent  USD 1,140]". The setting's second line: "tokens at list prices, not the plan price".</li>
-<li><b>Agent share</b>: "[44% by subagents]".</li>
+<li><b>"list price equivalent"</b>, never "spent", never "cost you". The chip reads "[list price equivalent  7 days  USD 1,140]". The setting's second line: "tokens at list prices, not the plan price".</li>
+<li><b>Agent share</b>: "[44% by subagents  7 days]".</li>
 <li><b>No separators.</b> No middle dot, no pipe, no em or en dash anywhere, in the UI or in the docs. Two spaces between values on a line, or a line break. Claude Code uses the middle dot; this app does not.</li>
 <li><b>No centred text.</b> Everything starts at the left cell. Figures are right aligned in their column, which is alignment, not centring.</li>
 <li><b>No emoji</b>, no sparkles, no "AI" as decoration.</li>
@@ -367,7 +367,7 @@
 <tr><td>Window section</td><td>group</td><td>"Weekly, all models. 61% used. Resets Sunday 18:00, in 3 days 3 hours. Over pace, limit Sunday 01:20 at this rate. 0.5% an hour left."</td></tr>
 <tr><td>Table row</td><td>row; the figure focusable</td><td>"Fable 5.1, 1.02 billion tokens, 49% of 7 days"; the tooltip text is the row's help</td></tr>
 <tr><td>Section switch</td><td>tab list, small</td><td>"Models", "Projects", "Sessions"</td></tr>
-<tr><td>Chip</td><td>static text</td><td>"list price equivalent, 1,140 US dollars"; "44% by subagents"</td></tr>
+<tr><td>Chip</td><td>static text</td><td>"list price equivalent, 7 days, 1,140 US dollars"; "44% by subagents, 7 days"</td></tr>
 <tr><td>Week</td><td>row</td><td>"Week of 28 September, 100%, hit the limit Thursday 16:10"</td></tr>
 <tr><td>Open session</td><td>group; the figure focusable</td><td>"workspace, Fable 5.1, context 405.6 thousand of 1 million, 41% used"; the tooltip text is its help</td></tr>
 <tr><td>Memory grid</td><td>image with a description</td><td>"Memory 25.5 of 36 gigabytes, 71%, swap 0.9 gigabytes, pressure normal"; the cells are hidden from VoiceOver</td></tr>
@@ -429,8 +429,8 @@ $('c-wover').innerHTML = windowSection(mOver); $('c-wahead').innerHTML = windowS
 $('c-pahead').innerHTML = paceLines(mAhead); $('c-pon').innerHTML = paceLines(mOn); $('c-pover').innerHTML = paceLines(mOver); $('c-pstale').innerHTML = paceLines(mOver, true);
 $('c-rmodels').innerHTML = rows(MODELS, '7 days', {selected:0}); $('c-rprojects').innerHTML = rows(PROJECTS, '7 days', {hover:1}); $('c-rsessions').innerHTML = rows(SESSIONS, 'today'); $('c-rprocs').innerHTML = rows(PROCS, '', {hover:0});
 $('c-sub').innerHTML = L(' <span id="lv-sub">' + subTabs(0) + '</span>'); $('c-subhover').innerHTML = L(' ' + subTabs(0, 1));
-$('c-chip').innerHTML = L(' ' + sp('[list price equivalent  USD 1,140]', 'd') + '  ' + sp('[44% by subagents]', 'd'));
-$('c-chipno').innerHTML = L(' <span class="tab sub" aria-selected="true"> list price equivalent  USD 1,140 </span>  <span class="tab sub" aria-selected="true"> 44% by subagents </span>');
+$('c-chip').innerHTML = L(' ' + sp('[list price equivalent  7 days  USD 1,140]', 'd') + '  ' + sp('[44% by subagents  7 days]', 'd'));
+$('c-chipno').innerHTML = L(' <span class="tab sub" aria-selected="true"> list price equivalent  7 days  USD 1,140 </span>  <span class="tab sub" aria-selected="true"> 44% by subagents  7 days </span>');
 $('c-mem').innerHTML = memGrid(); $('c-open').innerHTML = R6.openSessions();
 $('c-cb').innerHTML = L(' <button type="button" class="cb" role="checkbox" aria-checked="false">[ ]</button> off   <button type="button" class="cb" role="checkbox" aria-checked="true">[x]</button> on');
 $('c-settings').innerHTML = cbRow('Open at login', false) + cbRow('Mac figures in the bar', false) + cbRow('Nudge at 80% and before the 5h end', true, null, {hover:true}) + cbRow('List price equivalent', true, 'tokens at list prices, not the plan price') + cbRow('Keep the Mac awake while Claude works', false, 'a closed lid on battery still sleeps') + BL + R6.hookRow(true) + BL + L(' ' + sp('This app makes no network calls. Usage comes', 'd')) + L(' ' + sp("from Claude Code's own status feed on this Mac.", 'd')) + BL + L(' Quit' + rcol('⌘Q', R6.POP - 5));

@@ -208,11 +208,11 @@ public enum ScreenBuilder {
         var price: String? = nil
         if i.listPrice, t.tokens7d > 0 {
             // two decimals under USD 10, so 1.498 reads USD 1.50, never USD 1 (0.1.19; cents only under USD 1 before)
-            var chip = "[list price equivalent  " + Format.usd(t.listPrice7d, cents: t.listPrice7d < 10)
+            var chip = "[list price equivalent  7 days  " + Format.usd(t.listPrice7d, cents: t.listPrice7d < 10)
             if t.unpricedModels == 1 { chip += "  one model unpriced" } else if t.unpricedModels > 1 { chip += "  \(t.unpricedModels) models unpriced" }
             price = chip + "]"
         }
-        let agents: String? = t.tokens7d > 0 ? "[\(t.agentShare7d)% by subagents]" : nil
+        let agents: String? = t.tokens7d > 0 ? "[\(t.agentShare7d)% by subagents  7 days]" : nil
         // the totals of spec 5: today, 7 days, 30 days (0.1.19)
         let totals = "today \(Format.tokens(t.tokensToday))  7 days \(Format.tokens(t.tokens7d))  30 days \(Format.tokens(t.tokens30d))"
         return TokensView(section: i.section, rows: [models, projects, sessions], priceChip: price, agentChip: agents, totals: totals)

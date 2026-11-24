@@ -314,8 +314,8 @@ def tokens(section=0, empty=None, chip=True, linked=True):
         hue = MODEL_HUES[k] if section == 0 else TOK['blue'] if section == 1 else TOK['blue2']
         out.append(L(T(' '), fb(n, 'k'), T(' ' * (15 - n)), bar(24, share, color=hue, plain=True), T('  ' + fig.rjust(5))))
     if chip:
-        out.append(L(T(' '), T('[list price equivalent  USD 1,140]', 'dim')))
-    out.append(L(T(' '), T('[44% by subagents]', 'dim')))
+        out.append(L(T(' '), T('[list price equivalent  7 days  USD 1,140]', 'dim')))
+    out.append(L(T(' '), T('[44% by subagents  7 days]', 'dim')))
     out.append(L(T(' '), T('today 72.4M  7 days 2.10B  30 days 9.80B', 'dim')))   # the totals of spec 5 (0.1.19)
     return ''.join(out)
 
