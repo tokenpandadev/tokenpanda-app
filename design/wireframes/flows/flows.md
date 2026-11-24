@@ -8,14 +8,13 @@ Diagram: 01-download-and-first-open.mmd
 
 1. The releases page offers the zip of each version and its .sha256; the README says it runs on a Mac with Apple silicon (M1 or later) on macOS 14 or later.
 2. In Terminal, shasum -a 256 -c checks the zip and prints OK; unzip and move tokenpanda.app to Applications.
-3. With Homebrew instead: brew install --cask tokenpandadev/tap/tokenpanda, with no trust step; the cask declares Apple silicon only, so an Intel Mac is refused, and the caveats say Open Anyway and explain the zap.
-4. Double click in Applications: macOS refuses the ad hoc build, "Apple could not verify tokenpanda is free of malware".
-5. System Settings, Privacy and Security, scroll to the bottom, Open Anyway.
-6. The warning comes back once; Open Anyway starts the app.
-7. No notification prompt at launch: the app asks when the first nudge is due, or when Nudge or Reopen sessions is ticked.
-8. The menu bar shows the panda alone at half strength: no figures yet. No window, no Dock icon.
-9. If the icon is not on screen five seconds after the first launch, one window: "tokenpanda is running". From macOS 26 the icon "may be switched off in System Settings, Menu Bar, hidden behind the notch when the menu bar is full, or kept out of view by an app that hides menu bar icons, such as Bartender or Ice", with "Open Menu Bar Settings" and "OK"; before macOS 26 the menu bar is "most likely" full, quitting another menu bar app makes room, and a menu bar manager can also keep the icon out of view, with "OK" only. The notch is named only on a Mac with one: with no notch the text says "left out when the menu bar is full", and when it is not known (a connected screen has a notch, the item's screen is not known) both causes are named. While the screen is locked, the session is switched away or the display sleeps, it waits and asks again. It shows once.
-10. Switching the item on in System Settings, Menu Bar, is the user's click.
+3. With Homebrew instead: brew install --cask tokenpandadev/tap/tokenpanda, with no trust step; the cask declares Apple silicon only, so an Intel Mac is refused, and the caveats explain the zap and what to do when it stops.
+4. Double click in Applications: one macOS question, "tokenpanda" is an app created by the app Safari. Are you sure you want to open it?, with the line that Apple checked it for malicious software and none was detected; Cancel and Open. No Privacy and Security, no password, also offline.
+5. Installed with brew, the same one question says "is an app downloaded from the Internet" and "Homebrew Cask downloaded this file"; Cancel and Open.
+6. No notification prompt at launch: the app asks when the first nudge is due, or when Nudge or Reopen sessions is ticked.
+7. The menu bar shows the panda alone at half strength: no figures yet. No window, no Dock icon.
+8. If the icon is not on screen five seconds after the first launch, one window: "tokenpanda is running". From macOS 26 the icon "may be switched off in System Settings, Menu Bar, hidden behind the notch when the menu bar is full, or kept out of view by an app that hides menu bar icons, such as Bartender or Ice", with "Open Menu Bar Settings" and "OK"; before macOS 26 the menu bar is "most likely" full, quitting another menu bar app makes room, and a menu bar manager can also keep the icon out of view, with "OK" only. The notch is named only on a Mac with one: with no notch the text says "left out when the menu bar is full", and when it is not known (a connected screen has a notch, the item's screen is not known) both causes are named. While the screen is locked, the session is switched away or the display sleeps, it waits and asks again. It shows once.
+9. Switching the item on in System Settings, Menu Bar, is the user's click.
 
 ## 02 Set up the feed
 
@@ -152,7 +151,7 @@ Diagram: 12-update.mmd
 
 1. The app never checks for updates (no network); a new version is found on the releases page or with brew outdated.
 2. brew upgrade --cask tokenpandadev/tap/tokenpanda quits and replaces the app.
-3. A new ad hoc build can bring back the Open Anyway steps; the version line in Settings confirms what runs.
+3. From 0.1.20 a new build is notarised: its first open asks once, Cancel or Open, with no Open Anyway; the version line in Settings confirms what runs.
 4. Settings, the entry and the records survive the update, and the installed script is brought up to date at launch.
 
 ## 13 Uninstall

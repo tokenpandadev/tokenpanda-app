@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Builds the clickable wireframes of tokenpanda as it is built (0.1.19, main at 432dde0).
+"""Builds the clickable wireframes of tokenpanda as it is built (0.1.19, main at 432dde0; the first open and the
+update draw 0.1.20, notarised, from flow-test-0.1.20-signed.md of 24.11.2026).
 Every popover screen draws what 0.1.19 draws: the wording of Sources/Text/Grammar.swift and
 Sources/UI/ScreenBuilder.swift, the colours of Sources/Text/Tokens.swift (dark appearance), the bar of
 Sources/Text/Bar.swift. Names of models, projects, sessions and processes stay filler bars; every figure is sample
@@ -694,25 +695,31 @@ reg('term-shasum', 'Terminal: shasum checks the zip, OK', 'Install',
           + '<div class="alts"><a class="altg" href="finder-apps.html">Open Applications</a><a class="altg" href="term-brew.html">With Homebrew instead</a></div>', app='Terminal'))
 reg('term-brew', 'Terminal: brew install from the tap, the caveats', 'Install',
     plain(term('Terminal', [('p', '$ brew install --cask tokenpandadev/tap/tokenpanda'), ('d', '==&gt; Tapping tokenpandadev/tap'), ('d', '==&gt; Installing Cask tokenpanda'),
-                            ('', '==&gt; Caveats'), ('', 'The app is signed ad hoc, not notarised. On first launch macOS blocks it:'), ('', 'open System Settings, Privacy &amp; Security, and click Open Anyway. The warning'), ('', 'comes back once more: click Open Anyway again and enter your Mac password'), ('', 'or use Touch ID.'), ('', ' '),
+                            ('', '==&gt; Caveats'),
                             ('', 'brew uninstall --zap removes the status line entry and puts back the one'), ('', 'you had before, once tokenpanda 0.1.9 or later has run at least once.'),
                             ('', 'With a plain brew uninstall, first open tokenpanda\'s Settings tab and'), ('', 'click "Remove the status line entry".'),
+                            ('', 'If the zap stops with a tokenpanda error, the entry it names is still'), ('', 'there and tokenpanda\'s data folder was kept: make the folder that'),
+                            ('', 'holds that settings.json writable and run the zap again, or click'), ('', '"Remove the status line entry" in Settings.'),
                             ('ok', 'tokenpanda was successfully installed!'), ('d', '(on an Intel Mac the cask refuses: depends_on arch: :arm64)')])
-          + '<div class="alts"><a class="altg" href="gk-blocked.html">Open the app</a></div>', app='Terminal'))
+          + '<div class="alts"><a class="altg" href="gk-open-brew.html">Open the app</a></div>', app='Terminal'))
 reg('finder-apps', 'Finder, Applications: tokenpanda.app', 'Install',
     plain('<div class="win" style="left:200px;top:90px;width:880px;height:520px"><div class="wtb"><span class="tl"><i></i><i></i><i></i></span>Applications</div><div class="fgrid">'
-          + ''.join('<div class="fi"><i></i>' + b(56, 6) + '</div>' for _ in range(5)) + A('gk-blocked', '<i></i>tokenpanda', 'fi on')
+          + ''.join('<div class="fi"><i></i>' + b(56, 6) + '</div>' for _ in range(5)) + A('gk-open', '<i></i>tokenpanda', 'fi on')
           + ''.join('<div class="fi"><i></i>' + b(50, 6) + '</div>' for _ in range(6)) + '</div></div>'))
-reg('gk-blocked', 'macOS blocks the first open: Apple could not verify tokenpanda', 'Install',
+# The first open of a notarised build (Developer ID, ticket stapled, from 0.1.20): one macOS question, Cancel and Open.
+# Title and small text word for word from the VM shots of 24.11.2026 (flow-test-0.1.20-signed A4 and C6); the clock is the shot's day.
+GK_Q = 'Are you sure you want to open it?'
+GK_SEEN = 'As of November 24, 2026, Apple checked it for malicious software and none was detected.'
+reg('gk-open', 'First open after a browser download: one question, Cancel or Open', 'Install',
     plain('<div class="win" style="left:200px;top:90px;width:880px;height:520px;opacity:.5"><div class="wtb">Applications</div></div>'
-          + dlg('"tokenpanda" Not Opened', 'Apple could not verify "tokenpanda" is free of malware that may harm your Mac or compromise your privacy.', [('Done', 'gk-settings', True), ('Move to Bin', 'finder-apps', False)])
-          + tip('<b>Friction, by design.</b> Signed ad hoc, not notarised: spctl rejects the build. Since Sequoia, Control click no longer opens it.', 820, 220, 280)))
-reg('gk-settings', 'System Settings, Privacy &amp; Security: Open Anyway, at the bottom', 'Install',
-    plain(swin('Privacy &amp; Security', 'Privacy &amp; Security', '<h2>Privacy &amp; Security</h2><div class="grp">' + ''.join(f'<div class="grow"><i class="appic"></i>{b(160)}<span class="sp"></span>{b(40, 7)}</div>' for _ in range(5)) + '</div>'
-                                                                  + '<div class="grp"><div class="grow"><span>Security</span></div><div class="grow"><span>"tokenpanda" was blocked to protect your Mac.</span><span class="sp"></span>' + A('gk-confirm', 'Open Anyway', 'btn pri') + '</div></div>')
-          + tip('<b>Friction.</b> The button sits below the fold of Privacy &amp; Security, after a scroll, and appears only after a blocked try.', 900, 560, 300), app='System Settings'))
-reg('gk-confirm', 'The warning again: Open Anyway', 'Install',
-    plain(dlg('Open "tokenpanda"?', 'Apple is not able to verify that it is free from malware. Open it only if you are certain it is from a reliable source.', [('Move to Bin', 'finder-apps', False), ('Open Anyway', 'desk-nofeed', True)])))
+          + dlg(f'&ldquo;tokenpanda&rdquo; is an app created by the app Safari. {GK_Q}', f'Safari created this file today at 9:11 AM. {GK_SEEN}', [('Cancel', 'finder-apps', False), ('Open', 'desk-nofeed', True)])
+          + tip('Notarised, with Developer ID: one question, also offline, from the ticket stapled to the app. No Privacy &amp; Security, no password. The question names the app that downloaded the zip.', 820, 220, 280, n=True),
+          clock='Tue 24 Nov 09:13'))
+reg('gk-open-brew', 'First open after brew install: downloaded from the Internet, Cancel or Open', 'Install',
+    plain('<div class="win" style="left:150px;top:80px;width:980px;height:560px;opacity:.5"><div class="wtb">Terminal</div></div>'
+          + dlg(f'&ldquo;tokenpanda&rdquo; is an app downloaded from the Internet. {GK_Q}', f'Homebrew Cask downloaded this file today at 9:21 AM. {GK_SEEN}', [('Cancel', 'term-brew', False), ('Open', 'desk-nofeed', True)])
+          + tip('Installed by brew, the same single question names Homebrew Cask as the source.', 820, 220, 280, n=True),
+          clock='Tue 24 Nov 09:22', app='Terminal'))
 reg('notif-permission', 'The notification permission prompt: when Nudge or Reopen is ticked on, or the first nudge is due', 'Nudges',
     desk(item('61%', over=True, href='pop-settings-restore'), 'Thu 15 Oct 14:20', over=notif('"tokenpanda" would like to send you notifications', 'Notifications may include alerts, sounds and icon badges.', [('Allow', 'pop-settings-restore'), ("Don't Allow", 'pop-settings-denied')])
          + tip('Never at launch: the prompt comes with the first nudge that is due, or when the user ticks Nudge or Reopen sessions on; a choice made before is read without asking (Notifier.authorize).', 760, 140, 330, n=True)))
@@ -798,10 +805,10 @@ reg('term-reopen', 'Terminal: each session started again as it was started, with
           + tip('The options the session was started with come back, then its name, then Remote Control. If that start fails within 20 s, the same without Remote Control follows, then a plain claude --resume; a start prompt is not sent again (Reopen.script). The window keeps a shell when the session ends.', 760, 520, 330, n=True), app='Terminal'))
 reg('term-pmset', 'Terminal: pmset lists the tokenpanda assertion', 'Keep awake',
     plain(term('Terminal', [('p', '$ pmset -g assertions'), ('', '   pid 4242(tokenpanda): ... PreventUserIdleSystemSleep named: "tokenpanda: a Claude Code session is open"')]), app='Terminal'))
-reg('term-brew-upgrade', 'Terminal: brew upgrade --cask, then Open Anyway again', 'Update',
-    plain(term('Terminal', [('p', '$ brew upgrade --cask tokenpandadev/tap/tokenpanda'), ('d', '==&gt; Upgrading tokenpanda 0.1.14 -&gt; 0.1.15'), ('d', '==&gt; Quitting dev.tokenpanda.app'), ('ok', 'tokenpanda was successfully upgraded!')])
-          + tip('<b>Friction.</b> Each new build is signed ad hoc with a new code hash, so the Open Anyway steps can come back after an update. Settings says which build runs: "tokenpanda 0.1.15".', 760, 520, 330)
-          + '<div class="alts"><a class="altg" href="gk-blocked.html">Open the new build</a></div>', app='Terminal'))
+reg('term-brew-upgrade', 'Terminal: brew upgrade --cask, then the first open of the new build', 'Update',
+    plain(term('Terminal', [('p', '$ brew upgrade --cask tokenpandadev/tap/tokenpanda'), ('d', '==&gt; Upgrading tokenpanda 0.1.19 -&gt; 0.1.20'), ('d', '==&gt; Quitting dev.tokenpanda.app'), ('ok', 'tokenpanda was successfully upgraded!')])
+          + tip('From 0.1.20 builds are signed with Developer ID and notarised: no Open Anyway after an update, the first open asks once. Updated in Finder from 0.1.19, login item, notifications and settings stayed; brew upgrade itself is not driven yet. Settings says which build runs: "tokenpanda 0.1.20".', 760, 500, 330, n=True)
+          + '<div class="alts"><a class="altg" href="gk-open-brew.html">Open the new build</a></div>', app='Terminal'))
 reg('finder-bin', 'Finder: tokenpanda.app moved to the Bin', 'Uninstall',
     plain('<div class="win" style="left:200px;top:90px;width:880px;height:520px"><div class="wtb"><span class="tl"><i></i><i></i><i></i></span>Bin</div><div class="fgrid">'
           + '<div class="fi on"><i></i>tokenpanda</div></div></div>'
@@ -856,7 +863,7 @@ NEXT = [
     ('notif-ended', 'Notifications are off', 'desk-reopen-denied'),
     ('desk-reopen-denied', 'Settings, untick Reopen', 'pop-settings'),
     ('browser-release', 'brew upgrade instead', 'term-brew-upgrade'),
-    ('gk-blocked', 'After the update', 'pop-live'),
+    ('gk-open-brew', 'After the update', 'pop-live'),
     ('term-settings-gone', 'Quit, move the app to the Bin', 'finder-bin'),
     ('term-leftover', 'brew uninstall --zap', 'term-zap'),
     ('term-zap', 'Delete the rest by hand', 'finder-bin'),

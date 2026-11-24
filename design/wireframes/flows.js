@@ -27,51 +27,40 @@ window.FLOWS = [
    },
    {
     "n": "3",
-    "text": "With Homebrew instead: brew install --cask tokenpandadev/tap/tokenpanda, with no trust step; the cask declares Apple silicon only, so an Intel Mac is refused, and the caveats say Open Anyway and explain the zap.",
+    "text": "With Homebrew instead: brew install --cask tokenpandadev/tap/tokenpanda, with no trust step; the cask declares Apple silicon only, so an Intel Mac is refused, and the caveats explain the zap and what to do when it stops.",
     "screens": [
      "term-brew"
     ],
     "do": "Read the caveats.",
     "now": "works",
-    "ev": "Casks/tokenpanda.rb: depends_on arch: :arm64 (0.1.14), caveats; README.md, Install.",
+    "ev": "Casks/tokenpanda.rb: depends_on arch: :arm64 (0.1.14), caveats; README.md, Install. The tap copy still prints the old Open Anyway paragraph until the release copies the template over (flow-test-0.1.20-signed C1).",
     "walk": "click"
    },
    {
     "n": "4",
-    "text": "Double click in Applications: macOS refuses the ad hoc build, \"Apple could not verify tokenpanda is free of malware\".",
+    "text": "Double click in Applications: one macOS question, \"tokenpanda\" is an app created by the app Safari. Are you sure you want to open it?, with the line that Apple checked it for malicious software and none was detected; Cancel and Open. No Privacy and Security, no password, also offline.",
     "screens": [
      "finder-apps",
-     "gk-blocked"
+     "gk-open"
     ],
-    "do": "Click Done.",
-    "now": "friction",
-    "ev": "codesign Signature=adhoc; spctl rejected (flow-test-0.1.13 01.4). By design until Developer ID signing (spec 17, path two).",
+    "do": "Click Open.",
+    "now": "works",
+    "ev": "Developer ID, notarised, ticket stapled (0.1.20); spctl: accepted, source=Notarized Developer ID; flow-test-0.1.20-signed A4. Until 0.1.19: Not Opened, Open Anyway in Privacy and Security, a second warning and the password.",
     "walk": "click"
    },
    {
     "n": "5",
-    "text": "System Settings, Privacy and Security, scroll to the bottom, Open Anyway.",
+    "text": "Installed with brew, the same one question says \"is an app downloaded from the Internet\" and \"Homebrew Cask downloaded this file\"; Cancel and Open.",
     "screens": [
-     "gk-settings"
+     "gk-open-brew"
     ],
-    "do": "Find the button.",
-    "now": "by hand",
-    "ev": "README.md, Install; flow-test-0.1.13 01.5.",
-    "walk": "click"
+    "do": "Click Open.",
+    "now": "works",
+    "ev": "flow-test-0.1.20-signed C6.",
+    "walk": "next"
    },
    {
     "n": "6",
-    "text": "The warning comes back once; Open Anyway starts the app.",
-    "screens": [
-     "gk-confirm"
-    ],
-    "do": "Click Open Anyway.",
-    "now": "by hand",
-    "ev": "README.md, Install.",
-    "walk": "click"
-   },
-   {
-    "n": "7",
     "text": "No notification prompt at launch: the app asks when the first nudge is due, or when Nudge or Reopen sessions is ticked.",
     "screens": [
      "desk-nofeed"
@@ -82,7 +71,7 @@ window.FLOWS = [
     "walk": "click"
    },
    {
-    "n": "8",
+    "n": "7",
     "text": "The menu bar shows the panda alone at half strength: no figures yet. No window, no Dock icon.",
     "screens": [
      "desk-nofeed"
@@ -93,7 +82,7 @@ window.FLOWS = [
     "walk": "click"
    },
    {
-    "n": "9",
+    "n": "8",
     "text": "If the icon is not on screen five seconds after the first launch, one window: \"tokenpanda is running\". From macOS 26 the icon \"may be switched off in System Settings, Menu Bar, hidden behind the notch when the menu bar is full, or kept out of view by an app that hides menu bar icons, such as Bartender or Ice\", with \"Open Menu Bar Settings\" and \"OK\"; before macOS 26 the menu bar is \"most likely\" full, quitting another menu bar app makes room, and a menu bar manager can also keep the icon out of view, with \"OK\" only. The notch is named only on a Mac with one: with no notch the text says \"left out when the menu bar is full\", and when it is not known (a connected screen has a notch, the item's screen is not known) both causes are named. While the screen is locked, the session is switched away or the display sleeps, it waits and asks again. It shows once.",
     "screens": [
      "desk-hidden",
@@ -110,7 +99,7 @@ window.FLOWS = [
     "walk": "click"
    },
    {
-    "n": "10",
+    "n": "9",
     "text": "Switching the item on in System Settings, Menu Bar, is the user's click.",
     "screens": [
      "sys-menubar"
@@ -1094,14 +1083,14 @@ window.FLOWS = [
    },
    {
     "n": "3",
-    "text": "A new ad hoc build can bring back the Open Anyway steps; the version line in Settings confirms what runs.",
+    "text": "From 0.1.20 a new build is notarised: its first open asks once, Cancel or Open, with no Open Anyway; the version line in Settings confirms what runs.",
     "screens": [
      "term-brew-upgrade",
-     "gk-blocked"
+     "gk-open-brew"
     ],
-    "do": "Open Anyway again.",
-    "now": "by hand",
-    "ev": "codesign adhoc; flow-test-0.1.13 12.3.",
+    "do": "Click Open.",
+    "now": "works",
+    "ev": "flow-test-0.1.20-signed A3 to A5 (update in Finder from 0.1.19: one question, login item, notifications and settings kept). brew upgrade from a 0.1.19 cask is not driven yet.",
     "walk": "click"
    },
    {
@@ -1357,9 +1346,8 @@ window.TITLES = {
  "term-shasum": "Terminal: shasum checks the zip, OK",
  "term-brew": "Terminal: brew install from the tap, the caveats",
  "finder-apps": "Finder, Applications: tokenpanda.app",
- "gk-blocked": "macOS blocks the first open: Apple could not verify tokenpanda",
- "gk-settings": "System Settings, Privacy & Security: Open Anyway, at the bottom",
- "gk-confirm": "The warning again: Open Anyway",
+ "gk-open": "First open after a browser download: one question, Cancel or Open",
+ "gk-open-brew": "First open after brew install: downloaded from the Internet, Cancel or Open",
  "notif-permission": "The notification permission prompt: when Nudge or Reopen is ticked on, or the first nudge is due",
  "desk-hidden": "First launch, the icon not visible: switched off in Menu Bar settings, behind the notch, or kept out of view by a menu bar manager",
  "dlg-hidden-26": "macOS 26 and later, with a notch: tokenpanda is running, with Open Menu Bar Settings",
@@ -1383,7 +1371,7 @@ window.TITLES = {
  "desk-reopen-denied": "After a restart with notifications off: no offer; the Reopen row says so",
  "term-reopen": "Terminal: each session started again as it was started, with Remote Control where it had it",
  "term-pmset": "Terminal: pmset lists the tokenpanda assertion",
- "term-brew-upgrade": "Terminal: brew upgrade --cask, then Open Anyway again",
+ "term-brew-upgrade": "Terminal: brew upgrade --cask, then the first open of the new build",
  "finder-bin": "Finder: tokenpanda.app moved to the Bin",
  "term-leftover": "Moved to the Bin without Remove: the script cleans up after itself, the folder stays small",
  "term-zap": "brew uninstall --zap: remove.sh takes the entry out first, your own status line comes back"

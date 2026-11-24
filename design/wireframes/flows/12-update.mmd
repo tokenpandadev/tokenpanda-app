@@ -5,7 +5,7 @@ flowchart TD
   classDef byhand fill:#1d2029,stroke:#eceef1,stroke-width:1px,stroke-dasharray:4 3,color:#eceef1;
   S1["1. The app never checks for updates (no network);<br/>a new version is found on the releases page or<br/>with brew outdated.<br/><i>friction</i>"]:::friction
   S2["2. brew upgrade --cask<br/>tokenpandadev/tap/tokenpanda quits and replaces<br/>the app.<br/><i>by hand</i>"]:::byhand
-  S3["3. A new ad hoc build can bring back the Open<br/>Anyway steps; the version line in Settings<br/>confirms what runs.<br/><i>by hand</i>"]:::byhand
+  S3["3. From 0.1.20 a new build is notarised: its first<br/>open asks once, Cancel or Open, with no Open<br/>Anyway; the version line in Settings confirms<br/>what runs.<br/><i>works</i>"]:::works
   S4["4. Settings, the entry and the records survive the<br/>update, and the installed script is brought up<br/>to date at launch.<br/><i>works</i>"]:::works
   S1 --> S2
   S2 --> S3
