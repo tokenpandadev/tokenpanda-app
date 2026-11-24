@@ -16,8 +16,8 @@ import Feed
 //   tokenpanda --login-item on|off|status   the Open at login row's own calls, from inside an app bundle; prints the system's status
 // Release builds contain none of them.
 
-// tokenpanda --remove-status-line: Remove, as the Settings row does, in every settings folder, then exit. The cask's
-// zap runs it before it trashes the data folder, so settings.json never points at a deleted script. In release builds too.
+// tokenpanda --remove-status-line: Remove, as the Settings row does, in every settings folder, then exit. In release
+// builds too. The cask's zap runs remove.sh, the same Remove in sh, which the app writes to its data folder.
 if CommandLine.arguments.contains("--remove-status-line") {
     MainActor.assumeIsolated {
         let hook = HookSet(folders: ConfigFolders.find(), dataDir: Paths.dataDir)

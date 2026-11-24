@@ -911,7 +911,7 @@ public struct HookSet: Sendable {
           N="$(/usr/bin/dirname "$T")/.$(/usr/bin/basename "$T").tokenpanda-$$"
           # the bytes as read: each write below goes ahead only while the file still holds them, so a change Claude Code
           # or an editor makes meanwhile is left as it is (audit F-95)
-          (set -C; umask 077; /bin/cat "$T" > "$N.read") 2>/dev/null || { echo "tokenpanda: could not read $S, its status line entry is still there" >&2; FAIL=1; return 0; }
+          (set -C; umask 077; /bin/cat "$T" > "$N.read") 2>/dev/null || { /bin/rm -f "$N.read" 2>/dev/null; echo "tokenpanda: could not read $T or write in $(/usr/bin/dirname "$T"), its status line entry in $S is still there" >&2; FAIL=1; return 0; }
           same() { /usr/bin/cmp -s "$N.read" "$T"; }
           # after-read
           if OUT=$(/usr/bin/osascript -l JavaScript -e "$EDIT" "$T" "$J" 2>/dev/null) && [ -n "$OUT" ]; then

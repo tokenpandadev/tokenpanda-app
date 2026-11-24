@@ -19,6 +19,7 @@ need "uninstall quit: \"$bid\"" "quit of $bid"
 need "Application Support/$bid/remove.sh" 'the zap script at the app'"'"'s remove.sh'
 need "\"~/Library/Application Support/$bid\"" 'the data folder in trash'
 need "\"~/Library/Preferences/$bid.plist\"" 'the preferences in trash'
+need 'must_succeed: true' 'a zap that stops when remove.sh fails'
 grep -q 'remove.sh' Sources/Feed/Hook.swift || { print "cask: Sources/Feed/Hook.swift writes no remove.sh"; fails=$((fails + 1)); }
 grep -En 'RELEASE_|TODO|\{\{' "$C" && { print "cask: a template marker is left"; fails=$((fails + 1)); }
 [ $fails -eq 0 ] && print "cask test: passed" || exit 1

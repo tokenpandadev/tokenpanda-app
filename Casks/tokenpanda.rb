@@ -23,11 +23,13 @@ cask "tokenpanda" do
   # the status line entry each time. It is remove.sh, which the app writes into its data folder at Install and
   # Remove, not the app binary: Homebrew before 7.0.10 deletes the app before it runs a zap script. The script
   # lives until the trash step below. It is the same Remove as `tokenpanda --remove-status-line`, in sh, with osascript for the JSON edit and plutil as the fallback.
+  # must_succeed: when a remove.sh from 0.1.19 on cannot take the entry out (the folder that holds settings.json not
+  # writable), the zap stops before the trash step and the entry keeps its hook.sh (VM test 24.11.2026).
   zap script: {
         executable:   "/bin/sh",
         args:         ["-c", '[ ! -f "$0" ] || /bin/sh "$0"',
                        File.expand_path("~/Library/Application Support/dev.tokenpanda.app/remove.sh")],
-        must_succeed: false,
+        must_succeed: true,
       },
       trash:  [
         "~/Library/Application Support/dev.tokenpanda.app",
@@ -39,5 +41,9 @@ cask "tokenpanda" do
     you had before, once tokenpanda 0.1.9 or later has run at least once.
     With a plain brew uninstall, first open tokenpanda's Settings tab and
     click "Remove the status line entry".
+    If the zap stops with a tokenpanda error, the entry it names is still
+    there and tokenpanda's data folder was kept: make the folder that
+    holds that settings.json writable and run the zap again, or click
+    "Remove the status line entry" in Settings.
   EOS
 end
