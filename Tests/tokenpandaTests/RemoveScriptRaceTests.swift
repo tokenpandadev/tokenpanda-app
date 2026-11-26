@@ -23,7 +23,7 @@ struct RemoveScriptRaceTests {
         return Setup(file: file, set: set, root: root)
     }
 
-    func zap(_ s: Setup, otherWriter: URL?, at marker: String = "# after-read", run: String? = nil) throws -> (status: Int32, out: String) {
+    func zap(_ s: Setup, otherWriter: URL?, at marker: String = "# after-read", run: String? = nil, tmpdir: String? = nil) throws -> (status: Int32, out: String) {
         var script = try String(contentsOf: try #require(s.set.removeScriptPath), encoding: .utf8)
         if let other = otherWriter {
             #expect(script.contains(marker))
@@ -41,7 +41,7 @@ struct RemoveScriptRaceTests {
         let tmp = s.root.appendingPathComponent("tmp", isDirectory: true)
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
         var env = ProcessInfo.processInfo.environment
-        env["TMPDIR"] = tmp.path
+        env["TMPDIR"] = tmpdir ?? tmp.path
         p.environment = env
         let pipe = Pipe()
         p.standardOutput = pipe; p.standardError = pipe
@@ -133,10 +133,63 @@ struct RemoveScriptRaceTests {
         #expect(try String(contentsOf: s.file, encoding: .utf8) == theirs)
     }
 
+    /// Recheck F1 (26.11.2026): a settings.json that cannot be read may hold the entry, so the zap stops instead of trashing.
+    @Test func anUnreadableFileStopsTheZap() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: s.file.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: s.file.path) }
+        let r = try zap(s, otherWriter: nil)
+        #expect(r.status == 1)
+        #expect(r.out.contains("could not read"))
+    }
+
+    /// Recheck F2: a TMPDIR that does not exist falls back to /tmp, so a readable file still loses the entry.
+    @Test func aMissingTempFolderFallsBackToTmp() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let r = try zap(s, otherWriter: nil, tmpdir: s.root.appendingPathComponent("gone").path)
+        #expect(r.status == 0, "\(r.out)")
+        let back = try #require((try JSONSerialization.jsonObject(with: Data(contentsOf: s.file))) as? [String: Any])
+        #expect(back["statusLine"] == nil)
+    }
+
+    /// Recheck F3: a stop after the edited copy was written and before it replaces the file leaves no copy behind.
+    @Test func aStopBeforeTheMoveLeavesNoCopyBehind() throws {
+        let s = try installed("{\"model\": \"a\", \"env\": {\"K\": \"v\"}}\n")
+        let before = try String(contentsOf: s.file, encoding: .utf8)
+        let r = try zap(s, otherWriter: nil, at: "# before-move", run: "kill -INT $$")
+        #expect(r.status != 0)
+        let leftovers = try FileManager.default.contentsOfDirectory(atPath: s.file.deletingLastPathComponent().path)
+        #expect(leftovers == ["settings.json"])
+        #expect(try String(contentsOf: s.file, encoding: .utf8) == before)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: s.root.appendingPathComponent("tmp").path).isEmpty)
+    }
+
+    /// Recheck N2: a file with the script's temp name that this run did not make is never deleted.
+    @Test func aForeignTempNamedFileSurvives() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let line = "/bin/cp \"$T\" \"$N.keep\"; printf foreign > \"$N\""
+        let r = try zap(s, otherWriter: nil, run: line)
+        #expect(r.status == 0, "\(r.out)")
+        let folder = s.file.deletingLastPathComponent()
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        let foreign = try #require(names.first { $0.hasPrefix(".settings.json.tokenpanda-") && !$0.hasSuffix(".keep") })
+        #expect(try String(contentsOf: folder.appendingPathComponent(foreign), encoding: .utf8) == "foreign")
+    }
+
+    /// Recheck F4: another writer that leaves broken JSON after the read does not count as having taken the entry out.
+    @Test func brokenJSONFromAnotherWriterStopsTheZap() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let other = s.root.appendingPathComponent("theirs.json")
+        try Data("{\"model\": ".utf8).write(to: other)
+        let r = try zap(s, otherWriter: other)
+        #expect(r.status == 1)
+        #expect(r.out.contains("run the zap again"))
+    }
+
     @Test func theShippedScriptCarriesNoTestCode() throws {
         let s = try installed("{}\n")
         let script = try String(contentsOf: try #require(s.set.removeScriptPath), encoding: .utf8)
         #expect(!script.contains("TOKENPANDA_TEST"))
-        #expect(script.contains("# after-read") && script.contains("# before-delete"))
+        #expect(script.contains("# after-read") && script.contains("# before-delete") && script.contains("# before-move"))
     }
 }

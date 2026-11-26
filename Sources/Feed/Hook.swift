@@ -909,7 +909,14 @@ public struct HookSet: Sendable {
         restore() {
           S="$1"; OURS="$2"; B="$3"
           [ -f "$S" ] || return 0
-          cmd=$(/usr/bin/plutil -extract statusLine.command raw -o - "$S" 2>/dev/null) || return 0
+          if ! cmd=$(/usr/bin/plutil -extract statusLine.command raw -o - "$S" 2>/dev/null); then
+            # no statusLine member: nothing to do; a file that cannot be read may still hold the entry, so the zap stops
+            if [ ! -r "$S" ]; then
+              echo "tokenpanda: could not read $S, a status line entry in it is still there" >&2
+              FAIL=1
+            fi
+            return 0
+          fi
           [ "$cmd" = "$OURS" ] || return 0
           J=""
           if [ -f "$B" ]; then J=$(/usr/bin/plutil -extract statusLine json -o - "$B" 2>/dev/null) || J=""; fi
@@ -918,8 +925,13 @@ public struct HookSet: Sendable {
           N="$(/usr/bin/dirname "$T")/.$(/usr/bin/basename "$T").tokenpanda-$$"
           # the bytes as read: each write below goes ahead only while the file still holds them, so a change Claude Code
           # or an editor makes meanwhile is left as it is (audit F-95)
-          RD=$(/usr/bin/mktemp "${TMPDIR:-/tmp}/tokenpanda-zap.XXXXXX" 2>/dev/null) || RD=""
-          if [ -z "$RD" ] || ! /bin/cat "$T" > "$RD" 2>/dev/null; then
+          RD=$(/usr/bin/mktemp "${TMPDIR:-/tmp}/tokenpanda-zap.XXXXXX" 2>/dev/null) \
+            || RD=$(/usr/bin/mktemp /tmp/tokenpanda-zap.XXXXXX 2>/dev/null) || RD=""
+          if [ -z "$RD" ]; then
+            echo "tokenpanda: could not make a temporary file, the status line entry in $S is still there; run the zap again" >&2
+            FAIL=1; return 0
+          fi
+          if ! /bin/cat "$T" > "$RD" 2>/dev/null; then
             cleanup
             echo "tokenpanda: could not read $T, its status line entry in $S is still there" >&2
             FAIL=1; return 0
@@ -934,10 +946,16 @@ public struct HookSet: Sendable {
               case "$OUT" in "$BOM"*) ;; *) OUT="$BOM$OUT" ;; esac
             fi
             M=$(/usr/bin/stat -f %Lp "$T" 2>/dev/null) || M=600
-            # only a file this run made is ever deleted: NW is set once the noclobber write made it
-            if (set -C; umask 077; printf '%s' "$OUT" > "$N") 2>/dev/null; then
+            # only a file this run makes is ever deleted: NW names it from just before the noclobber write, so a stop
+            # during the write still takes it away, and is cleared when the write finds a file already there
+            if [ ! -e "$N" ] && [ ! -L "$N" ]; then
               NW="$N"
-              if /bin/chmod "$M" "$N" 2>/dev/null && same && /bin/mv -f "$N" "$T" 2>/dev/null; then ok=1; NW=""; fi
+              if (set -C; umask 077; printf '%s' "$OUT" > "$N") 2>/dev/null; then
+                # before-move
+                if /bin/chmod "$M" "$N" 2>/dev/null && same && /bin/mv -f "$N" "$T" 2>/dev/null; then ok=1; NW=""; fi
+              else
+                NW=""
+              fi
             fi
           fi
           if [ -z "$ok" ] && same; then
@@ -950,7 +968,14 @@ public struct HookSet: Sendable {
           changed=""
           [ -n "$ok" ] || same || changed=1
           cleanup
-          now=$(/usr/bin/plutil -extract statusLine.command raw -o - "$S" 2>/dev/null) || now=""
+          if now=$(/usr/bin/plutil -extract statusLine.command raw -o - "$S" 2>/dev/null); then
+            :
+          elif [ -f "$S" ] && ! /usr/bin/plutil -convert json -o - "$S" >/dev/null 2>&1; then
+            # a file that cannot be read now (another writer midway, or broken): count the entry as still there
+            now="$OURS"
+          else
+            now=""
+          fi
           if [ -n "$changed" ] && [ "$now" != "$OURS" ]; then
             # another writer changed the file after it was read and took the entry out itself: nothing left to do
             echo "tokenpanda: status line entry no longer in $S (another writer changed the file meanwhile)"
