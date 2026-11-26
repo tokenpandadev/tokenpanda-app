@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Builds the clickable wireframes of tokenpanda as it is built (0.1.19, main at 432dde0; the first open and the
-update draw 0.1.20, notarised, from flow-test-0.1.20-signed.md of 24.11.2026).
-Every popover screen draws what 0.1.19 draws: the wording of Sources/Text/Grammar.swift and
+"""Builds the clickable wireframes of tokenpanda as it is built (0.1.20, code at da9fc46: the popover screens as
+0.1.19 drew them, the chips saying 7 days; the first open and the update draw 0.1.20, notarised, from
+flow-test-0.1.20-signed.md of 24.11.2026; the flow steps follow the 0.1.20 CHANGELOG).
+Every popover screen draws what 0.1.19 drew, with the chips as 0.1.20 words them: the wording of Sources/Text/Grammar.swift and
 Sources/UI/ScreenBuilder.swift, the colours of Sources/Text/Tokens.swift (dark appearance), the bar of
 Sources/Text/Bar.swift. Names of models, projects, sessions and processes stay filler bars; every figure is sample
 data (Sources/UI/Fixtures.swift), never a real reading.
@@ -698,8 +699,8 @@ reg('term-brew', 'Terminal: brew install from the tap, the caveats', 'Install',
                             ('', '==&gt; Caveats'),
                             ('', 'brew uninstall --zap removes the status line entry and puts back the one'), ('', 'you had before, once tokenpanda 0.1.9 or later has run at least once.'),
                             ('', 'With a plain brew uninstall, first open tokenpanda\'s Settings tab and'), ('', 'click "Remove the status line entry".'),
-                            ('', 'If the zap stops with a tokenpanda error, the entry it names is still'), ('', 'there and tokenpanda\'s data folder was kept: make the folder that'),
-                            ('', 'holds that settings.json writable and run the zap again, or click'), ('', '"Remove the status line entry" in Settings.'),
+                            ('', 'If the zap stops with a tokenpanda error, the entry it names is still'), ('', 'there and tokenpanda\'s data folder was kept: run the zap again (when'),
+                            ('', 'the error says it could not read or write, first make that'), ('', 'settings.json readable and writable), or click "Remove the status line'), ('', 'entry" in Settings.'),
                             ('ok', 'tokenpanda was successfully installed!'), ('d', '(on an Intel Mac the cask refuses: depends_on arch: :arm64)')])
           + '<div class="alts"><a class="altg" href="gk-open-brew.html">Open the app</a></div>', app='Terminal'))
 reg('finder-apps', 'Finder, Applications: tokenpanda.app', 'Install',

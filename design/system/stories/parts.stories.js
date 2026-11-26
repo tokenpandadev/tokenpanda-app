@@ -66,7 +66,7 @@ export const Rows = {
     item('projects, 7 days, first row under the pointer, its tooltip open', one(T.tokens(1, { hoverRow: 0, tipOpen: true }))),
     item('sessions, today', one(T.tokens(2))),
     item('processes by CPU, a selected row', one(S.rows.processes.map((r, i) => T.row(r, { selected: i === 0 })))),
-  ) + note('Name column 14 cells, one space, a 24 cell plain bar in the family hue, two spaces, the figure right aligned in 5 cells. The chips under the rows are dim, in brackets; the totals line (today, 7 days, 30 days) closes the section, dim.'),
+  ) + note('Name column 14 cells, one space, a 24 cell plain bar in the family hue, two spaces, the figure right aligned in 5 cells. The chips under the rows are dim, in brackets, and each names its window: the list price and the subagent share say "7 days" in every section, also under sessions, where the rows are of today (0.1.20); the totals line (today, 7 days, 30 days) closes the section, dim.'),
 };
 
 export const Weeks = {

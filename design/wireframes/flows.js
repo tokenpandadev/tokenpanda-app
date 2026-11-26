@@ -261,6 +261,17 @@ window.FLOWS = [
     "now": "works",
     "ev": "HookSet.refreshScripts; flow-test-0.1.13 02.13.",
     "walk": "next"
+   },
+   {
+    "n": "14",
+    "text": "Install and Remove write settings.json only while it still holds the bytes they read: when Claude Code or an editor changed it in between, nothing is written, the reason reads \"settings.json changed while tokenpanda was editing it and was left as it is; click again\", and a second click goes through. remove.sh checks the same with cmp.",
+    "screens": [
+     "pop-install-failed"
+    ],
+    "do": "Click again.",
+    "now": "by hand",
+    "ev": "Hook.install and uninstall, HookError.settingsChanged (0.1.20, d5ace5c, 0ee7e8e); tests SettingsRaceTests aChangeAfterTheReadIsNeverOverwritten, removeKeepsAChangedFile; RemoveScriptRaceTests aChangeAfterTheReadIsLeftAsItIs. Not driven in a real window.",
+    "walk": "next"
    }
   ]
  },
@@ -678,13 +689,13 @@ window.FLOWS = [
    },
    {
     "n": "8",
-    "text": "A limit reset Claude grants mid-week, with the reset time unchanged, shows at the next reply: a fresh reply lower than the stored weekly figure wins, and idle sessions repeating the old figure cannot raise it again until the reset time moves.",
+    "text": "A limit reset Claude grants mid-week, with the reset time unchanged, shows: a reply lower than the same session's own figure before, at the same reset, is that reset and wins, also a second one in the week; so is the first reply of a session that has not replied since launch, when it is lower than the stored figure (a session started after the reset, or a reset that came while the app was closed), once per window. After a reset only replies move the figure, and only up, so idle sessions repeating the old figure cannot raise it again.",
     "screens": [
      "pop-live"
     ],
     "do": "Send a prompt after the reset.",
     "now": "works",
-    "ev": "Limits.merge and apply; FreeResetTests aLowerReplyInsideTheWeekWinsAndIdleFilesCannotRaiseItAgain, theFlagSurvivesARestartAndOldFilesReadWithout (205d082).",
+    "ev": "Limits.merge and apply (0.1.20, 815cb26, 914b723); FreeResetTests aLowerReplyInsideTheWeekWinsAndIdleFilesCannotRaiseItAgain, aSecondResetInTheSameWeekShows. Known limits: spec section 3.",
     "walk": "click"
    },
    {
@@ -989,7 +1000,7 @@ window.FLOWS = [
    },
    {
     "n": "2",
-    "text": "After a restart, one notification names the sessions that were open, with Reopen. While it is unanswered the record from before the restart stays, so a relaunch within the hour offers the same sessions again.",
+    "text": "After a restart, one notification names the sessions that were open, with Reopen; when a session was started with --dangerously-skip-permissions or --permission-mode bypassPermissions, the body adds that it runs without permission checks again, as before (0.1.20, ReopenNoticeTests); the end notice says the same. While it is unanswered the record from before the restart stays, so a relaunch within the hour offers the same sessions again.",
     "screens": [
      "notif-reopen"
     ],
@@ -1000,7 +1011,7 @@ window.FLOWS = [
    },
    {
     "n": "3",
-    "text": "Reopen opens each session as it was started, with --remote-control where it had it, and the fallbacks, in the app picked under \"Open sessions in\": Terminal, iTerm or Ghostty. When some sessions cannot be reopened, one notification says how many and why, also when the others opened.",
+    "text": "Reopen opens each session as it was started, with --remote-control where it had it, and the fallbacks, in the app picked under \"Open sessions in\": Terminal, iTerm or Ghostty. When some sessions cannot be reopened, one notification says how many and why, also when the others opened. Each script leaves a two line shell stub in its place, so a split of an iTerm window that Reopen opened gets a shell, not a \"no such file\" error (0.1.20, RestoreTests theScriptLeavesAShellStubInItsPlace).",
     "screens": [
      "term-reopen"
     ],
@@ -1156,13 +1167,13 @@ window.FLOWS = [
    },
    {
     "n": "5",
-    "text": "brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes. It writes settings.json to a temporary file beside it and renames it over, so a link stays a link and the mode stays, keeps the final line break and a byte order mark as they were, and when it cannot write, says the entry is still there and exits 1.",
+    "text": "brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes. It writes settings.json to a temporary file beside it and renames it over, so a link stays a link and the mode stays, keeps the final line break and a byte order mark as they were, and when it cannot write, says the entry is still there and exits 1. From 0.1.20 the cask runs it with must_succeed: true, so brew stops with that error before the app and the data folder are removed, and a second zap, after the folder that holds settings.json is made writable, finishes; the login item of the removed app can stay in macOS's list (flow-test-0.1.20-signed C3 to C5 and C7).",
     "screens": [
      "term-zap"
     ],
     "do": "Run it.",
     "now": "works",
-    "ev": "HookSet remove script (0.1.14 for the link); SettingsBytesTests theZapWritesTheFileALinkPointsAtAndKeepsTheLink, aZapThatCannotWriteSaysTheEntryIsStillThereAndFails, theZapAddsNoFinalLineBreak (f176c91); flow-test-0.1.13 13.5. brew itself is by hand.",
+    "ev": "Casks/tokenpanda.rb, scripts/cask-test.sh (4fb36d1); HookSet remove script (0.1.14 for the link); SettingsBytesTests theZapWritesTheFileALinkPointsAtAndKeepsTheLink, aZapThatCannotWriteSaysTheEntryIsStillThereAndFails, theZapAddsNoFinalLineBreak (f176c91); flow-test-0.1.13 13.5. brew itself is by hand.",
     "walk": "click"
    },
    {

@@ -33,6 +33,7 @@ Diagram: 02-set-up-the-feed.mmd
 11. A settings.json that is a link stays a link, and the file it names keeps its mode; a created settings.json is 0600.
 12. disableAllHooks on: "disableAllHooks is on in settings.json  so Claude Code runs no status line".
 13. An entry installed by an earlier version gets the current script at the next launch, its chained command kept.
+14. Install and Remove write settings.json only while it still holds the bytes they read: when Claude Code or an editor changed it in between, nothing is written, the reason reads "settings.json changed while tokenpanda was editing it and was left as it is; click again", and a second click goes through. remove.sh checks the same with cmp.
 
 ## 03 Read the panel
 
@@ -88,7 +89,7 @@ Diagram: 06-weekly-reset.mmd
 5. Early in a window the pace row does not guess: "On pace  too early to project" until 5% of the window has passed (8 h 24 min of a week, 15 min of a 5h window). The new week above shows it.
 6. On pace or Ahead the projection reads "N% by reset at this rate", N at most 100; Over pace keeps "limit ... at this rate" in every phase, also ten minutes in.
 7. Week over week keeps the highest value seen per week.
-8. A limit reset Claude grants mid-week, with the reset time unchanged, shows at the next reply: a fresh reply lower than the stored weekly figure wins, and idle sessions repeating the old figure cannot raise it again until the reset time moves.
+8. A limit reset Claude grants mid-week, with the reset time unchanged, shows: a reply lower than the same session's own figure before, at the same reset, is that reset and wins, also a second one in the week; so is the first reply of a session that has not replied since launch, when it is lower than the stored figure (a session started after the reset, or a reset that came while the app was closed), once per window. After a reset only replies move the figure, and only up, so idle sessions repeating the old figure cannot raise it again.
 9. At 100% the panda shows x x until the reset, and the weekly window reads "limit reached, resets Sun 18:00" in place of the pace lines.
 
 ## 07 Stale or missing feed
@@ -138,8 +139,8 @@ Diagram: 10-keep-the-mac-awake.mmd
 Diagram: 11-reopen-sessions-after-a-restart.mmd
 
 1. Turn on Reopen sessions after a restart: the app keeps the open sessions with their names and start options in restore.json, readable only by you.
-2. After a restart, one notification names the sessions that were open, with Reopen. While it is unanswered the record from before the restart stays, so a relaunch within the hour offers the same sessions again.
-3. Reopen opens each session as it was started, with --remote-control where it had it, and the fallbacks, in the app picked under "Open sessions in": Terminal, iTerm or Ghostty. When some sessions cannot be reopened, one notification says how many and why, also when the others opened.
+2. After a restart, one notification names the sessions that were open, with Reopen; when a session was started with --dangerously-skip-permissions or --permission-mode bypassPermissions, the body adds that it runs without permission checks again, as before (0.1.20, ReopenNoticeTests); the end notice says the same. While it is unanswered the record from before the restart stays, so a relaunch within the hour offers the same sessions again.
+3. Reopen opens each session as it was started, with --remote-control where it had it, and the fallbacks, in the app picked under "Open sessions in": Terminal, iTerm or Ghostty. When some sessions cannot be reopened, one notification says how many and why, also when the others opened. Each script leaves a two line shell stub in its place, so a split of an iTerm window that Reopen opened gets a shell, not a "no such file" error (0.1.20, RestoreTests theScriptLeavesAShellStubInItsPlace).
 4. With notifications off the Reopen row says so, as the same link as under Nudge; turned on again, the offer and the end notices come without a restart.
 5. Turning it off deletes restore.json.
 6. A print run is never reopened; a start prompt is not sent again.
@@ -162,7 +163,7 @@ Diagram: 13-uninstall.mmd
 2. A settings.json Install created is deleted on Remove; when it is a link whose file Install created, the file goes and the link stays.
 3. Quit and move the app to the Bin.
 4. Moved to the Bin without Remove: the script deletes its folder's session files that stopped changing over a minute ago, so the leftover stays small.
-5. brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes. It writes settings.json to a temporary file beside it and renames it over, so a link stays a link and the mode stays, keeps the final line break and a byte order mark as they were, and when it cannot write, says the entry is still there and exits 1.
+5. brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes. It writes settings.json to a temporary file beside it and renames it over, so a link stays a link and the mode stays, keeps the final line break and a byte order mark as they were, and when it cannot write, says the entry is still there and exits 1. From 0.1.20 the cask runs it with must_succeed: true, so brew stops with that error before the app and the data folder are removed, and a second zap, after the folder that holds settings.json is made writable, finishes; the login item of the removed app can stay in macOS's list (flow-test-0.1.20-signed C3 to C5 and C7).
 6. Delete Application Support and the preferences file by hand; nothing else was created.
 
 ## 14 VoiceOver and the keyboard

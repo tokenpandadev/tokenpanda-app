@@ -16,6 +16,7 @@ flowchart TD
   S11["11. A settings.json that is a link stays a link,<br/>and the file it names keeps its mode; a created<br/>settings.json is 0600.<br/><i>works</i>"]:::works
   S12["12. disableAllHooks on: 'disableAllHooks is on in<br/>settings.json so Claude Code runs no status<br/>line'.<br/><i>works</i>"]:::works
   S13["13. An entry installed by an earlier version gets<br/>the current script at the next launch, its<br/>chained command kept.<br/><i>works</i>"]:::works
+  S14["14. Install and Remove write settings.json only<br/>while it still holds the bytes they read: when<br/>Claude Code or an editor changed it in between,<br/>nothing is written, the reason reads<br/>'settings.json changed while tokenpanda was<br/>editing it and was left as it is; click again',<br/>and a second click goes through. remove.sh<br/>checks the same with cmp.<br/><i>by hand</i>"]:::byhand
   S1 --> S2
   S2 --> S3
   S3 --> S4
@@ -28,3 +29,4 @@ flowchart TD
   S10 --> S11
   S11 --> S12
   S12 --> S13
+  S13 --> S14

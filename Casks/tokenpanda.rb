@@ -4,8 +4,8 @@
 # It mirrors the live tap cask: each release sets version to the tag and sha256 to the one in the
 # tokenpanda-<version>.zip.sha256 in the draft release (the notarised zip scripts/release-upload.sh put there), here and in the tap.
 cask "tokenpanda" do
-  version "0.1.19"
-  sha256 "3135f81ec777d598306c92ddcf5ecf24274731f58d73d791227825431eb5c1ea"
+  version "0.1.20"
+  sha256 "ff2dd49b1286fb00c863505d0b1c7f2efdc3a32b6dd350db32441c62aba5f258"
 
   url "https://github.com/tokenpandadev/tokenpanda-app/releases/download/v#{version}/tokenpanda-#{version}.zip"
   name "tokenpanda"
@@ -42,8 +42,9 @@ cask "tokenpanda" do
     With a plain brew uninstall, first open tokenpanda's Settings tab and
     click "Remove the status line entry".
     If the zap stops with a tokenpanda error, the entry it names is still
-    there and tokenpanda's data folder was kept: make the folder that
-    holds that settings.json writable and run the zap again, or click
-    "Remove the status line entry" in Settings.
+    there and tokenpanda's data folder was kept: run the zap again (when
+    the error says it could not read or write, first make that
+    settings.json readable and writable), or click "Remove the status line
+    entry" in Settings.
   EOS
 end
