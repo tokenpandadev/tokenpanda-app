@@ -1167,7 +1167,7 @@ window.FLOWS = [
    },
    {
     "n": "5",
-    "text": "brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes. It writes settings.json to a temporary file beside it and renames it over, so a link stays a link and the mode stays, keeps the final line break and a byte order mark as they were, and when it cannot write, says the entry is still there and exits 1. From 0.1.20 the cask runs it with must_succeed: true, so brew stops with that error before the app and the data folder are removed, and a second zap, after the folder that holds settings.json is made writable, finishes; the login item of the removed app can stay in macOS's list (flow-test-0.1.20-signed C3 to C5 and C7).",
+    "text": "brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes. It writes settings.json to a temporary file beside it and renames it over, so a link stays a link and the mode stays, keeps the final line break and a byte order mark as they were, and when it cannot write, says the entry is still there and exits 1. From 0.1.20 the cask runs it with must_succeed: true, so brew stops with that error before the app and the data folder are removed, and a second zap finishes once the cause is gone (settings.json made readable and writable, or another writer done with it); the login item of the removed app can stay in macOS's list (flow-test-0.1.20-signed C3 to C5 and C7).",
     "screens": [
      "term-zap"
     ],

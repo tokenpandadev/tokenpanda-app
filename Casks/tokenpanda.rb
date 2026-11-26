@@ -23,8 +23,9 @@ cask "tokenpanda" do
   # the status line entry each time. It is remove.sh, which the app writes into its data folder at Install and
   # Remove, not the app binary: Homebrew before 7.0.10 deletes the app before it runs a zap script. The script
   # lives until the trash step below. It is the same Remove as `tokenpanda --remove-status-line`, in sh, with osascript for the JSON edit and plutil as the fallback.
-  # must_succeed: when a remove.sh from 0.1.19 on cannot take the entry out (the folder that holds settings.json not
-  # writable), the zap stops before the trash step and the entry keeps its hook.sh (VM test 24.11.2026).
+  # must_succeed: when a remove.sh from 0.1.19 on cannot take the entry out (settings.json not readable or writable,
+  # or changed by another writer meanwhile), the zap stops before the trash step and the entry keeps its hook.sh
+  # (VM test 24.11.2026).
   zap script: {
         executable:   "/bin/sh",
         args:         ["-c", '[ ! -f "$0" ] || /bin/sh "$0"',
