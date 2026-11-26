@@ -4,9 +4,9 @@ Built screens at commit da9fc46 next to the approved drawings. Version: 0.1.20. 
 
 Built: `swift build` (debug) at da9fc46 into a scratch folder outside the repo, then `tokenpanda --snapshot <folder> --snapshot-light` for light, sample data from Sources/UI/Fixtures.swift. Light renders are pixel for pixel equal to the committed light references in Tests/tokenpandaTests/Snapshots. Dark: `--snapshot` follows the Mac's appearance and the Mac was set to light, so the dark built images are the dark references in Tests/tokenpandaTests/Snapshots, recorded at 63417e5, the last commit that changed a UI file; `git diff 63417e5 da9fc46 -- Sources` touches only Sources/Feed/Hook.swift. Full detail in docs/visual-review/2026-11-26-full-0.1.20-da9fc46.md.
 
-Drawings: the same approved drawings as the 0.1.19 sync (design/sync/2026-11-13): the renders shown when the owner approved the 0.1.19 colours on 2026-11-11 (the owner's "Ok" to option 2) and the approved Claude tab drawing with the open sessions changes of 2026-11-11 (the owner's "yes ok"). No drawing was approved after them. The approval records with sha256 stay with the product's private records.
+Drawings: the same approved drawings as the 0.1.19 sync (design/sync/2026-11-13): the renders shown when the maintainer approved the 0.1.19 colours on 2026-11-11 (the maintainer's "Ok" to option 2) and the approved Claude tab drawing with the open sessions changes of 2026-11-11 (the maintainer's "yes ok"). No drawing was approved after them. The approval records with sha256 stay with the product's private records.
 
-Since the last sync, one visible change reached the UI: 63417e5, both chips say "7 days" in every section ("[list price equivalent  7 days  USD 1,140]", "[44% by subagents  7 days]"), on the owner's pick "B" of 2026-11-24. It was decided as wording, without a new drawing.
+Since the last sync, one visible change reached the UI: 63417e5, both chips say "7 days" in every section ("[list price equivalent  7 days  USD 1,140]", "[44% by subagents  7 days]"), on the maintainer's pick "B" of 2026-11-24. It was decided as wording, without a new drawing.
 
 All images are reduced copies, 380 px wide, JPEG. Similarity is the release gate's own measure (checks/design.py image_similarity, edge correlation on a 96 cell grid), run on these files; the gate's limit is 0.42. Control: the Claude tab drawing against the built Mac tab scores 0.22.
 
@@ -40,6 +40,6 @@ The Settings tab and the menu bar item have no approved drawing (none is listed 
 
 ## The release build
 
-The notarised 0.1.20 build in a real window on macOS 27 (two screenshots by the owner, 2026-11-26, dark, Claude tab with Sessions and Settings tab) shows the same layout as the built images, with the "7 days" chips, and nothing cut. Kept out of this repo because they show real session names; described in docs/visual-review/2026-11-26-full-0.1.20-da9fc46.md.
+The notarised 0.1.20 build in a real window on macOS 27 (two screenshots by the maintainer, 2026-11-26, dark, Claude tab with Sessions and Settings tab) shows the same layout as the built images, with the "7 days" chips, and nothing cut. Kept out of this repo because they show real session names; described in docs/visual-review/2026-11-26-full-0.1.20-da9fc46.md.
 
 Not checked here: a new drawing for the chips (none exists); the Mac tab and the menu bar item of the release build in a real window.
