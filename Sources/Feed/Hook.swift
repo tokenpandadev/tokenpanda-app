@@ -899,6 +899,12 @@ public struct HookSet: Sendable {
         # fails. When the entry is still there afterwards it says so and the script exits 1.
         EDIT='\(SettingsText.zapScript)'
         FAIL=0
+        # the check copy and the temp file of the file being edited; they go on every exit, also when the zap is stopped
+        # (code review CR-1, 26.11.2026)
+        TMPN=""
+        cleanup() { [ -z "$TMPN" ] || /bin/rm -f "$TMPN.read" "$TMPN" 2>/dev/null; TMPN=""; }
+        trap cleanup EXIT
+        trap 'cleanup; exit 1' INT TERM HUP
         restore() {
           S="$1"; OURS="$2"; B="$3"
           [ -f "$S" ] || return 0
@@ -909,6 +915,7 @@ public struct HookSet: Sendable {
           T=$(/usr/bin/readlink -f "$S" 2>/dev/null) || T="$S"
           ok=""
           N="$(/usr/bin/dirname "$T")/.$(/usr/bin/basename "$T").tokenpanda-$$"
+          TMPN="$N"
           # the bytes as read: each write below goes ahead only while the file still holds them, so a change Claude Code
           # or an editor makes meanwhile is left as it is (audit F-95)
           if ! (set -C; umask 077; /bin/cat "$T" > "$N.read") 2>/dev/null; then
@@ -940,8 +947,16 @@ public struct HookSet: Sendable {
               /usr/bin/plutil -remove statusLine "$T" >/dev/null 2>&1 && ok=1
             fi
           fi
-          /bin/rm -f "$N.read" 2>/dev/null
+          changed=""
+          [ -n "$ok" ] || same || changed=1
+          cleanup
           now=$(/usr/bin/plutil -extract statusLine.command raw -o - "$S" 2>/dev/null) || now=""
+          if [ -n "$changed" ]; then
+            # another writer changed the file after it was read: nothing to make writable, a second run goes through
+            echo "tokenpanda: $S changed while the zap was editing it, its status line entry is still there; run the zap again" >&2
+            FAIL=1
+            return 0
+          fi
           if [ -z "$ok" ] || [ "$now" = "$OURS" ]; then
             echo "tokenpanda: could not write $S, its status line entry is still there" >&2
             FAIL=1

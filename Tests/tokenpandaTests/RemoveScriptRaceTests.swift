@@ -23,11 +23,14 @@ struct RemoveScriptRaceTests {
         return Setup(file: file, set: set, root: root)
     }
 
-    func zap(_ s: Setup, otherWriter: URL?, at marker: String = "# after-read") throws -> (status: Int32, out: String) {
+    func zap(_ s: Setup, otherWriter: URL?, at marker: String = "# after-read", run: String? = nil) throws -> (status: Int32, out: String) {
         var script = try String(contentsOf: try #require(s.set.removeScriptPath), encoding: .utf8)
         if let other = otherWriter {
             #expect(script.contains(marker))
             script = script.replacingOccurrences(of: marker, with: "/bin/cp '" + other.path + "' \"$T\"")
+        } else if let line = run {
+            #expect(script.contains(marker))
+            script = script.replacingOccurrences(of: marker, with: line)
         }
         let copy = s.root.appendingPathComponent("remove-test.sh")
         try script.write(to: copy, atomically: true, encoding: .utf8)
@@ -52,6 +55,9 @@ struct RemoveScriptRaceTests {
         let r = try zap(s, otherWriter: other)
         #expect(r.status == 1)
         #expect(r.out.contains("its status line entry is still there"))
+        // the file was writable all along: the message says to run the zap again, not to make a folder writable (CR-2)
+        #expect(r.out.contains("changed while the zap was editing it"))
+        #expect(!r.out.contains("could not"))
         #expect(try String(contentsOf: s.file, encoding: .utf8) == theirs)
         let leftovers = try FileManager.default.contentsOfDirectory(atPath: s.file.deletingLastPathComponent().path)
         #expect(leftovers == ["settings.json"])
@@ -80,6 +86,17 @@ struct RemoveScriptRaceTests {
         try Data(theirs.utf8).write(to: other)
         _ = try zap(s, otherWriter: other, at: "# before-delete")
         #expect(try String(contentsOf: file, encoding: .utf8) == theirs)
+    }
+
+    /// Code review CR-1 (26.11.2026): a zap stopped after the read leaves no copy of settings.json beside it.
+    @Test func aStoppedZapLeavesNoCopyBehind() throws {
+        let s = try installed("{\"model\": \"a\", \"env\": {\"K\": \"v\"}}\n")
+        let before = try String(contentsOf: s.file, encoding: .utf8)
+        let r = try zap(s, otherWriter: nil, run: "kill -INT $$")
+        #expect(r.status != 0)
+        let leftovers = try FileManager.default.contentsOfDirectory(atPath: s.file.deletingLastPathComponent().path)
+        #expect(leftovers == ["settings.json"])
+        #expect(try String(contentsOf: s.file, encoding: .utf8) == before)
     }
 
     @Test func theShippedScriptCarriesNoTestCode() throws {
