@@ -2,10 +2,10 @@
 
 ## 0.1.20, 2026-11-26
 
-- Signed with an Apple Developer ID and notarised by Apple. macOS opens the download with one question; Open Anyway in System Settings and the password are no longer needed. An update from 0.1.19 keeps Open at login, notifications and your settings.
-- When Anthropic resets the weekly limit in the middle of a week, the figure now drops with it, also when the reset came while tokenpanda was closed, and it is no longer pushed back up by idle sessions still showing the old number.
+- Signed with an Apple Developer ID and notarised by Apple. macOS opens the download with one question (tested on macOS 26); Open Anyway in System Settings and the password are no longer needed. An update from 0.1.19 keeps Open at login, notifications and your settings.
+- When Anthropic resets the weekly limit in the middle of a week, the figure now drops with it, also when the week's first reset came while tokenpanda was closed, and it is no longer pushed back up by idle sessions still showing the old number.
 - Install and Remove no longer overwrite settings.json when Claude Code or an editor changed it after tokenpanda read it; they say so, and a second click goes through.
-- brew uninstall --zap stops, and keeps tokenpanda's data, when it cannot take the status line entry out of settings.json, instead of leaving an entry that points at a deleted script. This holds once 0.1.20 has run; the message names the folder to make writable.
+- brew uninstall --zap stops, and keeps tokenpanda's data, when it cannot take the status line entry out of settings.json, instead of leaving an entry that points at a deleted script. This holds once 0.1.20 has run; the message says what went wrong and the Homebrew note says what to do.
 - The list price and subagent share say "7 days" in every section, so under "Tokens by session  today" they no longer read as today's.
 - Reopen: a split of an iTerm window that Reopen opened gets a shell, not a "no such file" error.
 - Reopen's notices say when a session will run without permission checks again, as it was started.
