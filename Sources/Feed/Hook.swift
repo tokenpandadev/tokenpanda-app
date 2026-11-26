@@ -899,10 +899,11 @@ public struct HookSet: Sendable {
         # fails. When the entry is still there afterwards it says so and the script exits 1.
         EDIT='\(SettingsText.zapScript)'
         FAIL=0
-        # the check copy and the temp file of the file being edited; they go on every exit, also when the zap is stopped
-        # (code review CR-1, 26.11.2026)
-        TMPN=""
-        cleanup() { [ -z "$TMPN" ] || /bin/rm -f "$TMPN.read" "$TMPN" 2>/dev/null; TMPN=""; }
+        # the check copy (in the temp folder, so a read-only settings folder still takes plutil's in-place edit) and the
+        # temp file this run made next to the file being edited; both go on every exit, also when the zap is stopped
+        # (code review CR-1 and its recheck, 26.11.2026)
+        RD=""; NW=""
+        cleanup() { [ -z "$RD" ] || /bin/rm -f "$RD" 2>/dev/null; [ -z "$NW" ] || /bin/rm -f "$NW" 2>/dev/null; RD=""; NW=""; }
         trap cleanup EXIT
         trap 'cleanup; exit 1' INT TERM HUP
         restore() {
@@ -915,15 +916,15 @@ public struct HookSet: Sendable {
           T=$(/usr/bin/readlink -f "$S" 2>/dev/null) || T="$S"
           ok=""
           N="$(/usr/bin/dirname "$T")/.$(/usr/bin/basename "$T").tokenpanda-$$"
-          TMPN="$N"
           # the bytes as read: each write below goes ahead only while the file still holds them, so a change Claude Code
           # or an editor makes meanwhile is left as it is (audit F-95)
-          if ! (set -C; umask 077; /bin/cat "$T" > "$N.read") 2>/dev/null; then
-            /bin/rm -f "$N.read" 2>/dev/null
-            echo "tokenpanda: could not read $T or write in $(/usr/bin/dirname "$T"), its status line entry in $S is still there" >&2
+          RD=$(/usr/bin/mktemp "${TMPDIR:-/tmp}/tokenpanda-zap.XXXXXX" 2>/dev/null) || RD=""
+          if [ -z "$RD" ] || ! /bin/cat "$T" > "$RD" 2>/dev/null; then
+            cleanup
+            echo "tokenpanda: could not read $T, its status line entry in $S is still there" >&2
             FAIL=1; return 0
           fi
-          same() { /usr/bin/cmp -s "$N.read" "$T"; }
+          same() { /usr/bin/cmp -s "$RD" "$T"; }
           # after-read
           if OUT=$(/usr/bin/osascript -l JavaScript -e "$EDIT" "$T" "$J" 2>/dev/null) && [ -n "$OUT" ]; then
             OUT=${OUT%x}
@@ -933,11 +934,10 @@ public struct HookSet: Sendable {
               case "$OUT" in "$BOM"*) ;; *) OUT="$BOM$OUT" ;; esac
             fi
             M=$(/usr/bin/stat -f %Lp "$T" 2>/dev/null) || M=600
-            if (set -C; umask 077; printf '%s' "$OUT" > "$N") 2>/dev/null && /bin/chmod "$M" "$N" 2>/dev/null \\
-               && same && /bin/mv -f "$N" "$T" 2>/dev/null; then
-              ok=1
-            else
-              /bin/rm -f "$N" 2>/dev/null
+            # only a file this run made is ever deleted: NW is set once the noclobber write made it
+            if (set -C; umask 077; printf '%s' "$OUT" > "$N") 2>/dev/null; then
+              NW="$N"
+              if /bin/chmod "$M" "$N" 2>/dev/null && same && /bin/mv -f "$N" "$T" 2>/dev/null; then ok=1; NW=""; fi
             fi
           fi
           if [ -z "$ok" ] && same; then
@@ -951,6 +951,11 @@ public struct HookSet: Sendable {
           [ -n "$ok" ] || same || changed=1
           cleanup
           now=$(/usr/bin/plutil -extract statusLine.command raw -o - "$S" 2>/dev/null) || now=""
+          if [ -n "$changed" ] && [ "$now" != "$OURS" ]; then
+            # another writer changed the file after it was read and took the entry out itself: nothing left to do
+            echo "tokenpanda: status line entry no longer in $S (another writer changed the file meanwhile)"
+            return 0
+          fi
           if [ -n "$changed" ]; then
             # another writer changed the file after it was read: nothing to make writable, a second run goes through
             echo "tokenpanda: $S changed while the zap was editing it, its status line entry is still there; run the zap again" >&2

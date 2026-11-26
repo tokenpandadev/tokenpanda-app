@@ -37,6 +37,12 @@ struct RemoveScriptRaceTests {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
         p.arguments = [copy.path]
+        // the check copy goes to TMPDIR: a folder of this test's own, so the tests can see it is gone afterwards
+        let tmp = s.root.appendingPathComponent("tmp", isDirectory: true)
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        var env = ProcessInfo.processInfo.environment
+        env["TMPDIR"] = tmp.path
+        p.environment = env
         let pipe = Pipe()
         p.standardOutput = pipe; p.standardError = pipe
         try p.run()
@@ -97,6 +103,34 @@ struct RemoveScriptRaceTests {
         let leftovers = try FileManager.default.contentsOfDirectory(atPath: s.file.deletingLastPathComponent().path)
         #expect(leftovers == ["settings.json"])
         #expect(try String(contentsOf: s.file, encoding: .utf8) == before)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: s.root.appendingPathComponent("tmp").path).isEmpty)
+    }
+
+    /// Recheck 26.11.2026: a writable settings.json in a folder that cannot be written still loses the entry, as in 0.1.19
+    /// (plutil edits it in place), so must_succeed does not stop a zap that worked before.
+    @Test func aReadOnlyFolderStillLosesTheEntry() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let folder = s.file.deletingLastPathComponent()
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+        let r = try zap(s, otherWriter: nil)
+        #expect(r.status == 0, "\(r.out)")
+        let back = try #require((try JSONSerialization.jsonObject(with: Data(contentsOf: s.file))) as? [String: Any])
+        #expect(back["statusLine"] == nil)
+        #expect(back["model"] as? String == "a")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: s.root.appendingPathComponent("tmp").path).isEmpty)
+    }
+
+    /// Recheck N1: another writer that takes the entry out itself after the read does not stop the zap.
+    @Test func anotherWriterThatTookTheEntryOutDoesNotStopTheZap() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let theirs = "{\"model\": \"b\"}\n"
+        let other = s.root.appendingPathComponent("theirs.json")
+        try Data(theirs.utf8).write(to: other)
+        let r = try zap(s, otherWriter: other)
+        #expect(r.status == 0, "\(r.out)")
+        #expect(r.out.contains("no longer in"))
+        #expect(try String(contentsOf: s.file, encoding: .utf8) == theirs)
     }
 
     @Test func theShippedScriptCarriesNoTestCode() throws {
