@@ -908,7 +908,16 @@ public struct HookSet: Sendable {
         trap 'cleanup; exit 1' INT TERM HUP
         restore() {
           S="$1"; OURS="$2"; B="$3"
-          [ -f "$S" ] || return 0
+          if [ ! -f "$S" ]; then
+            # no file is nothing to do; one that exists but is no plain file, or a folder that cannot be searched, may
+            # still hold the entry, so the zap stops (recheck 28.11.2026)
+            D=$(/usr/bin/dirname "$S")
+            if [ -e "$S" ] || { [ -d "$D" ] && [ ! -x "$D" ]; }; then
+              echo "tokenpanda: could not read $S, a status line entry in it is still there" >&2
+              FAIL=1
+            fi
+            return 0
+          fi
           if ! cmd=$(/usr/bin/plutil -extract statusLine.command raw -o - "$S" 2>/dev/null); then
             # no statusLine member: nothing to do; a file that cannot be read may still hold the entry, so the zap stops
             if [ ! -r "$S" ]; then
@@ -921,7 +930,7 @@ public struct HookSet: Sendable {
           J=""
           if [ -f "$B" ]; then J=$(/usr/bin/plutil -extract statusLine json -o - "$B" 2>/dev/null) || J=""; fi
           T=$(/usr/bin/readlink -f "$S" 2>/dev/null) || T="$S"
-          ok=""
+          ok=""; WF=""
           N="$(/usr/bin/dirname "$T")/.$(/usr/bin/basename "$T").tokenpanda-$$"
           # the bytes as read: each write below goes ahead only while the file still holds them, so a change Claude Code
           # or an editor makes meanwhile is left as it is (audit F-95)
@@ -946,19 +955,21 @@ public struct HookSet: Sendable {
               case "$OUT" in "$BOM"*) ;; *) OUT="$BOM$OUT" ;; esac
             fi
             M=$(/usr/bin/stat -f %Lp "$T" 2>/dev/null) || M=600
-            # only a file this run makes is ever deleted: NW names it from just before the noclobber write, so a stop
-            # during the write still takes it away, and is cleared when the write finds a file already there
-            if [ ! -e "$N" ] && [ ! -L "$N" ]; then
+            # only a file this run makes is ever deleted: the noclobber step makes it empty, NW names it once it exists,
+            # so a stop or a failed write (a full disk) takes it away; a file already there is never named (recheck
+            # 28.11.2026). After a failed write in this folder plutil's in-place edit is not tried: it can fail the same
+            # way and leave the file cut short.
+            if [ ! -e "$N" ] && [ ! -L "$N" ] && (set -C; umask 077; : > "$N") 2>/dev/null; then
               NW="$N"
-              if (set -C; umask 077; printf '%s' "$OUT" > "$N") 2>/dev/null; then
+              if printf '%s' "$OUT" >> "$N" 2>/dev/null; then
                 # before-move
                 if /bin/chmod "$M" "$N" 2>/dev/null && same && /bin/mv -f "$N" "$T" 2>/dev/null; then ok=1; NW=""; fi
               else
-                NW=""
+                WF=1
               fi
             fi
           fi
-          if [ -z "$ok" ] && same; then
+          if [ -z "$ok" ] && [ -z "$WF" ] && same; then
             if [ -n "$J" ]; then
               /usr/bin/plutil -replace statusLine -json "$J" "$T" >/dev/null 2>&1 && ok=1
             else

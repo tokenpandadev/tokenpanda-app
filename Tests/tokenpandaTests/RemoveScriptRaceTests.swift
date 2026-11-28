@@ -186,6 +186,45 @@ struct RemoveScriptRaceTests {
         #expect(r.out.contains("run the zap again"))
     }
 
+    /// Recheck 28.11 F1: a write that fails next to the file (a full disk, stood in for by a file size limit of 0) keeps
+    /// settings.json whole, leaves no temp file and says it could not write; the in-place edit is not tried after it.
+    @Test func aFailedWriteKeepsTheFileWhole() throws {
+        let s = try installed("{\"model\": \"a\", \"env\": {\"K\": \"v\"}}\n")
+        let before = try String(contentsOf: s.file, encoding: .utf8)
+        let r = try zap(s, otherWriter: nil, run: "trap '' XFSZ; ulimit -f 0")
+        #expect(r.status == 1)
+        #expect(r.out.contains("could not write"))
+        #expect(!r.out.contains("changed while"))
+        #expect(try String(contentsOf: s.file, encoding: .utf8) == before)
+        let leftovers = try FileManager.default.contentsOfDirectory(atPath: s.file.deletingLastPathComponent().path)
+        #expect(leftovers == ["settings.json"])
+    }
+
+    /// Recheck 28.11 F3: a settings folder that cannot be searched may still hold the entry, so the zap stops.
+    @Test func aFolderThatCannotBeSearchedStopsTheZap() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let folder = s.file.deletingLastPathComponent().path
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: folder)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
+        let r = try zap(s, otherWriter: nil)
+        #expect(r.status == 1)
+        #expect(r.out.contains("could not read"))
+    }
+
+    /// Recheck 28.11 F2: a file with the temp name that appears after the check and before the write, followed by a
+    /// stop, is not deleted: only a file the noclobber step made is ever named for the clean up.
+    @Test func aForeignFileMadeAfterTheCheckSurvivesAStop() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let step = "[ ! -L \"$N\" ] && (set -C"
+        let r = try zap(s, otherWriter: nil, at: step,
+                        run: "[ ! -L \"$N\" ] && { printf foreign > \"$N\"; kill -INT $$; } && (set -C")
+        #expect(r.status != 0)
+        let folder = s.file.deletingLastPathComponent()
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        let foreign = try #require(names.first { $0.hasPrefix(".settings.json.tokenpanda-") })
+        #expect(try String(contentsOf: folder.appendingPathComponent(foreign), encoding: .utf8) == "foreign")
+    }
+
     @Test func theShippedScriptCarriesNoTestCode() throws {
         let s = try installed("{}\n")
         let script = try String(contentsOf: try #require(s.set.removeScriptPath), encoding: .utf8)
