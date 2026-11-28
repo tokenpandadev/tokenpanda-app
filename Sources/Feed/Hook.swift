@@ -886,6 +886,46 @@ public struct HookSet: Sendable {
     /// saved entry or removes the key, and deletes a settings.json that Install created and that is empty again.
     public var removeScriptPath: URL? { hooks.first.map { $0.dataDir.appendingPathComponent("remove.sh") } }
 
+    /// The end of remove.sh's restore(): what the run did, said once (kept apart so removeScript stays readable).
+    static let removeVerdict = """
+          changed=""
+          [ -n "$ok" ] || same || changed=1
+          cleanup
+          if now=$(/usr/bin/plutil -extract statusLine.command raw -o - "$S" 2>/dev/null); then
+            :
+          elif [ -f "$S" ] && ! /usr/bin/plutil -convert json -o - "$S" >/dev/null 2>&1; then
+            # a file that cannot be read now (another writer midway, or broken): count the entry as still there
+            now="$OURS"
+          else
+            now=""
+          fi
+          if [ -n "$changed" ] && [ "$now" != "$OURS" ]; then
+            # another writer changed the file after it was read and took the entry out itself: nothing left to do
+            echo "tokenpanda: status line entry no longer in $S (another writer changed the file meanwhile)"
+            return 0
+          fi
+          if [ -n "$changed" ]; then
+            # another writer changed the file after it was read: nothing to make writable, a second run goes through
+            echo "tokenpanda: $S changed while the zap was editing it, its status line entry is still there; run the zap again" >&2
+            FAIL=1
+            return 0
+          fi
+          if [ -z "$ok" ] || [ "$now" = "$OURS" ]; then
+            echo "tokenpanda: could not write $S, its status line entry is still there" >&2
+            FAIL=1
+            return 0
+          fi
+          if [ -f "$B" ] && [ "$(/usr/bin/plutil -extract createdSettings raw -o - "$B" 2>/dev/null)" = "true" ] \\
+             && [ "$(/usr/bin/plutil -convert json -o - "$S" 2>/dev/null)" = "{}" ]; then
+            T=$(/usr/bin/readlink -f "$S" 2>/dev/null) || T="$S"
+            # before-delete
+            # still the empty object just checked, not a file another writer filled meanwhile
+            [ "$(/usr/bin/plutil -convert json -o - "$T" 2>/dev/null)" = "{}" ] && rm -f "$T"
+          fi
+          echo "tokenpanda: status line entry removed from $S"
+        }
+        """
+
     public static func removeScript(_ hooks: [Hook]) -> String {
         func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
         var out = """
@@ -976,42 +1016,7 @@ public struct HookSet: Sendable {
               /usr/bin/plutil -remove statusLine "$T" >/dev/null 2>&1 && ok=1
             fi
           fi
-          changed=""
-          [ -n "$ok" ] || same || changed=1
-          cleanup
-          if now=$(/usr/bin/plutil -extract statusLine.command raw -o - "$S" 2>/dev/null); then
-            :
-          elif [ -f "$S" ] && ! /usr/bin/plutil -convert json -o - "$S" >/dev/null 2>&1; then
-            # a file that cannot be read now (another writer midway, or broken): count the entry as still there
-            now="$OURS"
-          else
-            now=""
-          fi
-          if [ -n "$changed" ] && [ "$now" != "$OURS" ]; then
-            # another writer changed the file after it was read and took the entry out itself: nothing left to do
-            echo "tokenpanda: status line entry no longer in $S (another writer changed the file meanwhile)"
-            return 0
-          fi
-          if [ -n "$changed" ]; then
-            # another writer changed the file after it was read: nothing to make writable, a second run goes through
-            echo "tokenpanda: $S changed while the zap was editing it, its status line entry is still there; run the zap again" >&2
-            FAIL=1
-            return 0
-          fi
-          if [ -z "$ok" ] || [ "$now" = "$OURS" ]; then
-            echo "tokenpanda: could not write $S, its status line entry is still there" >&2
-            FAIL=1
-            return 0
-          fi
-          if [ -f "$B" ] && [ "$(/usr/bin/plutil -extract createdSettings raw -o - "$B" 2>/dev/null)" = "true" ] \\
-             && [ "$(/usr/bin/plutil -convert json -o - "$S" 2>/dev/null)" = "{}" ]; then
-            T=$(/usr/bin/readlink -f "$S" 2>/dev/null) || T="$S"
-            # before-delete
-            # still the empty object just checked, not a file another writer filled meanwhile
-            [ "$(/usr/bin/plutil -convert json -o - "$T" 2>/dev/null)" = "{}" ] && rm -f "$T"
-          fi
-          echo "tokenpanda: status line entry removed from $S"
-        }
+        \(removeVerdict)
 
         """
         for h in hooks { out += "restore \(q(h.settingsURL.path)) \(q(h.hookCommand)) \(q(h.backupPath.path))\n" }
