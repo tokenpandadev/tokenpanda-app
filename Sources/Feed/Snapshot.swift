@@ -116,8 +116,10 @@ public enum OpenSessionsRule {
     public static let staleAfter: TimeInterval = 3600
     public static let liveHeaderWithin: TimeInterval = 60
 
-    public static func isOpen(writtenAt: Date, now: Date) -> Bool { now.timeIntervalSince(writtenAt) <= openWithin }
-    public static func shouldDelete(writtenAt: Date, now: Date) -> Bool { now.timeIntervalSince(writtenAt) > dropAfter }
+    /// A file dated more than aheadAfter after now was written while the clock was ahead: it is not open, and it goes, as
+    /// a running session writes its file again within seconds (0.1.20: before, it stayed open until the clock caught up).
+    public static func isOpen(writtenAt: Date, now: Date) -> Bool { now.timeIntervalSince(writtenAt) <= openWithin && !isAhead(writtenAt, now: now) }
+    public static func shouldDelete(writtenAt: Date, now: Date) -> Bool { now.timeIntervalSince(writtenAt) > dropAfter || isAhead(writtenAt, now: now) }
     /// A time this far after now is a clock that ran ahead, not a file stamped just after a scan began.
     public static let aheadAfter: TimeInterval = 60
 

@@ -181,7 +181,7 @@ extension Controller {
         let entries = pick.entries
         pendingReopen = []
         restoreLog.info("reopen: \(entries.count, privacy: .public) of the offered sessions, the others are open already")
-        for id in pick.open { restoreLog.info("reopen: left out as open: \(id, privacy: .private)") }
+        restoreLog.info("reopen: left out as open: \(pick.bySessionFile, privacy: .public) by a running process, \(pick.byStatusLine, privacy: .public) by the status line")
         guard !entries.isEmpty else { return }
         openSessions(entries)
     }

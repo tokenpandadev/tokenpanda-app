@@ -101,12 +101,15 @@ public struct RestoreRecord: Sendable, Equatable, Codable {
         return lastScan.timeIntervalSince(saved) >= scanSaveEvery
     }
 
-    /// Which offered sessions Reopen opens: all but those open now, by a running process (LiveSession.read, which leaves
-    /// out a session file from before this boot) or by a status line file written in the last 10 s (`feeding`, for a
-    /// session whose session file the app does not see). `open` lists the ids left out.
-    public static func toReopen(_ offered: [Entry], live: [LiveSession], feeding: [String] = []) -> (entries: [Entry], open: [String]) {
-        let running = Set(live.map(\.sessionId)).union(feeding)
-        return (offered.filter { !running.contains($0.id) }, offered.map(\.id).filter { running.contains($0) })
+    /// Which offered sessions Reopen opens: all but those open now, by a running process (LiveSession.read) or by a
+    /// status line file written in the last 10 s (`feeding`, for a session whose session file the app does not see).
+    /// `bySessionFile` and `byStatusLine` count the ones left out, a session with both counted once, under its session file.
+    public static func toReopen(_ offered: [Entry], live: [LiveSession], feeding: [String] = [])
+        -> (entries: [Entry], bySessionFile: Int, byStatusLine: Int) {
+        let running = Set(live.map(\.sessionId)), fed = Set(feeding)
+        let byFile = offered.filter { running.contains($0.id) }.count
+        let byFeed = offered.filter { !running.contains($0.id) && fed.contains($0.id) }.count
+        return (offered.filter { !running.contains($0.id) && !fed.contains($0.id) }, byFile, byFeed)
     }
 
     /// What tells a change of the sessions for shouldSave: id, name, options and settings folder of each.

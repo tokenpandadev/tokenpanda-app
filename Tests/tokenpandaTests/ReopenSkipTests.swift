@@ -5,9 +5,9 @@ import Foundation
 import Darwin
 import Feed
 
-/// 0.1.20, 30.11.2026: Reopen opened 13 of 14 sessions after a shutdown. A session file the shutdown left behind, whose
-/// pid a new process had got, counted as a running session. A file from before the boot no longer counts. Files only
-/// under TestTemp.root.
+/// 0.1.20, 30.11.2026: Reopen opened 13 of 14 sessions after a shutdown. A session file the shutdown left behind, without
+/// procStart, whose pid a new process had got, counted as a running session. A file without procStart written before its
+/// process started no longer counts. Files only under TestTemp.root.
 struct ReopenSkipTests {
     let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 
@@ -44,60 +44,76 @@ struct ReopenSkipTests {
         let folder = try settingsFolder(with: [(dead, id(14))])
         let pick = RestoreRecord.toReopen(offered, live: LiveSession.read(settingsFolders: [folder]))
         #expect(pick.entries.map(\.id) == offered.map(\.id))
-        #expect(pick.open.isEmpty)
+        #expect(pick.bySessionFile == 0 && pick.byStatusLine == 0)
     }
 
-    @Test func aFileFromBeforeTheBootIsNoSessionThoughItsPidRunsAgain() throws {
-        // the morning of 30.11: a file left by the shutdown, without procStart, whose low pid a new process got after the
-        // boot; both readers must leave it out, so all 14 reopen
+    @Test func aFileLeftByAnEarlierProcessWithTheSamePidIsNoSession() throws {
+        // the morning of 30.11: a file left by the shutdown, without procStart, whose pid a new process got after the boot;
+        // both readers leave it out, so all 14 reopen
         let offered = (1...14).map(entry)
         let folder = try settingsFolder(with: [(getpid(), id(14))])
         let file = folder.appendingPathComponent("sessions/\(getpid()).json")
-        let boot = Date()
-        try FileManager.default.setAttributes([.modificationDate: boot.addingTimeInterval(-60)], ofItemAtPath: file.path)
-        #expect(LiveSession.read(settingsFolders: [folder], bootedAt: boot).isEmpty)
+        let started = try #require(ProcessTable.startTime(of: getpid()))
+        try FileManager.default.setAttributes([.modificationDate: started.addingTimeInterval(-60)], ofItemAtPath: file.path)
+        #expect(LiveSession.read(settingsFolders: [folder]).isEmpty)
         var cache = LiveSessionCache()
-        #expect(cache.read(settingsFolders: [folder], bootedAt: boot).isEmpty)
-        let pick = RestoreRecord.toReopen(offered, live: LiveSession.read(settingsFolders: [folder], bootedAt: boot))
-        #expect(pick.entries.count == 14 && pick.open.isEmpty)
-        // the same file written after the boot is a running session
-        try FileManager.default.setAttributes([.modificationDate: boot.addingTimeInterval(1)], ofItemAtPath: file.path)
-        #expect(LiveSession.read(settingsFolders: [folder], bootedAt: boot).map(\.sessionId) == [id(14)])
-        #expect(cache.read(settingsFolders: [folder], bootedAt: boot).map(\.sessionId) == [id(14)])
+        #expect(cache.read(settingsFolders: [folder]).isEmpty)
+        let pick = RestoreRecord.toReopen(offered, live: LiveSession.read(settingsFolders: [folder]))
+        #expect(pick.entries.count == 14 && pick.bySessionFile == 0)
+        // the same file written after the process started is that running session
+        try FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
+        #expect(LiveSession.read(settingsFolders: [folder]).map(\.sessionId) == [id(14)])
+        #expect(cache.read(settingsFolders: [folder]).map(\.sessionId) == [id(14)])
     }
 
-    @Test func beforeBootNeedsBothTimes() {
-        let b = Date(timeIntervalSince1970: 1_800_000_000)
-        #expect(LiveSession.beforeBoot(b.addingTimeInterval(-1), bootedAt: b))
-        #expect(!LiveSession.beforeBoot(b, bootedAt: b))
-        #expect(!LiveSession.beforeBoot(nil, bootedAt: b) && !LiveSession.beforeBoot(b, bootedAt: nil))
+    @Test func theFileTimeCountsOnlyWithoutProcStart() {
+        let started = Date(timeIntervalSince1970: 1_800_000_000)
+        let old = started.addingTimeInterval(-3600)
+        // a file with a matching procStart stays a session though its time reads early, as after a clock step forward
+        let withStart = LiveSession(pid: 4242, sessionId: id(1), folder: nil, name: nil, procStart: started)
+        #expect(withStart.isRunning(fileWritten: old, startTime: { _ in started }, running: { _ in true }))
+        let without = LiveSession(pid: 4242, sessionId: id(1), folder: nil, name: nil)
+        #expect(!without.isRunning(fileWritten: old, startTime: { _ in started }, running: { _ in true }))
+        #expect(without.isRunning(fileWritten: started.addingTimeInterval(-1), startTime: { _ in started }, running: { _ in true }))
+        #expect(without.isRunning(fileWritten: nil, startTime: { _ in started }, running: { _ in true }))
+        #expect(without.isRunning(fileWritten: old, startTime: { _ in nil }, running: { _ in true }))
+        #expect(!without.isRunning(fileWritten: started, startTime: { _ in started }, running: { _ in false }))
     }
 
-    @Test func aSessionWhoseProcessRunsIsLeftOutAndNamed() throws {
+    @Test func aStatusLineFileDatedAheadIsNotOpenAndGoes() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(OpenSessionsRule.isOpen(writtenAt: now.addingTimeInterval(-5), now: now))
+        #expect(OpenSessionsRule.isOpen(writtenAt: now.addingTimeInterval(30), now: now))
+        #expect(!OpenSessionsRule.isOpen(writtenAt: now.addingTimeInterval(3600), now: now))
+        #expect(OpenSessionsRule.shouldDelete(writtenAt: now.addingTimeInterval(3600), now: now))
+        #expect(!OpenSessionsRule.shouldDelete(writtenAt: now.addingTimeInterval(30), now: now))
+    }
+
+    @Test func aSessionWhoseProcessRunsIsLeftOutAndCounted() throws {
         let offered = (1...3).map(entry)
         let folder = try settingsFolder(with: [(getpid(), id(2))])
-        let pick = RestoreRecord.toReopen(offered, live: LiveSession.read(settingsFolders: [folder]))
+        let pick = RestoreRecord.toReopen(offered, live: LiveSession.read(settingsFolders: [folder]), feeding: [id(2)])
         #expect(pick.entries.map(\.id) == [id(1), id(3)])
-        #expect(pick.open == [id(2)])
+        #expect(pick.bySessionFile == 1 && pick.byStatusLine == 0)
     }
 
     @Test func nothingRunningOpensEveryOfferedSession() {
         let offered = (1...5).map(entry)
         let pick = RestoreRecord.toReopen(offered, live: [])
-        #expect(pick.entries == offered && pick.open.isEmpty)
+        #expect(pick.entries == offered && pick.bySessionFile == 0 && pick.byStatusLine == 0)
     }
 
     @Test func aRunningSessionNotOfferedChangesNothing() {
         let offered = [entry(1)]
         let other = LiveSession(pid: getpid(), sessionId: id(9), folder: nil, name: nil)
         let pick = RestoreRecord.toReopen(offered, live: [other])
-        #expect(pick.entries == offered && pick.open.isEmpty)
+        #expect(pick.entries == offered && pick.bySessionFile == 0)
     }
 
     @Test func aSessionFeedingNowIsLeftOutThoughItsSessionFileIsNotSeen() {
         // a session under a settings folder the app does not scan, resumed by hand before the click
         let offered = (1...3).map(entry)
         let pick = RestoreRecord.toReopen(offered, live: [], feeding: [id(3)])
-        #expect(pick.entries.map(\.id) == [id(1), id(2)] && pick.open == [id(3)])
+        #expect(pick.entries.map(\.id) == [id(1), id(2)] && pick.byStatusLine == 1 && pick.bySessionFile == 0)
     }
 }

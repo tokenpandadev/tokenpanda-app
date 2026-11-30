@@ -58,10 +58,17 @@ public struct LiveSession: Sendable, Equatable {
 
     /// Whether the process with this pid is the one the file was written by: it runs, and when the file says when it
     /// started, it started then. A pid the system gave to another process after the session ended is not the session.
-    public func isRunning(startTime: (Int32) -> Date? = ProcessTable.startTime(of:),
+    /// A file without procStart (Claude Code leaves it out when ps is slow) is judged by when it was last written: a
+    /// file written more than 2 s before the process started was left by an earlier process with the same pid (0.1.20,
+    /// 30.11.2026: a file left by a shutdown, whose low pid a new process got after the boot, counted as a running
+    /// session and Reopen left that session out). Both times are wall clock times taken when they happened, so a later
+    /// clock step moves neither.
+    public func isRunning(fileWritten: Date? = nil, startTime: (Int32) -> Date? = ProcessTable.startTime(of:),
                           running: (Int32) -> Bool = ProcessTable.isRunning) -> Bool {
         guard running(pid) else { return false }
-        return Self.sameStart(procStart, startTime(pid))
+        let start = startTime(pid)
+        if procStart == nil, let w = fileWritten, let a = start { return w.timeIntervalSince(a) > -2 }
+        return Self.sameStart(procStart, start)
     }
 
     /// procStart is cut to the second, the system's time has microseconds: within two seconds is the same start.
@@ -71,16 +78,8 @@ public struct LiveSession: Sendable, Equatable {
         return abs(a.timeIntervalSince(w)) < 2
     }
 
-    /// A session file last changed before this Mac booted belongs to a process of an earlier boot, whatever runs under
-    /// its pid now: Claude Code leaves procStart out when ps is slow, and a low pid is soon given again after a boot
-    /// (0.1.20, 30.11.2026: a file left by a shutdown counted as a running session and Reopen left that session out).
-    public static func beforeBoot(_ modified: Date?, bootedAt: Date?) -> Bool {
-        guard let m = modified, let b = bootedAt else { return false }
-        return m < b
-    }
-
     /// The sessions whose process is still running, from the sessions folder of each settings folder.
-    public static func read(settingsFolders: [URL], bootedAt: Date? = ProcessTable.bootTime()) -> [LiveSession] {
+    public static func read(settingsFolders: [URL]) -> [LiveSession] {
         let fm = FileManager.default
         var out: [LiveSession] = []
         var seen = Set<Int32>()
@@ -91,8 +90,8 @@ public struct LiveSession: Sendable, Equatable {
                 // the size is checked before the read: a session file is a few hundred bytes
                 let url = dir.appendingPathComponent(n)
                 let modified = (try? fm.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
-                guard !beforeBoot(modified, bootedAt: bootedAt), let d = SafeFile.read(url, maxBytes: 64 * 1024 - 1),
-                      var s = parse(d), !seen.contains(s.pid), s.isRunning() else { continue }
+                guard let d = SafeFile.read(url, maxBytes: 64 * 1024 - 1),
+                      var s = parse(d), !seen.contains(s.pid), s.isRunning(fileWritten: modified) else { continue }
                 seen.insert(s.pid)
                 s.settingsFolder = f.path
                 out.append(s)
@@ -111,7 +110,7 @@ public struct LiveSessionCache: Sendable {
 
     public init() {}
 
-    public mutating func read(settingsFolders: [URL], bootedAt: Date? = ProcessTable.bootTime()) -> [LiveSession] {
+    public mutating func read(settingsFolders: [URL]) -> [LiveSession] {
         let fm = FileManager.default
         var out: [LiveSession] = []
         var seen = Set<Int32>()
@@ -139,8 +138,7 @@ public struct LiveSessionCache: Sendable {
                     session = SafeFile.read(url, maxBytes: 64 * 1024 - 1).flatMap(LiveSession.parse)
                 }
                 let modified = attrs?[.modificationDate] as? Date
-                guard !LiveSession.beforeBoot(modified, bootedAt: bootedAt),
-                      var s = session, !seen.contains(s.pid), s.isRunning() else { continue }
+                guard var s = session, !seen.contains(s.pid), s.isRunning(fileWritten: modified) else { continue }
                 seen.insert(s.pid)
                 s.settingsFolder = f.path
                 out.append(s)
