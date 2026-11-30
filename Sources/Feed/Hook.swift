@@ -949,10 +949,12 @@ public struct HookSet: Sendable {
         restore() {
           S="$1"; OURS="$2"; B="$3"
           if [ ! -f "$S" ]; then
-            # no file is nothing to do; one that exists but is no plain file, or a folder that cannot be searched, may
-            # still hold the entry, so the zap stops (recheck 28.11.2026)
-            D=$(/usr/bin/dirname "$S")
-            if [ -e "$S" ] || { [ -d "$D" ] && [ ! -x "$D" ]; }; then
+            # no file is nothing to do, nor is a folder by that name; something else by that name, or a folder on the
+            # way that cannot be searched (the nearest one that exists), may still hold the entry, so the zap stops
+            # (rechecks 28.11 and 30.11.2026)
+            P=$(/usr/bin/dirname "$S")
+            while [ ! -e "$P" ] && [ "$P" != "/" ] && [ "$P" != "." ]; do P=$(/usr/bin/dirname "$P"); done
+            if { [ -e "$S" ] && [ ! -d "$S" ]; } || { [ -d "$P" ] && [ ! -x "$P" ]; }; then
               echo "tokenpanda: could not read $S, a status line entry in it is still there" >&2
               FAIL=1
             fi
@@ -998,15 +1000,26 @@ public struct HookSet: Sendable {
             # only a file this run makes is ever deleted: the noclobber step makes it empty, NW names it once it exists,
             # so a stop or a failed write (a full disk) takes it away; a file already there is never named (recheck
             # 28.11.2026). After a failed write in this folder plutil's in-place edit is not tried: it can fail the same
-            # way and leave the file cut short.
-            if [ ! -e "$N" ] && [ ! -L "$N" ] && (set -C; umask 077; : > "$N") 2>/dev/null; then
-              NW="$N"
-              if printf '%s' "$OUT" >> "$N" 2>/dev/null; then
+            # way and leave the file cut short. That holds when the empty file cannot be made in a folder open to
+            # writing as well (a full disk); in a folder closed to writing plutil still edits the file in place.
+            MADE=""
+            if [ ! -e "$N" ] && [ ! -L "$N" ]; then
+              if (set -C; umask 077; : > "$N") 2>/dev/null; then
+                NW="$N"; MADE=1
+              elif [ -w "$(/usr/bin/dirname "$N")" ] && [ ! -e "$N" ] && [ ! -L "$N" ]; then
+                WF=1
+              fi
+            fi
+            if [ -n "$MADE" ]; then
+              # the output goes nowhere: bash prints what it could not write (recheck 30.11.2026)
+              if (printf '%s' "$OUT" >> "$N") >/dev/null 2>&1; then
                 # before-move
                 if /bin/chmod "$M" "$N" 2>/dev/null && same && /bin/mv -f "$N" "$T" 2>/dev/null; then ok=1; NW=""; fi
               else
                 WF=1
               fi
+              # a file this run made and did not move goes now, not only at the end: the next folder names its own
+              if [ -z "$ok" ]; then /bin/rm -f "$N" 2>/dev/null; NW=""; fi
             fi
           fi
           if [ -z "$ok" ] && [ -z "$WF" ] && same; then

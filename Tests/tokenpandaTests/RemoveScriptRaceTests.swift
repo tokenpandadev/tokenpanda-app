@@ -198,6 +198,42 @@ struct RemoveScriptRaceTests {
         #expect(try String(contentsOf: s.file, encoding: .utf8) == before)
         let leftovers = try FileManager.default.contentsOfDirectory(atPath: s.file.deletingLastPathComponent().path)
         #expect(leftovers == ["settings.json"])
+        // bash prints what an append could not write unless its output goes nowhere (recheck 30.11.2026)
+        #expect(!r.out.contains("\"model\""))
+    }
+
+    /// Recheck 30.11.2026: on a full disk the empty temp file cannot be made either; plutil's in-place edit is then not
+    /// tried, so settings.json stays whole.
+    @Test func aTempFileThatCannotBeMadeKeepsTheFileWhole() throws {
+        let s = try installed("{\"model\": \"a\", \"env\": {\"K\": \"v\"}}\n")
+        let before = try String(contentsOf: s.file, encoding: .utf8)
+        let r = try zap(s, otherWriter: nil, at: "(set -C; umask 077; : > \"$N\")", run: "{ trap '' XFSZ; ulimit -f 0; false; }")
+        #expect(r.status == 1)
+        #expect(r.out.contains("could not write"))
+        #expect(try String(contentsOf: s.file, encoding: .utf8) == before)
+        let leftovers = try FileManager.default.contentsOfDirectory(atPath: s.file.deletingLastPathComponent().path)
+        #expect(leftovers == ["settings.json"])
+    }
+
+    /// Recheck 30.11.2026: a folder named settings.json holds no entry; the zap goes on without a message.
+    @Test func aFolderNamedSettingsIsNothingToDo() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        try FileManager.default.removeItem(at: s.file)
+        try FileManager.default.createDirectory(at: s.file, withIntermediateDirectories: false)
+        let r = try zap(s, otherWriter: nil)
+        #expect(r.status == 0, "\(r.out)")
+        #expect(!r.out.contains("could not read"))
+    }
+
+    /// Recheck 30.11.2026: a folder higher up that cannot be searched hides settings.json, which may hold the entry.
+    @Test func aFolderHigherUpThatCannotBeSearchedStopsTheZap() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let home = s.file.deletingLastPathComponent().deletingLastPathComponent().path
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: home)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: home) }
+        let r = try zap(s, otherWriter: nil)
+        #expect(r.status == 1)
+        #expect(r.out.contains("could not read"))
     }
 
     /// Recheck 28.11 F3: a settings folder that cannot be searched may still hold the entry, so the zap stops.
@@ -215,9 +251,9 @@ struct RemoveScriptRaceTests {
     /// stop, is not deleted: only a file the noclobber step made is ever named for the clean up.
     @Test func aForeignFileMadeAfterTheCheckSurvivesAStop() throws {
         let s = try installed("{\"model\": \"a\"}\n")
-        let step = "[ ! -L \"$N\" ] && (set -C"
+        let step = "if (set -C"
         let r = try zap(s, otherWriter: nil, at: step,
-                        run: "[ ! -L \"$N\" ] && { printf foreign > \"$N\"; kill -INT $$; } && (set -C")
+                        run: "if { printf foreign > \"$N\"; kill -INT $$; } && (set -C")
         #expect(r.status != 0)
         let folder = s.file.deletingLastPathComponent()
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
