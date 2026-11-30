@@ -79,6 +79,12 @@ struct ReopenSkipTests {
         #expect(without.isRunning(fileWritten: started.addingTimeInterval(-4.4), startTime: { _ in started }, running: { _ in true }))
         #expect(without.isRunning(fileWritten: started.addingTimeInterval(-30), startTime: { _ in started }, running: { _ in true }))
         #expect(!without.isRunning(fileWritten: started.addingTimeInterval(-31), startTime: { _ in started }, running: { _ in true }))
+        // written seconds before a quick restart: within 30 s of the new process, but before the boot
+        let boot = started.addingTimeInterval(-20)
+        #expect(!without.isRunning(fileWritten: started.addingTimeInterval(-25), bootedAt: boot, startTime: { _ in started }, running: { _ in true }))
+        #expect(without.isRunning(fileWritten: started.addingTimeInterval(-15), bootedAt: boot, startTime: { _ in started }, running: { _ in true }))
+        // a file with procStart is never judged by the boot time
+        #expect(withStart.isRunning(fileWritten: old, bootedAt: boot, startTime: { _ in started }, running: { _ in true }))
         #expect(without.isRunning(fileWritten: nil, startTime: { _ in started }, running: { _ in true }))
         #expect(without.isRunning(fileWritten: old, startTime: { _ in nil }, running: { _ in true }))
         #expect(!without.isRunning(fileWritten: started, startTime: { _ in started }, running: { _ in false }))

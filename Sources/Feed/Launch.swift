@@ -62,12 +62,20 @@ public struct LiveSession: Sendable, Equatable {
     /// file written more than 30 s before the process started was left by an earlier process with the same pid (0.1.20,
     /// 30.11.2026: a file left by a shutdown, whose low pid a new process got after the boot, counted as a running
     /// session and Reopen left that session out). Both times are wall clock times taken when they happened, so a later
-    /// clock step moves neither; the 30 s leave room for a clock stepped back between the start and the write.
-    public func isRunning(fileWritten: Date? = nil, startTime: (Int32) -> Date? = ProcessTable.startTime(of:),
+    /// clock step moves neither; the 30 s leave room for a clock stepped back between the start and the write. Claude
+    /// Code rewrites the file while a session runs (seen 30.11.2026: written hours after the process start), so a file
+    /// written seconds before a quick restart can pass the 30 s; such a file is also left behind when it was last written
+    /// before this boot. A clock stepped forward after the boot moves the boot time with it, so a live file written
+    /// just after the boot can read as earlier until Claude Code writes it again.
+    public func isRunning(fileWritten: Date? = nil, bootedAt: @autoclosure () -> Date? = ProcessTable.bootTime(),
+                          startTime: (Int32) -> Date? = ProcessTable.startTime(of:),
                           running: (Int32) -> Bool = ProcessTable.isRunning) -> Bool {
         guard running(pid) else { return false }
         let start = startTime(pid)
-        if procStart == nil, let w = fileWritten, let a = start { return w.timeIntervalSince(a) >= -Self.leftBehindAfter }
+        if procStart == nil, let w = fileWritten {
+            if let b = bootedAt(), w < b { return false }
+            if let a = start { return w.timeIntervalSince(a) >= -Self.leftBehindAfter }
+        }
         return Self.sameStart(procStart, start)
     }
 
