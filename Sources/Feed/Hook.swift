@@ -888,15 +888,39 @@ public struct HookSet: Sendable {
     public var removeScriptPath: URL? { hooks.first.map { $0.dataDir.appendingPathComponent("remove.sh") } }
 
     /// The end of remove.sh's restore(): what the run did, said once (kept apart so removeScript stays readable).
+    /// remove.sh, the fallback after a failed move: the edit made on a copy and written over the file in place.
+    static let removeInPlace = """
+          if [ -z "$ok" ] && [ -z "$WF" ] && same; then
+            # plutil edits a copy in the temp folder, then the edit is written over the file in place (a folder closed
+            # to writing allows no new file); the edit is kept so the verdict can tell this write's damage from
+            # another writer's change (recheck 30.11.2026)
+            ED="$RD.edit"
+            if /bin/cp "$RD" "$ED" 2>/dev/null && if [ -n "$J" ]; then
+                 /usr/bin/plutil -replace statusLine -json "$J" "$ED" >/dev/null 2>&1
+               else
+                 /usr/bin/plutil -remove statusLine "$ED" >/dev/null 2>&1
+               fi; then
+              # before-in-place
+              if same; then
+                if { /bin/cat "$ED" > "$T"; } 2>/dev/null && /usr/bin/cmp -s "$ED" "$T"; then ok=1; else PT=1; fi
+              fi
+            fi
+          fi
+        """
+
     static let removeVerdict = """
-          if [ -n "$PT" ] && ! same && ! /usr/bin/plutil -convert json -o - "$T" >/dev/null 2>&1; then
-            # plutil's in-place edit failed and left the file broken (no room, in a folder closed to writing): the bytes
-            # as read go back; when even that fails, the copy is kept and named (recheck 30.11.2026)
-            if /bin/cat "$RD" > "$T" 2>/dev/null && same; then
+          if [ -n "$PT" ] && [ -f "$T" ] && ! same \
+             && /usr/bin/head -c "$(/usr/bin/stat -f %z "$T" 2>/dev/null || echo -1)" "$ED" 2>/dev/null | /usr/bin/cmp -s - "$T"; then
+            # the in-place write failed and the file holds only the start of this run's own edit (no room): this write
+            # cut it, not another writer, so the bytes as read go back; when even that fails, a copy is kept in the data
+            # folder, which the zap keeps when it stops (recheck 30.11.2026)
+            if { /bin/cat "$RD" > "$T"; } 2>/dev/null && same; then
               cleanup
               echo "tokenpanda: could not write $S, its status line entry is still there" >&2
             else
-              K="$RD"; RD=""; cleanup
+              K="$(/usr/bin/dirname "$B")/settings-as-it-was-$$.json"
+              { /bin/cp "$RD" "$K" && /bin/chmod 600 "$K"; } 2>/dev/null || { K="$RD"; RD=""; }
+              cleanup
               echo "tokenpanda: could not write $S and it may be cut short; a copy of it as it was is at $K" >&2
             fi
             FAIL=1
@@ -956,8 +980,9 @@ public struct HookSet: Sendable {
         # the check copy (in the temp folder, so a read-only settings folder still takes plutil's in-place edit) and the
         # temp file this run made next to the file being edited; both go on every exit, also when the zap is stopped
         # (code review CR-1 and its recheck, 26.11.2026)
-        RD=""; NW=""
-        cleanup() { [ -z "$RD" ] || /bin/rm -f "$RD" 2>/dev/null; [ -z "$NW" ] || /bin/rm -f "$NW" 2>/dev/null; RD=""; NW=""; }
+        RD=""; NW=""; ED=""
+        cleanup() { [ -z "$RD" ] || /bin/rm -f "$RD" 2>/dev/null; [ -z "$NW" ] || /bin/rm -f "$NW" 2>/dev/null
+          [ -z "$ED" ] || /bin/rm -f "$ED" 2>/dev/null; RD=""; NW=""; ED=""; }
         trap cleanup EXIT
         trap 'cleanup; exit 1' INT TERM HUP
         restore() {
@@ -1026,7 +1051,7 @@ public struct HookSet: Sendable {
             if [ ! -e "$N" ] && [ ! -L "$N" ]; then
               # a stop between making the file and naming it would leave it: held until it is named (recheck 30.11.2026)
               trap 'STOP=1' INT TERM HUP
-              if (set -C; umask 077; : > "$N") 2>/dev/null; then
+              if (trap '' INT TERM HUP; set -C; umask 077; : > "$N") 2>/dev/null; then
                 NW="$N"; MADE=1
               elif [ -w "$(/usr/bin/dirname "$N")" ] && [ ! -e "$N" ] && [ ! -L "$N" ]; then
                 WF=1
@@ -1046,14 +1071,7 @@ public struct HookSet: Sendable {
               if [ -z "$ok" ]; then /bin/rm -f "$N" 2>/dev/null; NW=""; fi
             fi
           fi
-          if [ -z "$ok" ] && [ -z "$WF" ] && same; then
-            if [ -n "$J" ]; then
-              /usr/bin/plutil -replace statusLine -json "$J" "$T" >/dev/null 2>&1 && ok=1
-            else
-              /usr/bin/plutil -remove statusLine "$T" >/dev/null 2>&1 && ok=1
-            fi
-            [ -n "$ok" ] || PT=1
-          fi
+        \(removeInPlace)
         \(removeVerdict)
 
         """

@@ -207,7 +207,7 @@ struct RemoveScriptRaceTests {
     @Test func aTempFileThatCannotBeMadeKeepsTheFileWhole() throws {
         let s = try installed("{\"model\": \"a\", \"env\": {\"K\": \"v\"}}\n")
         let before = try String(contentsOf: s.file, encoding: .utf8)
-        let r = try zap(s, otherWriter: nil, at: "(set -C; umask 077; : > \"$N\")", run: "{ trap '' XFSZ; ulimit -f 0; false; }")
+        let r = try zap(s, otherWriter: nil, at: "(trap '' INT TERM HUP; set -C; umask 077; : > \"$N\")", run: "{ trap '' XFSZ; ulimit -f 0; false; }")
         #expect(r.status == 1)
         #expect(r.out.contains("could not write"))
         #expect(try String(contentsOf: s.file, encoding: .utf8) == before)
@@ -215,32 +215,65 @@ struct RemoveScriptRaceTests {
         #expect(leftovers == ["settings.json"])
     }
 
-    /// Recheck 30.11.2026: in a folder closed to writing plutil edits in place; when that fails on a full disk and leaves
-    /// the file broken, the bytes as read go back, or the copy is kept and named.
-    @Test func aFailedInPlaceEditPutsTheFileBackOrNamesACopy() throws {
-        let s = try installed("{\"model\": \"a\", \"env\": {\"K\": \"v\"}}\n")
-        let before = try String(contentsOf: s.file, encoding: .utf8)
+    /// Recheck 30.11.2026: in a folder closed to writing the edit is made on a copy in the temp folder and written over
+    /// the file in place. Helpers: a settings folder closed to writing, and the zap with one script line swapped.
+    func closedFolder(_ s: Setup) throws -> String {
         let folder = s.file.deletingLastPathComponent().path
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
+        return folder
+    }
+    let inPlace = "{ /bin/cat \"$ED\" > \"$T\"; }"
+    let settings = "{\"model\": \"a\", \"env\": {\"K\": \"v\"}}\n"
+
+    @Test func aFailedInPlaceWriteThatCutTheFileShortPutsItBack() throws {
+        let s = try installed(settings)
+        let before = try String(contentsOf: s.file, encoding: .utf8)
+        let folder = try closedFolder(s)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
-        let r = try zap(s, otherWriter: nil, run: "trap '' XFSZ; ulimit -f 0")
+        let r = try zap(s, otherWriter: nil, at: inPlace, run: "{ : > \"$T\"; false; }")
         #expect(r.status == 1)
-        #expect(r.out.contains("could not write"))
-        #expect(!r.out.contains("changed while"))
-        let after = try String(contentsOf: s.file, encoding: .utf8)
-        if after != before {
-            let marker = "a copy of it as it was is at "
-            let at = try #require(r.out.range(of: marker))
-            let path = String(r.out[at.upperBound...].prefix { $0 != "\n" })
-            #expect(try String(contentsOf: URL(fileURLWithPath: path), encoding: .utf8) == before)
-        }
+        #expect(r.out.contains("could not write") && !r.out.contains("cut short") && !r.out.contains("changed while"))
+        #expect(try String(contentsOf: s.file, encoding: .utf8) == before)
+    }
+
+    @Test func whenEvenPuttingItBackFailsACopyIsKeptAndNamed() throws {
+        let s = try installed(settings)
+        let before = try String(contentsOf: s.file, encoding: .utf8)
+        let folder = try closedFolder(s)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
+        let r = try zap(s, otherWriter: nil, at: "# before-in-place", run: "trap '' XFSZ; ulimit -f 0")
+        #expect(r.status == 1)
+        let marker = "a copy of it as it was is at "
+        let at = try #require(r.out.range(of: marker), "\(r.out)")
+        let path = String(r.out[at.upperBound...].prefix { $0 != "\n" })
+        #expect(try String(contentsOf: URL(fileURLWithPath: path), encoding: .utf8) == before)
+    }
+
+    @Test func anotherWriterBreakingTheFileBeforeTheInPlaceWriteIsLeftAsItIs() throws {
+        let s = try installed(settings)
+        let folder = try closedFolder(s)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
+        let r = try zap(s, otherWriter: nil, at: "# before-in-place", run: "printf '{\"model\": \"b\",' > \"$T\"")
+        #expect(r.status == 1)
+        #expect(r.out.contains("changed while"))
+        #expect(try String(contentsOf: s.file, encoding: .utf8) == "{\"model\": \"b\",")
+    }
+
+    @Test func anotherWriterBreakingTheFileDuringAFailedInPlaceWriteIsLeftAsItIs() throws {
+        let s = try installed(settings)
+        let folder = try closedFolder(s)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
+        let r = try zap(s, otherWriter: nil, at: inPlace, run: "{ printf '{\"model\": \"b\",' > \"$T\"; false; }")
+        #expect(r.status == 1)
+        #expect(r.out.contains("changed while"))
+        #expect(try String(contentsOf: s.file, encoding: .utf8) == "{\"model\": \"b\",")
     }
 
     /// Recheck 30.11.2026: a stop right after the temp file is made, before it is named for the clean up, leaves nothing.
     @Test func aStopRightAfterTheTempFileIsMadeLeavesNothing() throws {
         let s = try installed("{\"model\": \"a\"}\n")
-        let r = try zap(s, otherWriter: nil, at: "(set -C; umask 077; : > \"$N\")",
-                        run: "(set -C; umask 077; : > \"$N\"; kill -INT $$)")
+        let r = try zap(s, otherWriter: nil, at: "(trap '' INT TERM HUP; set -C; umask 077; : > \"$N\")",
+                        run: "(trap '' INT TERM HUP; set -C; umask 077; : > \"$N\"; kill -INT $$)")
         #expect(r.status != 0)
         let names = try FileManager.default.contentsOfDirectory(atPath: s.file.deletingLastPathComponent().path)
         #expect(names == ["settings.json"])
@@ -322,9 +355,9 @@ struct RemoveScriptRaceTests {
     /// stop, is not deleted: only a file the noclobber step made is ever named for the clean up.
     @Test func aForeignFileMadeAfterTheCheckSurvivesAStop() throws {
         let s = try installed("{\"model\": \"a\"}\n")
-        let step = "if (set -C"
+        let step = "if (trap '' INT TERM HUP; set -C"
         let r = try zap(s, otherWriter: nil, at: step,
-                        run: "if { printf foreign > \"$N\"; kill -INT $$; } && (set -C")
+                        run: "if { printf foreign > \"$N\"; kill -INT $$; } && (trap '' INT TERM HUP; set -C")
         #expect(r.status != 0)
         let folder = s.file.deletingLastPathComponent()
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
