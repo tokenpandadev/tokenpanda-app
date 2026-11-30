@@ -75,6 +75,10 @@ struct ReopenSkipTests {
         let without = LiveSession(pid: 4242, sessionId: id(1), folder: nil, name: nil)
         #expect(!without.isRunning(fileWritten: old, startTime: { _ in started }, running: { _ in true }))
         #expect(without.isRunning(fileWritten: started.addingTimeInterval(-1), startTime: { _ in started }, running: { _ in true }))
+        // written 0.6 s after the start while the clock was stepped back 5 s: still that session
+        #expect(without.isRunning(fileWritten: started.addingTimeInterval(-4.4), startTime: { _ in started }, running: { _ in true }))
+        #expect(without.isRunning(fileWritten: started.addingTimeInterval(-30), startTime: { _ in started }, running: { _ in true }))
+        #expect(!without.isRunning(fileWritten: started.addingTimeInterval(-31), startTime: { _ in started }, running: { _ in true }))
         #expect(without.isRunning(fileWritten: nil, startTime: { _ in started }, running: { _ in true }))
         #expect(without.isRunning(fileWritten: old, startTime: { _ in nil }, running: { _ in true }))
         #expect(!without.isRunning(fileWritten: started, startTime: { _ in started }, running: { _ in false }))

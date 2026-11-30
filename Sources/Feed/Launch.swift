@@ -59,17 +59,20 @@ public struct LiveSession: Sendable, Equatable {
     /// Whether the process with this pid is the one the file was written by: it runs, and when the file says when it
     /// started, it started then. A pid the system gave to another process after the session ended is not the session.
     /// A file without procStart (Claude Code leaves it out when ps is slow) is judged by when it was last written: a
-    /// file written more than 2 s before the process started was left by an earlier process with the same pid (0.1.20,
+    /// file written more than 30 s before the process started was left by an earlier process with the same pid (0.1.20,
     /// 30.11.2026: a file left by a shutdown, whose low pid a new process got after the boot, counted as a running
     /// session and Reopen left that session out). Both times are wall clock times taken when they happened, so a later
-    /// clock step moves neither.
+    /// clock step moves neither; the 30 s leave room for a clock stepped back between the start and the write.
     public func isRunning(fileWritten: Date? = nil, startTime: (Int32) -> Date? = ProcessTable.startTime(of:),
                           running: (Int32) -> Bool = ProcessTable.isRunning) -> Bool {
         guard running(pid) else { return false }
         let start = startTime(pid)
-        if procStart == nil, let w = fileWritten, let a = start { return w.timeIntervalSince(a) > -2 }
+        if procStart == nil, let w = fileWritten, let a = start { return w.timeIntervalSince(a) >= -Self.leftBehindAfter }
         return Self.sameStart(procStart, start)
     }
+
+    /// How far before its process's start a file without procStart may be dated and still be that process's file.
+    public static let leftBehindAfter: TimeInterval = 30
 
     /// procStart is cut to the second, the system's time has microseconds: within two seconds is the same start.
     /// Either one missing counts as the same, as before procStart was read.
