@@ -101,6 +101,14 @@ public struct RestoreRecord: Sendable, Equatable, Codable {
         return lastScan.timeIntervalSince(saved) >= scanSaveEvery
     }
 
+    /// Which offered sessions Reopen opens: all but those whose process runs now. Only a running process counts as open:
+    /// a status line file seen in the last scan does not, since that scan can be older than the session's end (0.1.20,
+    /// 30.11.2026: a session that wrote until its end was left out of Reopen as open). `open` lists the ids left out.
+    public static func toReopen(_ offered: [Entry], live: [LiveSession]) -> (entries: [Entry], open: [String]) {
+        let running = Set(live.map(\.sessionId))
+        return (offered.filter { !running.contains($0.id) }, offered.map(\.id).filter { running.contains($0) })
+    }
+
     /// What tells a change of the sessions for shouldSave: id, name, options and settings folder of each.
     public var saveKey: [String] {
         entries.map { [$0.id, $0.name ?? "", ($0.options ?? []).joined(separator: "\u{1}"), $0.configDir ?? ""].joined(separator: "\u{2}") }

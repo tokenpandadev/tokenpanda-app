@@ -181,11 +181,13 @@ extension Controller {
     /// plain shell stub in its own place when it runs, so a split of an iTerm window gets a shell; scripts that never ran
     /// go after ten minutes and stubs after 30 days, at the next Reopen or launch, and all by the zap with the data folder.
     func reopen() {
-        // a session already open again, from a terminal window or an earlier click, is not opened a second time
-        let openNow = Set(feedState.sessions.map(\.snapshot.sessionId)).union(LiveSession.read(settingsFolders: folders).map(\.sessionId))
-        let entries = pendingReopen.filter { !openNow.contains($0.id) }
+        // a session already open again, from a terminal window or an earlier click, is not opened a second time;
+        // open means its process runs now, never a status line file of the last scan
+        let pick = RestoreRecord.toReopen(pendingReopen, live: LiveSession.read(settingsFolders: folders))
+        let entries = pick.entries
         pendingReopen = []
         restoreLog.info("reopen: \(entries.count, privacy: .public) of the offered sessions, the others are open already")
+        for id in pick.open { restoreLog.info("reopen: left out as open: \(id, privacy: .public)") }
         guard !entries.isEmpty else { return }
         openSessions(entries)
     }

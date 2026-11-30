@@ -7,6 +7,7 @@
 - Install and Remove no longer overwrite settings.json when Claude Code or an editor changed it after tokenpanda read it; they say so, and a second click goes through.
 - brew uninstall --zap stops, and keeps tokenpanda's data, when it cannot take the status line entry out of settings.json, instead of leaving an entry that points at a deleted script. This holds once 0.1.20 has run; the message says what went wrong and the Homebrew note says what to do.
 - The list price and subagent share say "7 days" in every section, so under "Tokens by session  today" they no longer read as today's.
+- Reopen no longer leaves out a session that ended at a shutdown while it was still writing its status line. Only a session whose process still runs counts as open.
 - Reopen: a split of an iTerm window that Reopen opened gets a shell, not a "no such file" error.
 - Reopen's notices say when a session will run without permission checks again, as it was started.
 - A change of time zone redraws the panel in the new zone.
