@@ -14,13 +14,7 @@ extension Controller {
     // MARK: session restore
 
     /// The time this Mac booted, from kern.boottime.
-    static func bootTime() -> Date? {
-        var tv = timeval()
-        var size = MemoryLayout<timeval>.size
-        var mib: [Int32] = [CTL_KERN, KERN_BOOTTIME]
-        guard sysctl(&mib, 2, &tv, &size, nil, 0) == 0 else { return nil }
-        return Date(timeIntervalSince1970: Double(tv.tv_sec) + Double(tv.tv_usec) / 1e6)
-    }
+    static func bootTime() -> Date? { ProcessTable.bootTime() }
 
     /// At launch: when the record was written before this boot, one notification offers the sessions that were open then.
     func offerRestore(now: Date) {
@@ -181,13 +175,13 @@ extension Controller {
     /// plain shell stub in its own place when it runs, so a split of an iTerm window gets a shell; scripts that never ran
     /// go after ten minutes and stubs after 30 days, at the next Reopen or launch, and all by the zap with the data folder.
     func reopen() {
-        // a session already open again, from a terminal window or an earlier click, is not opened a second time;
-        // open means its process runs now, never a status line file of the last scan
-        let pick = RestoreRecord.toReopen(pendingReopen, live: LiveSession.read(settingsFolders: folders))
+        // a session already open again, from a terminal window or an earlier click, is not opened a second time
+        let pick = RestoreRecord.toReopen(pendingReopen, live: LiveSession.read(settingsFolders: folders),
+                                          feeding: feedState.sessions.map(\.snapshot.sessionId))
         let entries = pick.entries
         pendingReopen = []
         restoreLog.info("reopen: \(entries.count, privacy: .public) of the offered sessions, the others are open already")
-        for id in pick.open { restoreLog.info("reopen: left out as open: \(id, privacy: .public)") }
+        for id in pick.open { restoreLog.info("reopen: left out as open: \(id, privacy: .private)") }
         guard !entries.isEmpty else { return }
         openSessions(entries)
     }

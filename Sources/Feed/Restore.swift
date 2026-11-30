@@ -101,11 +101,11 @@ public struct RestoreRecord: Sendable, Equatable, Codable {
         return lastScan.timeIntervalSince(saved) >= scanSaveEvery
     }
 
-    /// Which offered sessions Reopen opens: all but those whose process runs now. Only a running process counts as open:
-    /// a status line file seen in the last scan does not, since that scan can be older than the session's end (0.1.20,
-    /// 30.11.2026: a session that wrote until its end was left out of Reopen as open). `open` lists the ids left out.
-    public static func toReopen(_ offered: [Entry], live: [LiveSession]) -> (entries: [Entry], open: [String]) {
-        let running = Set(live.map(\.sessionId))
+    /// Which offered sessions Reopen opens: all but those open now, by a running process (LiveSession.read, which leaves
+    /// out a session file from before this boot) or by a status line file written in the last 10 s (`feeding`, for a
+    /// session whose session file the app does not see). `open` lists the ids left out.
+    public static func toReopen(_ offered: [Entry], live: [LiveSession], feeding: [String] = []) -> (entries: [Entry], open: [String]) {
+        let running = Set(live.map(\.sessionId)).union(feeding)
         return (offered.filter { !running.contains($0.id) }, offered.map(\.id).filter { running.contains($0) })
     }
 

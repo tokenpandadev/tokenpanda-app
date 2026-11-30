@@ -71,8 +71,16 @@ public struct LiveSession: Sendable, Equatable {
         return abs(a.timeIntervalSince(w)) < 2
     }
 
+    /// A session file last changed before this Mac booted belongs to a process of an earlier boot, whatever runs under
+    /// its pid now: Claude Code leaves procStart out when ps is slow, and a low pid is soon given again after a boot
+    /// (0.1.20, 30.11.2026: a file left by a shutdown counted as a running session and Reopen left that session out).
+    public static func beforeBoot(_ modified: Date?, bootedAt: Date?) -> Bool {
+        guard let m = modified, let b = bootedAt else { return false }
+        return m < b
+    }
+
     /// The sessions whose process is still running, from the sessions folder of each settings folder.
-    public static func read(settingsFolders: [URL]) -> [LiveSession] {
+    public static func read(settingsFolders: [URL], bootedAt: Date? = ProcessTable.bootTime()) -> [LiveSession] {
         let fm = FileManager.default
         var out: [LiveSession] = []
         var seen = Set<Int32>()
@@ -81,7 +89,9 @@ public struct LiveSession: Sendable, Equatable {
             guard let names = try? fm.contentsOfDirectory(atPath: dir.path) else { continue }
             for n in names where n.hasSuffix(".json") {
                 // the size is checked before the read: a session file is a few hundred bytes
-                guard let d = SafeFile.read(dir.appendingPathComponent(n), maxBytes: 64 * 1024 - 1),
+                let url = dir.appendingPathComponent(n)
+                let modified = (try? fm.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+                guard !beforeBoot(modified, bootedAt: bootedAt), let d = SafeFile.read(url, maxBytes: 64 * 1024 - 1),
                       var s = parse(d), !seen.contains(s.pid), s.isRunning() else { continue }
                 seen.insert(s.pid)
                 s.settingsFolder = f.path
@@ -101,7 +111,7 @@ public struct LiveSessionCache: Sendable {
 
     public init() {}
 
-    public mutating func read(settingsFolders: [URL]) -> [LiveSession] {
+    public mutating func read(settingsFolders: [URL], bootedAt: Date? = ProcessTable.bootTime()) -> [LiveSession] {
         let fm = FileManager.default
         var out: [LiveSession] = []
         var seen = Set<Int32>()
@@ -128,7 +138,9 @@ public struct LiveSessionCache: Sendable {
                     parseCount += 1
                     session = SafeFile.read(url, maxBytes: 64 * 1024 - 1).flatMap(LiveSession.parse)
                 }
-                guard var s = session, !seen.contains(s.pid), s.isRunning() else { continue }
+                let modified = attrs?[.modificationDate] as? Date
+                guard !LiveSession.beforeBoot(modified, bootedAt: bootedAt),
+                      var s = session, !seen.contains(s.pid), s.isRunning() else { continue }
                 seen.insert(s.pid)
                 s.settingsFolder = f.path
                 out.append(s)
@@ -141,6 +153,15 @@ public struct LiveSessionCache: Sendable {
 
 /// The process facts the restore needs, read with sysctl: whether a process runs, its parent, its arguments.
 public enum ProcessTable {
+    /// The time this Mac booted, from kern.boottime.
+    public static func bootTime() -> Date? {
+        var tv = timeval()
+        var size = MemoryLayout<timeval>.size
+        var mib: [Int32] = [CTL_KERN, KERN_BOOTTIME]
+        guard sysctl(&mib, 2, &tv, &size, nil, 0) == 0 else { return nil }
+        return Date(timeIntervalSince1970: Double(tv.tv_sec) + Double(tv.tv_usec) / 1e6)
+    }
+
     public static func isRunning(_ pid: Int32) -> Bool {
         kill(pid, 0) == 0 || errno == EPERM
     }

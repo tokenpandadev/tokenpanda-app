@@ -5,8 +5,9 @@ import Foundation
 import Darwin
 import Feed
 
-/// 0.1.20, 30.11.2026: Reopen opened 13 of 14 sessions. The one left out had written its status line until it ended,
-/// and the last scan still listed it as open. Open now means a running process only. Files only under TestTemp.root.
+/// 0.1.20, 30.11.2026: Reopen opened 13 of 14 sessions after a shutdown. A session file the shutdown left behind, whose
+/// pid a new process had got, counted as a running session. A file from before the boot no longer counts. Files only
+/// under TestTemp.root.
 struct ReopenSkipTests {
     let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 
@@ -36,14 +37,40 @@ struct ReopenSkipTests {
         return f
     }
 
-    @Test func allFourteenEndedSessionsReopenThoughOneWroteItsStatusLineLast() throws {
-        // the morning of 30.11: 14 sessions ended at a shutdown; their session files were left with pids that no longer run
+    @Test func endedSessionsWhoseFilesWereLeftBehindAllReopen() throws {
+        // 14 sessions ended at a shutdown; one session file was left with a pid that no longer runs
         let offered = (1...14).map(entry)
         let dead = try endedPid()
         let folder = try settingsFolder(with: [(dead, id(14))])
         let pick = RestoreRecord.toReopen(offered, live: LiveSession.read(settingsFolders: [folder]))
         #expect(pick.entries.map(\.id) == offered.map(\.id))
         #expect(pick.open.isEmpty)
+    }
+
+    @Test func aFileFromBeforeTheBootIsNoSessionThoughItsPidRunsAgain() throws {
+        // the morning of 30.11: a file left by the shutdown, without procStart, whose low pid a new process got after the
+        // boot; both readers must leave it out, so all 14 reopen
+        let offered = (1...14).map(entry)
+        let folder = try settingsFolder(with: [(getpid(), id(14))])
+        let file = folder.appendingPathComponent("sessions/\(getpid()).json")
+        let boot = Date()
+        try FileManager.default.setAttributes([.modificationDate: boot.addingTimeInterval(-60)], ofItemAtPath: file.path)
+        #expect(LiveSession.read(settingsFolders: [folder], bootedAt: boot).isEmpty)
+        var cache = LiveSessionCache()
+        #expect(cache.read(settingsFolders: [folder], bootedAt: boot).isEmpty)
+        let pick = RestoreRecord.toReopen(offered, live: LiveSession.read(settingsFolders: [folder], bootedAt: boot))
+        #expect(pick.entries.count == 14 && pick.open.isEmpty)
+        // the same file written after the boot is a running session
+        try FileManager.default.setAttributes([.modificationDate: boot.addingTimeInterval(1)], ofItemAtPath: file.path)
+        #expect(LiveSession.read(settingsFolders: [folder], bootedAt: boot).map(\.sessionId) == [id(14)])
+        #expect(cache.read(settingsFolders: [folder], bootedAt: boot).map(\.sessionId) == [id(14)])
+    }
+
+    @Test func beforeBootNeedsBothTimes() {
+        let b = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(LiveSession.beforeBoot(b.addingTimeInterval(-1), bootedAt: b))
+        #expect(!LiveSession.beforeBoot(b, bootedAt: b))
+        #expect(!LiveSession.beforeBoot(nil, bootedAt: b) && !LiveSession.beforeBoot(b, bootedAt: nil))
     }
 
     @Test func aSessionWhoseProcessRunsIsLeftOutAndNamed() throws {
@@ -67,15 +94,10 @@ struct ReopenSkipTests {
         #expect(pick.entries == offered && pick.open.isEmpty)
     }
 
-    @Test func reopenNoLongerReadsTheFeedScan() throws {
-        // the app's reopen() decides open by running processes only: no feedState in it
-        let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../Sources/App/ControllerRestore.swift").standardized, encoding: .utf8)
-        guard let start = src.range(of: "func reopen() {"), let end = src.range(of: "func openSessions(", range: start.upperBound..<src.endIndex) else {
-            Issue.record("reopen() not found"); return
-        }
-        let body = src[start.upperBound..<end.lowerBound]
-        #expect(!body.contains("feedState"))
-        #expect(body.contains("RestoreRecord.toReopen"))
+    @Test func aSessionFeedingNowIsLeftOutThoughItsSessionFileIsNotSeen() {
+        // a session under a settings folder the app does not scan, resumed by hand before the click
+        let offered = (1...3).map(entry)
+        let pick = RestoreRecord.toReopen(offered, live: [], feeding: [id(3)])
+        #expect(pick.entries.map(\.id) == [id(1), id(2)] && pick.open == [id(3)])
     }
 }
