@@ -71,23 +71,26 @@ struct ReopenSkipTests {
         let old = started.addingTimeInterval(-3600)
         // a file with a matching procStart stays a session though its time reads early, as after a clock step forward
         let withStart = LiveSession(pid: 4242, sessionId: id(1), folder: nil, name: nil, procStart: started)
-        #expect(withStart.isRunning(fileWritten: old, startTime: { _ in started }, running: { _ in true }))
+        #expect(withStart.isRunning(fileWritten: old, bootedAt: nil, startTime: { _ in started }, running: { _ in true }))
         let without = LiveSession(pid: 4242, sessionId: id(1), folder: nil, name: nil)
-        #expect(!without.isRunning(fileWritten: old, startTime: { _ in started }, running: { _ in true }))
-        #expect(without.isRunning(fileWritten: started.addingTimeInterval(-1), startTime: { _ in started }, running: { _ in true }))
+        #expect(!without.isRunning(fileWritten: old, bootedAt: nil, startTime: { _ in started }, running: { _ in true }))
+        #expect(without.isRunning(fileWritten: started.addingTimeInterval(-1), bootedAt: nil, startTime: { _ in started }, running: { _ in true }))
         // written 0.6 s after the start while the clock was stepped back 5 s: still that session
-        #expect(without.isRunning(fileWritten: started.addingTimeInterval(-4.4), startTime: { _ in started }, running: { _ in true }))
-        #expect(without.isRunning(fileWritten: started.addingTimeInterval(-30), startTime: { _ in started }, running: { _ in true }))
-        #expect(!without.isRunning(fileWritten: started.addingTimeInterval(-31), startTime: { _ in started }, running: { _ in true }))
+        #expect(without.isRunning(fileWritten: started.addingTimeInterval(-4.4), bootedAt: nil, startTime: { _ in started }, running: { _ in true }))
+        #expect(without.isRunning(fileWritten: started.addingTimeInterval(-30), bootedAt: nil, startTime: { _ in started }, running: { _ in true }))
+        #expect(!without.isRunning(fileWritten: started.addingTimeInterval(-31), bootedAt: nil, startTime: { _ in started }, running: { _ in true }))
         // written seconds before a quick restart: within 30 s of the new process, but before the boot
         let boot = started.addingTimeInterval(-20)
         #expect(!without.isRunning(fileWritten: started.addingTimeInterval(-25), bootedAt: boot, startTime: { _ in started }, running: { _ in true }))
         #expect(without.isRunning(fileWritten: started.addingTimeInterval(-15), bootedAt: boot, startTime: { _ in started }, running: { _ in true }))
         // a file with procStart is never judged by the boot time
         #expect(withStart.isRunning(fileWritten: old, bootedAt: boot, startTime: { _ in started }, running: { _ in true }))
-        #expect(without.isRunning(fileWritten: nil, startTime: { _ in started }, running: { _ in true }))
-        #expect(without.isRunning(fileWritten: old, startTime: { _ in nil }, running: { _ in true }))
-        #expect(!without.isRunning(fileWritten: started, startTime: { _ in started }, running: { _ in false }))
+        #expect(without.isRunning(fileWritten: nil, bootedAt: nil, startTime: { _ in started }, running: { _ in true }))
+        #expect(without.isRunning(fileWritten: old, bootedAt: nil, startTime: { _ in nil }, running: { _ in true }))
+        #expect(!without.isRunning(fileWritten: started, bootedAt: nil, startTime: { _ in started }, running: { _ in false }))
+        // the start cannot be read: a file from before the boot still goes; no boot time: the 30 s rule alone
+        #expect(!without.isRunning(fileWritten: started.addingTimeInterval(-25), bootedAt: boot, startTime: { _ in nil }, running: { _ in true }))
+        #expect(without.isRunning(fileWritten: started.addingTimeInterval(-25), bootedAt: nil, startTime: { _ in started }, running: { _ in true }))
     }
 
     @Test func aStatusLineFileDatedAheadIsNotOpenAndGoes() {
