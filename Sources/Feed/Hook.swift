@@ -679,7 +679,8 @@ public enum SettingsFile {
         var mode: mode_t = 0o600
         var st = stat()
         if stat(target.path, &st) == 0 { mode = st.st_mode & 0o7777 }
-        let tmp = dir.appendingPathComponent(".\(target.lastPathComponent).tokenpanda-\(UUID().uuidString)")
+        // a short name of its own, not the target's name plus a suffix: a long file name would go over the 255 byte limit
+        let tmp = dir.appendingPathComponent(".tokenpanda-\(UUID().uuidString)")
         let fd = open(tmp.path, O_WRONLY | O_CREAT | O_EXCL, mode)
         guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         var ok = false
@@ -888,6 +889,19 @@ public struct HookSet: Sendable {
 
     /// The end of remove.sh's restore(): what the run did, said once (kept apart so removeScript stays readable).
     static let removeVerdict = """
+          if [ -n "$PT" ] && ! same && ! /usr/bin/plutil -convert json -o - "$T" >/dev/null 2>&1; then
+            # plutil's in-place edit failed and left the file broken (no room, in a folder closed to writing): the bytes
+            # as read go back; when even that fails, the copy is kept and named (recheck 30.11.2026)
+            if /bin/cat "$RD" > "$T" 2>/dev/null && same; then
+              cleanup
+              echo "tokenpanda: could not write $S, its status line entry is still there" >&2
+            else
+              K="$RD"; RD=""; cleanup
+              echo "tokenpanda: could not write $S and it may be cut short; a copy of it as it was is at $K" >&2
+            fi
+            FAIL=1
+            return 0
+          fi
           changed=""
           [ -n "$ok" ] || same || changed=1
           cleanup
@@ -972,8 +986,9 @@ public struct HookSet: Sendable {
           J=""
           if [ -f "$B" ]; then J=$(/usr/bin/plutil -extract statusLine json -o - "$B" 2>/dev/null) || J=""; fi
           T=$(/usr/bin/readlink -f "$S" 2>/dev/null) || T="$S"
-          ok=""; WF=""
-          N="$(/usr/bin/dirname "$T")/.$(/usr/bin/basename "$T").tokenpanda-$$"
+          ok=""; WF=""; PT=""
+          # a short name of its own: the file's name plus a suffix can go over the 255 byte limit (recheck 30.11.2026)
+          N="$(/usr/bin/dirname "$T")/.tokenpanda-zap-$$"
           # the bytes as read: each write below goes ahead only while the file still holds them, so a change Claude Code
           # or an editor makes meanwhile is left as it is (audit F-95)
           RD=$(/usr/bin/mktemp "${TMPDIR:-/tmp}/tokenpanda-zap.XXXXXX" 2>/dev/null) \
@@ -984,7 +999,12 @@ public struct HookSet: Sendable {
           fi
           if ! /bin/cat "$T" > "$RD" 2>/dev/null; then
             cleanup
-            echo "tokenpanda: could not read $T, its status line entry in $S is still there" >&2
+            if [ -r "$T" ]; then
+              # the file reads, so the copy could not be written: no room in the temp folder (recheck 30.11.2026)
+              echo "tokenpanda: could not copy $T into the temp folder (is the disk full?), its status line entry in $S is still there" >&2
+            else
+              echo "tokenpanda: could not read $T, its status line entry in $S is still there" >&2
+            fi
             FAIL=1; return 0
           fi
           same() { /usr/bin/cmp -s "$RD" "$T"; }
@@ -1002,13 +1022,17 @@ public struct HookSet: Sendable {
             # 28.11.2026). After a failed write in this folder plutil's in-place edit is not tried: it can fail the same
             # way and leave the file cut short. That holds when the empty file cannot be made in a folder open to
             # writing as well (a full disk); in a folder closed to writing plutil still edits the file in place.
-            MADE=""
+            MADE=""; STOP=""
             if [ ! -e "$N" ] && [ ! -L "$N" ]; then
+              # a stop between making the file and naming it would leave it: held until it is named (recheck 30.11.2026)
+              trap 'STOP=1' INT TERM HUP
               if (set -C; umask 077; : > "$N") 2>/dev/null; then
                 NW="$N"; MADE=1
               elif [ -w "$(/usr/bin/dirname "$N")" ] && [ ! -e "$N" ] && [ ! -L "$N" ]; then
                 WF=1
               fi
+              trap 'cleanup; exit 1' INT TERM HUP
+              if [ -n "$STOP" ]; then cleanup; exit 1; fi
             fi
             if [ -n "$MADE" ]; then
               # the output goes nowhere: bash prints what it could not write (recheck 30.11.2026)
@@ -1018,7 +1042,7 @@ public struct HookSet: Sendable {
               else
                 WF=1
               fi
-              # a file this run made and did not move goes now, not only at the end: the next folder names its own
+              # a file this run made and did not move goes now; the cleanup before the next folder would take it too
               if [ -z "$ok" ]; then /bin/rm -f "$N" 2>/dev/null; NW=""; fi
             fi
           fi
@@ -1028,6 +1052,7 @@ public struct HookSet: Sendable {
             else
               /usr/bin/plutil -remove statusLine "$T" >/dev/null 2>&1 && ok=1
             fi
+            [ -n "$ok" ] || PT=1
           fi
         \(removeVerdict)
 

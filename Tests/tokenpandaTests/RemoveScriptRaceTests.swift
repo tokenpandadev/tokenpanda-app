@@ -172,7 +172,7 @@ struct RemoveScriptRaceTests {
         #expect(r.status == 0, "\(r.out)")
         let folder = s.file.deletingLastPathComponent()
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
-        let foreign = try #require(names.first { $0.hasPrefix(".settings.json.tokenpanda-") && !$0.hasSuffix(".keep") })
+        let foreign = try #require(names.first { $0.hasPrefix(".tokenpanda-zap-") && !$0.hasSuffix(".keep") })
         #expect(try String(contentsOf: folder.appendingPathComponent(foreign), encoding: .utf8) == "foreign")
     }
 
@@ -213,6 +213,77 @@ struct RemoveScriptRaceTests {
         #expect(try String(contentsOf: s.file, encoding: .utf8) == before)
         let leftovers = try FileManager.default.contentsOfDirectory(atPath: s.file.deletingLastPathComponent().path)
         #expect(leftovers == ["settings.json"])
+    }
+
+    /// Recheck 30.11.2026: in a folder closed to writing plutil edits in place; when that fails on a full disk and leaves
+    /// the file broken, the bytes as read go back, or the copy is kept and named.
+    @Test func aFailedInPlaceEditPutsTheFileBackOrNamesACopy() throws {
+        let s = try installed("{\"model\": \"a\", \"env\": {\"K\": \"v\"}}\n")
+        let before = try String(contentsOf: s.file, encoding: .utf8)
+        let folder = s.file.deletingLastPathComponent().path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
+        let r = try zap(s, otherWriter: nil, run: "trap '' XFSZ; ulimit -f 0")
+        #expect(r.status == 1)
+        #expect(r.out.contains("could not write"))
+        #expect(!r.out.contains("changed while"))
+        let after = try String(contentsOf: s.file, encoding: .utf8)
+        if after != before {
+            let marker = "a copy of it as it was is at "
+            let at = try #require(r.out.range(of: marker))
+            let path = String(r.out[at.upperBound...].prefix { $0 != "\n" })
+            #expect(try String(contentsOf: URL(fileURLWithPath: path), encoding: .utf8) == before)
+        }
+    }
+
+    /// Recheck 30.11.2026: a stop right after the temp file is made, before it is named for the clean up, leaves nothing.
+    @Test func aStopRightAfterTheTempFileIsMadeLeavesNothing() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let r = try zap(s, otherWriter: nil, at: "(set -C; umask 077; : > \"$N\")",
+                        run: "(set -C; umask 077; : > \"$N\"; kill -INT $$)")
+        #expect(r.status != 0)
+        let names = try FileManager.default.contentsOfDirectory(atPath: s.file.deletingLastPathComponent().path)
+        #expect(names == ["settings.json"])
+    }
+
+    /// Recheck 30.11.2026: no room for the check copy in the temp folder says so, not that the file cannot be read.
+    @Test func noRoomForTheCheckCopySaysSo() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let before = try String(contentsOf: s.file, encoding: .utf8)
+        let r = try zap(s, otherWriter: nil, at: "if ! /bin/cat \"$T\" > \"$RD\"",
+                        run: "trap '' XFSZ; ulimit -f 0; if ! /bin/cat \"$T\" > \"$RD\"")
+        #expect(r.status == 1)
+        #expect(r.out.contains("could not copy"))
+        #expect(!r.out.contains("could not read"))
+        #expect(try String(contentsOf: s.file, encoding: .utf8) == before)
+    }
+
+    /// Recheck 30.11.2026: a settings.json that links to a file with a long name still loses the entry; the temp file has
+    /// a short name of its own (the long name plus a suffix went over 255 bytes).
+    @Test func aLongFileNameStillLosesTheEntry() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let folder = s.file.deletingLastPathComponent()
+        let long = folder.appendingPathComponent(String(repeating: "s", count: 240) + ".json")
+        try FileManager.default.moveItem(at: s.file, to: long)
+        try FileManager.default.createSymbolicLink(at: s.file, withDestinationURL: long)
+        let r = try zap(s, otherWriter: nil)
+        #expect(r.status == 0, "\(r.out)")
+        let back = try #require((try JSONSerialization.jsonObject(with: Data(contentsOf: long))) as? [String: Any])
+        #expect(back["statusLine"] == nil && back["model"] as? String == "a")
+    }
+
+    /// The same for the app's own Install: its temp file has a short name too.
+    @Test func installThroughALinkToALongNameWorks() throws {
+        let root = TestTemp.root.appendingPathComponent("removerace-\(UUID().uuidString)", isDirectory: true)
+        let claude = root.appendingPathComponent("home/.claude")
+        try FileManager.default.createDirectory(at: claude, withIntermediateDirectories: true)
+        let long = claude.appendingPathComponent(String(repeating: "s", count: 240) + ".json")
+        try Data("{\"model\": \"a\"}\n".utf8).write(to: long)
+        try FileManager.default.createSymbolicLink(at: claude.appendingPathComponent("settings.json"), withDestinationURL: long)
+        let set = HookSet(folders: [claude], dataDir: root.appendingPathComponent("data"), home: root.appendingPathComponent("home"))
+        _ = try set.install()
+        let back = try #require((try JSONSerialization.jsonObject(with: Data(contentsOf: long))) as? [String: Any])
+        #expect(back["statusLine"] != nil && back["model"] as? String == "a")
     }
 
     /// Recheck 30.11.2026: a folder named settings.json holds no entry; the zap goes on without a message.
@@ -257,7 +328,7 @@ struct RemoveScriptRaceTests {
         #expect(r.status != 0)
         let folder = s.file.deletingLastPathComponent()
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
-        let foreign = try #require(names.first { $0.hasPrefix(".settings.json.tokenpanda-") })
+        let foreign = try #require(names.first { $0.hasPrefix(".tokenpanda-zap-") })
         #expect(try String(contentsOf: folder.appendingPathComponent(foreign), encoding: .utf8) == "foreign")
     }
 
