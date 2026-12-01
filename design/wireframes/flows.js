@@ -45,7 +45,7 @@ window.FLOWS = [
     ],
     "do": "Click Open.",
     "now": "works",
-    "ev": "Developer ID, notarised, ticket stapled (0.1.20); spctl: accepted, source=Notarized Developer ID; flow-test-0.1.20-signed A4. Until 0.1.19: Not Opened, Open Anyway in Privacy and Security, a second warning and the password.",
+    "ev": "Developer ID, notarised, ticket stapled (0.1.20); spctl: accepted, source=Notarized Developer ID; flow-test-0.1.20-final A1 and A2 (online wording), flow-test-0.1.20-signed A4 (offline). Until 0.1.19: Not Opened, Open Anyway in Privacy and Security, a second warning and the password.",
     "walk": "click"
    },
    {

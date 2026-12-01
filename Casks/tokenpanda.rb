@@ -49,7 +49,7 @@ cask "tokenpanda" do
     settings.json and its folder readable and writable), or click "Remove
     the status line entry" in Settings, which needs the same.
     With Open at login on, a "tokenpanda" row can stay in System Settings,
-    General, Login Items & Extensions; it starts nothing, and the minus
-    button removes it.
+    General, Login Items (Login Items & Extensions from macOS 15); it
+    starts nothing, and the minus button removes it.
   EOS
 end

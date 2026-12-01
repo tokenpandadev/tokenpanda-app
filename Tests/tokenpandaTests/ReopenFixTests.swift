@@ -281,6 +281,20 @@ struct ReopenFixTests {
         #expect(set.status().scriptMissing)
     }
 
+    /// VM test 01.12.2026 (A5): a settings.json made, folder and all, after launch moves the stamp, and the status read
+    /// again names its status line, so the Install line says it is kept and chained.
+    @Test func aSettingsFileMadeAfterLaunchMovesTheStamp() throws {
+        let home = try dir("home"), data = try dir("data")
+        let claude = home.appendingPathComponent(".claude")
+        let set = HookSet(folders: [claude], dataDir: data, home: home)
+        let before = set.stamp()
+        #expect(set.status().previousCommand == nil)
+        try FileManager.default.createDirectory(at: claude, withIntermediateDirectories: true)
+        try Data(#"{"statusLine": {"type": "command", "command": "mine.sh"}}"#.utf8).write(to: claude.appendingPathComponent("settings.json"))
+        #expect(set.stamp() != before)
+        #expect(set.status().previousCommand == "mine.sh")
+    }
+
     // MARK: 24.10 background work
 
     @Test func theHomeFolderIsLookedAtOnceAMinuteOrWhenForced() {
