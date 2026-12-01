@@ -910,12 +910,27 @@ public struct HookSet: Sendable {
           R=$(/usr/bin/osascript -l JavaScript -e "$READ" "$1" cmd 2>/dev/null) || return 2
           case "$R" in y*) printf '%s' "${R#y}"; return 0 ;; n) return 1 ;; *) return 2 ;; esac
         }
-        # the entry saved at install, as JSON: 0 and the entry, 1 when there is none or it cannot be read
+        # the entry saved at install, as JSON: 0 and the entry, 1 when it holds none, 2 when it cannot be read (recheck
+        # 01.12.2026: a saved entry dropped without a word is the user's own status line lost)
         savedof() {
           /usr/bin/plutil -extract statusLine json -o - "$1" 2>/dev/null && return 0
           /usr/bin/plutil -convert json -o - "$1" >/dev/null 2>&1 && return 1
-          R=$(/usr/bin/osascript -l JavaScript -e "$READ" "$1" json 2>/dev/null) || return 1
-          case "$R" in y*) printf '%s' "${R#y}"; return 0 ;; *) return 1 ;; esac
+          R=$(/usr/bin/osascript -l JavaScript -e "$READ" "$1" json 2>/dev/null) || return 2
+          case "$R" in y*) printf '%s' "${R#y}"; return 0 ;; n) return 1 ;; *) return 2 ;; esac
+        }
+        # no command read from $2: nothing to do, unless the file cannot be read (closed, or JSON that neither plutil nor
+        # JSON.parse takes) while it may hold the entry $3, as is or with its slashes escaped; then the zap stops (recheck
+        # 01.12.2026)
+        unsaved() {
+          echo "tokenpanda: could not read the entry saved at install in $1, the status line entry in $2 is still there; click Remove the status line entry in tokenpanda's Settings, or remove it by hand" >&2
+          FAIL=1
+        }
+        nocmd() {
+          E=$(printf '%s' "$3" | /usr/bin/sed 's#/#\\\\/#g')
+          if [ ! -r "$2" ] || { [ "$1" = 2 ] && { /usr/bin/grep -qF -- "$3" "$2" || /usr/bin/grep -qF -- "$E" "$2"; } 2>/dev/null; }; then
+            echo "tokenpanda: could not read $2, a status line entry in it is still there" >&2
+            FAIL=1
+          fi
         }
         """
 
@@ -1008,16 +1023,9 @@ public struct HookSet: Sendable {
             fi
             return 0
           fi
-          if ! cmd=$(cmdof "$S"); then
-            # no statusLine member: nothing to do; a file that cannot be read may still hold the entry, so the zap stops
-            if [ ! -r "$S" ]; then
-              echo "tokenpanda: could not read $S, a status line entry in it is still there" >&2
-              FAIL=1
-            fi
-            return 0
-          fi
+          cmd=$(cmdof "$S") || { nocmd "$?" "$S" "$OURS"; return 0; }
           [ "$cmd" = "$OURS" ] || return 0
-          J=""; if [ -f "$B" ]; then J=$(savedof "$B") || J=""; fi
+          J=""; if [ -f "$B" ]; then J=$(savedof "$B") || { [ "$?" = 1 ] || { unsaved "$B" "$S"; return 0; }; J=""; }; fi
           T=$(/usr/bin/readlink -f "$S" 2>/dev/null) || T="$S"
           ok=""
           # a short name of its own: the file's name plus a suffix can go over the 255 byte limit (recheck 30.11.2026)

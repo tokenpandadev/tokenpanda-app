@@ -429,6 +429,34 @@ struct RemoveScriptRaceTests {
         #expect(try Data(contentsOf: s.file) == before)
     }
 
+    /// Recheck 01.12.2026: a readable file that neither plutil nor JSON.parse takes, holding the entry, stops the zap;
+    /// one without the entry is nothing to do.
+    @Test func aFileNoReaderTakesThatHoldsTheEntryStopsTheZap() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let good = try String(contentsOf: s.file, encoding: .utf8)
+        for broken in [good.replacingOccurrences(of: "\"model\": \"a\"", with: "\"model\": \"a\\u0000\","),
+                       good.replacingOccurrences(of: "/", with: "\\/").replacingOccurrences(of: "\"model\": \"a\"", with: "\"model\": \"a\",,")] {
+            try Data(broken.utf8).write(to: s.file)
+            let r = try zap(s, otherWriter: nil)
+            #expect(r.status == 1, "\(r.out)")
+            #expect(r.out.contains("could not read") && r.out.contains("still there"))
+            #expect(try String(contentsOf: s.file, encoding: .utf8) == broken)
+        }
+        try Data("{\"model\": \"a\",,}\n".utf8).write(to: s.file)
+        #expect(try zap(s, otherWriter: nil).status == 0)
+    }
+
+    @Test func aSavedEntryNoReaderTakesStopsTheZap() throws {
+        let s = try installed("{\"model\": \"a\", \"statusLine\": {\"type\": \"command\", \"command\": \"mine\"}}\n")
+        let saved = s.set.hooks[0].backupPath
+        try Data("{\"statusLine\": {\"command\": \"mine\"},,}".utf8).write(to: saved)
+        let before = try Data(contentsOf: s.file)
+        let r = try zap(s, otherWriter: nil)
+        #expect(r.status == 1, "\(r.out)")
+        #expect(r.out.contains("could not read the entry saved at install"))
+        #expect(try Data(contentsOf: s.file) == before)
+    }
+
     @Test func theReaderFitsInSingleQuotes() {
         #expect(!SettingsText.zapReadScript.contains("'") && !SettingsText.zapReadScript.contains("\\"))
     }
