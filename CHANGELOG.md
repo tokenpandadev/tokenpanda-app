@@ -5,7 +5,7 @@
 - Signed with an Apple Developer ID and notarised by Apple. macOS opens the download with one question (tested on macOS 26); Open Anyway in System Settings and the password are no longer needed. An update from 0.1.19 keeps Open at login, notifications and your settings.
 - When Anthropic resets the weekly limit in the middle of a week, the figure now drops with it, also when the week's first reset came while tokenpanda was closed, and it is no longer pushed back up by idle sessions still showing the old number.
 - Install and Remove no longer overwrite settings.json when Claude Code or an editor changed it after tokenpanda read it; they say so, and a second click goes through.
-- brew uninstall --zap stops, and keeps tokenpanda's data, when it cannot take the status line entry out of settings.json, instead of leaving an entry that points at a deleted script. This holds once 0.1.20 has run; the message says what went wrong and the Homebrew note says what to do. On a full disk, 0.1.19's zap could leave settings.json empty or cut short; 0.1.20 never writes over the file in place, so it stays whole. A settings folder closed to writing now stops the zap with a message to make it writable and run the zap again; 0.1.19 wrote over the file in place there.
+- brew uninstall --zap stops, and keeps tokenpanda's data, when it cannot take the status line entry out of settings.json, instead of leaving an entry that points at a deleted script. This holds once 0.1.20 has run; the message says what went wrong and the Homebrew note says what to do. On a full disk, 0.1.19's zap could leave settings.json empty or cut short; 0.1.20 never writes over the file in place: the edit goes into a new file beside it that then takes its place, so a stop or a full disk leaves the old file as it was. A settings.json with a \u0000 in a value no longer keeps the entry after the zap. A settings folder closed to writing now stops the zap with a message to make it writable and run the zap again; 0.1.19 wrote over the file in place there.
 - The list price and subagent share say "7 days" in every section, so under "Tokens by session  today" they no longer read as today's.
 - Reopen no longer leaves out a session after a shutdown because a new process got the number its old one had.
 - A session whose status line file was written while the clock ran ahead no longer stays in Open sessions until the clock catches up.
@@ -13,8 +13,8 @@
 - Reopen's notices say when a session will run without permission checks again, as it was started.
 - A change of time zone redraws the panel in the new zone.
 - The Install line in the panel notices a settings.json made while tokenpanda runs, at the next open of the panel.
-- The notice after a restart waits 30 s after launch instead of 15, to come after macOS's "Login Item Added" banner at login.
-- The README and the Homebrew note say how to remove the "tokenpanda" row macOS can leave in Login Items after an uninstall.
+- The notice after a restart waits 30 s after launch instead of 15, so it shows as its own banner and no longer goes under macOS's "Login Item Added" banner at login.
+- After an uninstall with Open at login on, macOS can keep a "tokenpanda" row in Login Items and show "Login Item Added" for it at the next login. It starts nothing; the README and the Homebrew note say the minus button removes it.
 
 ## 0.1.19, 2026-11-11
 

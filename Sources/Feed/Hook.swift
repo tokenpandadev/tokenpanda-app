@@ -449,6 +449,15 @@ public enum SettingsText {
         return String(decoding: d, as: UTF8.self)
     }
 
+    /// remove.sh's reader for a file plutil cannot read: a[1] "cmd" gives statusLine.command, "json" the whole entry.
+    /// No single quote and no backslash, as it sits in single quotes in the script.
+    public static let zapReadScript = #"""
+    function run(a){try{var t=$.NSString.stringWithContentsOfFileEncodingError(a[0],4,null).js;if(t.charCodeAt(0)===65279)t=t.slice(1);
+    var o=JSON.parse(t);if(o===null||typeof o!=="object"||Array.isArray(o))return "e";var s=o.statusLine;
+    if(a[1]==="json")return s===undefined?"n":"y"+JSON.stringify(s);
+    return s!==null&&typeof s==="object"&&typeof s.command==="string"?"y"+s.command:"n"}catch(e){return "e"}}
+    """#
+
     /// The same member edit for remove.sh, in JavaScript for osascript (part of macOS): argument one the file, two the
     /// saved statusLine as JSON or empty to remove the key. It prints the new text followed by one x, which sh strips, so
     /// that a missing or doubled final line break survives the command substitution; or nothing when the file is not a
@@ -887,14 +896,37 @@ public struct HookSet: Sendable {
     /// saved entry or removes the key, and deletes a settings.json that Install created and that is empty again.
     public var removeScriptPath: URL? { hooks.first.map { $0.dataDir.appendingPathComponent("remove.sh") } }
 
+    /// remove.sh's reader for a file plutil cannot read and cmdof, which reads a status line command through plutil or
+    /// else that reader (kept apart so removeScript stays readable).
+    static let removeReader = """
+        # reads one file's statusLine for cmdof and the saved entry, when plutil cannot read the file at all: plutil refuses
+        # a \\u0000 in a string that JSON.parse and the app take (code review 01.12.2026). y and the value, n for none, e when
+        # the file cannot be read
+        READ='\(SettingsText.zapReadScript)'
+        # the command of a file's status line entry: 0 and the command, 1 when it has none, 2 when the file cannot be read
+        cmdof() {
+          /usr/bin/plutil -extract statusLine.command raw -o - "$1" 2>/dev/null && return 0
+          /usr/bin/plutil -convert json -o - "$1" >/dev/null 2>&1 && return 1
+          R=$(/usr/bin/osascript -l JavaScript -e "$READ" "$1" cmd 2>/dev/null) || return 2
+          case "$R" in y*) printf '%s' "${R#y}"; return 0 ;; n) return 1 ;; *) return 2 ;; esac
+        }
+        # the entry saved at install, as JSON: 0 and the entry, 1 when there is none or it cannot be read
+        savedof() {
+          /usr/bin/plutil -extract statusLine json -o - "$1" 2>/dev/null && return 0
+          /usr/bin/plutil -convert json -o - "$1" >/dev/null 2>&1 && return 1
+          R=$(/usr/bin/osascript -l JavaScript -e "$READ" "$1" json 2>/dev/null) || return 1
+          case "$R" in y*) printf '%s' "${R#y}"; return 0 ;; *) return 1 ;; esac
+        }
+        """
+
     /// The end of remove.sh's restore(): what the run did, said once (kept apart so removeScript stays readable).
     static let removeVerdict = """
           changed=""
           [ -n "$ok" ] || same || changed=1
           cleanup
-          if now=$(/usr/bin/plutil -extract statusLine.command raw -o - "$S" 2>/dev/null); then
+          if now=$(cmdof "$S"); then
             :
-          elif [ -f "$S" ] && ! /usr/bin/plutil -convert json -o - "$S" >/dev/null 2>&1; then
+          elif [ "$?" = 2 ] && [ -f "$S" ]; then
             # a file that cannot be read now (another writer midway, or broken): count the entry as still there
             now="$OURS"
           else
@@ -908,6 +940,12 @@ public struct HookSet: Sendable {
           if [ -n "$changed" ]; then
             # another writer changed the file after it was read: nothing to make writable, a second run goes through
             echo "tokenpanda: $S changed while the zap was editing it, its status line entry is still there; run the zap again" >&2
+            FAIL=1
+            return 0
+          fi
+          if [ -z "$ok" ] && [ -z "$OUT" ]; then
+            # neither the JavaScript nor plutil gave an edited text: nothing was written (code review 01.12.2026)
+            echo "tokenpanda: could not edit $S, its status line entry is still there" >&2
             FAIL=1
             return 0
           fi
@@ -949,6 +987,7 @@ public struct HookSet: Sendable {
         # cut short. When the entry is still there afterwards it says so and the script exits 1.
         EDIT='\(SettingsText.zapScript)'
         FAIL=0
+        \(removeReader)
         # the check copy (in the temp folder) and the temp file this run made next to the file being edited; both go on every exit, also when the zap is stopped
         # (code review CR-1 and its recheck, 26.11.2026)
         RD=""; NW=""
@@ -969,7 +1008,7 @@ public struct HookSet: Sendable {
             fi
             return 0
           fi
-          if ! cmd=$(/usr/bin/plutil -extract statusLine.command raw -o - "$S" 2>/dev/null); then
+          if ! cmd=$(cmdof "$S"); then
             # no statusLine member: nothing to do; a file that cannot be read may still hold the entry, so the zap stops
             if [ ! -r "$S" ]; then
               echo "tokenpanda: could not read $S, a status line entry in it is still there" >&2
@@ -978,8 +1017,7 @@ public struct HookSet: Sendable {
             return 0
           fi
           [ "$cmd" = "$OURS" ] || return 0
-          J=""
-          if [ -f "$B" ]; then J=$(/usr/bin/plutil -extract statusLine json -o - "$B" 2>/dev/null) || J=""; fi
+          J=""; if [ -f "$B" ]; then J=$(savedof "$B") || J=""; fi
           T=$(/usr/bin/readlink -f "$S" 2>/dev/null) || T="$S"
           ok=""
           # a short name of its own: the file's name plus a suffix can go over the 255 byte limit (recheck 30.11.2026)

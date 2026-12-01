@@ -398,6 +398,41 @@ struct RemoveScriptRaceTests {
         #expect(try String(contentsOf: folder.appendingPathComponent(foreign), encoding: .utf8) == "foreign")
     }
 
+    /// Code review 01.12.2026: plutil refuses a \u0000 in a string that JSON.parse and the app take; the zap passed over
+    /// such a file as if it held no entry, and the entry was left pointing at a deleted script.
+    @Test func aFilePlutilCannotReadStillLosesTheEntry() throws {
+        let s = try installed("{\"model\": \"a\", \"env\": {\"X\": \"a\\u0000b\"}}\n")
+        let r = try zap(s, otherWriter: nil)
+        #expect(r.status == 0, "\(r.out)")
+        #expect(r.out.contains("status line entry removed"))
+        let back = try #require((try JSONSerialization.jsonObject(with: Data(contentsOf: s.file))) as? [String: Any])
+        #expect(back["statusLine"] == nil && back["model"] as? String == "a")
+        #expect((back["env"] as? [String: String])?["X"] == "a\u{0}b")
+    }
+
+    @Test func aSavedEntryPlutilCannotReadIsPutBack() throws {
+        let s = try installed("{\"model\": \"a\", \"statusLine\": {\"type\": \"command\", \"command\": \"mine\", \"note\": \"a\\u0000b\"}}\n")
+        let r = try zap(s, otherWriter: nil)
+        #expect(r.status == 0, "\(r.out)")
+        let back = try #require((try JSONSerialization.jsonObject(with: Data(contentsOf: s.file))) as? [String: Any])
+        let line = try #require(back["statusLine"] as? [String: Any])
+        #expect(line["command"] as? String == "mine" && line["note"] as? String == "a\u{0}b")
+    }
+
+    @Test func aFileNoEditorCanReadSaysItCouldNotEdit() throws {
+        // the JavaScript cannot run and plutil cannot read the file: nothing is written, and the message names the edit
+        let s = try installed("{\"model\": \"a\", \"env\": {\"X\": \"a\\u0000b\"}}\n")
+        let before = try Data(contentsOf: s.file)
+        let r = try zap(s, otherWriter: nil, at: javaScript, run: "/usr/bin/false")
+        #expect(r.status == 1)
+        #expect(r.out.contains("could not edit") && r.out.contains("its status line entry is still there"))
+        #expect(try Data(contentsOf: s.file) == before)
+    }
+
+    @Test func theReaderFitsInSingleQuotes() {
+        #expect(!SettingsText.zapReadScript.contains("'") && !SettingsText.zapReadScript.contains("\\"))
+    }
+
     @Test func theShippedScriptCarriesNoTestCode() throws {
         let s = try installed("{}\n")
         let script = try String(contentsOf: try #require(s.set.removeScriptPath), encoding: .utf8)

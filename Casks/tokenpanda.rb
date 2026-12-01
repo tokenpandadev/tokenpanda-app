@@ -48,10 +48,10 @@ cask "tokenpanda" do
     the error says it could not read or write, first make that
     settings.json and its folder readable and writable), or click "Remove
     the status line entry" in Settings, which needs the same.
-    With Open at login on, a "tokenpanda" row can stay in System Settings,
-    General, Login Items (Login Items & Extensions from macOS 15), and
-    macOS can still show "Login Item Added" for it at the next login. It
-    starts nothing; remove the row with the minus button right after the
-    zap.
+    If Open at login was on when you zap tokenpanda, a "tokenpanda" row
+    can stay in System Settings, General, Login Items (Login Items &
+    Extensions from macOS 15), and macOS can still show "Login Item Added"
+    for it at the next login. It starts nothing; the minus button below
+    the list removes the row.
   EOS
 end
