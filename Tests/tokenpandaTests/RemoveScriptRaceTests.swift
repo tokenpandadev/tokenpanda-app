@@ -106,18 +106,19 @@ struct RemoveScriptRaceTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: s.root.appendingPathComponent("tmp").path).isEmpty)
     }
 
-    /// Recheck 26.11.2026: a writable settings.json in a folder that cannot be written still loses the entry, as in 0.1.19
-    /// (plutil edits it in place), so must_succeed does not stop a zap that worked before.
-    @Test func aReadOnlyFolderStillLosesTheEntry() throws {
+    /// Recheck 30.11.2026: the file is never written over in place, so a settings folder closed to writing stops the zap
+    /// with a message that says how to go on, and settings.json stays as it was (0.1.19 wrote over it in place).
+    @Test func aFolderClosedToWritingStopsTheZapAndKeepsTheFile() throws {
         let s = try installed("{\"model\": \"a\"}\n")
+        let before = try String(contentsOf: s.file, encoding: .utf8)
         let folder = s.file.deletingLastPathComponent()
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
         let r = try zap(s, otherWriter: nil)
-        #expect(r.status == 0, "\(r.out)")
-        let back = try #require((try JSONSerialization.jsonObject(with: Data(contentsOf: s.file))) as? [String: Any])
-        #expect(back["statusLine"] == nil)
-        #expect(back["model"] as? String == "a")
+        #expect(r.status == 1)
+        #expect(r.out.contains("closed to writing") && r.out.contains("writable and run the zap again"), "\(r.out)")
+        #expect(try String(contentsOf: s.file, encoding: .utf8) == before)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["settings.json"])
         #expect(try FileManager.default.contentsOfDirectory(atPath: s.root.appendingPathComponent("tmp").path).isEmpty)
     }
 
@@ -164,12 +165,15 @@ struct RemoveScriptRaceTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: s.root.appendingPathComponent("tmp").path).isEmpty)
     }
 
-    /// Recheck N2: a file with the script's temp name that this run did not make is never deleted.
+    /// Recheck N2: a file with the script's temp name that this run did not make is never deleted. The run then has no
+    /// file of its own to write and stops with settings.json as it was; the next run has another pid, so another name.
     @Test func aForeignTempNamedFileSurvives() throws {
         let s = try installed("{\"model\": \"a\"}\n")
+        let before = try String(contentsOf: s.file, encoding: .utf8)
         let line = "/bin/cp \"$T\" \"$N.keep\"; printf foreign > \"$N\""
         let r = try zap(s, otherWriter: nil, run: line)
-        #expect(r.status == 0, "\(r.out)")
+        #expect(r.status == 1 && r.out.contains("could not write"), "\(r.out)")
+        #expect(try String(contentsOf: s.file, encoding: .utf8) == before)
         let folder = s.file.deletingLastPathComponent()
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
         let foreign = try #require(names.first { $0.hasPrefix(".tokenpanda-zap-") && !$0.hasSuffix(".keep") })
@@ -202,8 +206,8 @@ struct RemoveScriptRaceTests {
         #expect(!r.out.contains("\"model\""))
     }
 
-    /// Recheck 30.11.2026: on a full disk the empty temp file cannot be made either; plutil's in-place edit is then not
-    /// tried, so settings.json stays whole.
+    /// Recheck 30.11.2026: on a full disk the empty temp file cannot be made either; nothing is written over the file in
+    /// place, so settings.json stays whole.
     @Test func aTempFileThatCannotBeMadeKeepsTheFileWhole() throws {
         let s = try installed("{\"model\": \"a\", \"env\": {\"K\": \"v\"}}\n")
         let before = try String(contentsOf: s.file, encoding: .utf8)
@@ -215,58 +219,40 @@ struct RemoveScriptRaceTests {
         #expect(leftovers == ["settings.json"])
     }
 
-    /// Recheck 30.11.2026: in a folder closed to writing the edit is made on a copy in the temp folder and written over
-    /// the file in place. Helpers: a settings folder closed to writing, and the zap with one script line swapped.
-    func closedFolder(_ s: Setup) throws -> String {
+    /// Recheck 30.11.2026: when the JavaScript edit fails, plutil makes the edit, to a string, and it goes through the
+    /// same new file renamed over the old one; nothing is written over the file in place.
+    let javaScript = "/usr/bin/osascript -l JavaScript -e \"$EDIT\" \"$T\" \"$J\""
+
+    @Test func whenTheJavaScriptEditFailsPlutilRemovesTheEntry() throws {
+        let s = try installed("{\"model\": \"a\", \"env\": {\"K\": \"v\"}}\n")
+        let r = try zap(s, otherWriter: nil, at: javaScript, run: "/usr/bin/false")
+        #expect(r.status == 0, "\(r.out)")
+        let back = try #require((try JSONSerialization.jsonObject(with: Data(contentsOf: s.file))) as? [String: Any])
+        #expect(back["statusLine"] == nil && back["model"] as? String == "a")
+        #expect((back["env"] as? [String: String]) == ["K": "v"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: s.file.deletingLastPathComponent().path) == ["settings.json"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: s.root.appendingPathComponent("tmp").path).isEmpty)
+    }
+
+    @Test func whenTheJavaScriptEditFailsPlutilPutsTheSavedEntryBack() throws {
+        let s = try installed("{\"model\": \"a\", \"statusLine\": {\"type\": \"command\", \"command\": \"mine\"}}\n")
+        let r = try zap(s, otherWriter: nil, at: javaScript, run: "/usr/bin/false")
+        #expect(r.status == 0, "\(r.out)")
+        let back = try #require((try JSONSerialization.jsonObject(with: Data(contentsOf: s.file))) as? [String: Any])
+        #expect((back["statusLine"] as? [String: Any])?["command"] as? String == "mine")
+        #expect(back["model"] as? String == "a")
+    }
+
+    @Test func plutilsEditInAFolderClosedToWritingKeepsTheFile() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let before = try String(contentsOf: s.file, encoding: .utf8)
         let folder = s.file.deletingLastPathComponent().path
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
-        return folder
-    }
-    let inPlace = "{ /bin/cat \"$ED\" > \"$T\"; }"
-    let settings = "{\"model\": \"a\", \"env\": {\"K\": \"v\"}}\n"
-
-    @Test func aFailedInPlaceWriteThatCutTheFileShortPutsItBack() throws {
-        let s = try installed(settings)
-        let before = try String(contentsOf: s.file, encoding: .utf8)
-        let folder = try closedFolder(s)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
-        let r = try zap(s, otherWriter: nil, at: inPlace, run: "{ : > \"$T\"; false; }")
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder) }
+        let r = try zap(s, otherWriter: nil, at: javaScript, run: "/usr/bin/false")
         #expect(r.status == 1)
-        #expect(r.out.contains("could not write") && !r.out.contains("cut short") && !r.out.contains("changed while"))
+        #expect(r.out.contains("closed to writing"))
         #expect(try String(contentsOf: s.file, encoding: .utf8) == before)
-    }
-
-    @Test func whenEvenPuttingItBackFailsACopyIsKeptAndNamed() throws {
-        let s = try installed(settings)
-        let before = try String(contentsOf: s.file, encoding: .utf8)
-        let folder = try closedFolder(s)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
-        let r = try zap(s, otherWriter: nil, at: "# before-in-place", run: "trap '' XFSZ; ulimit -f 0")
-        #expect(r.status == 1)
-        let marker = "a copy of it as it was is at "
-        let at = try #require(r.out.range(of: marker), "\(r.out)")
-        let path = String(r.out[at.upperBound...].prefix { $0 != "\n" })
-        #expect(try String(contentsOf: URL(fileURLWithPath: path), encoding: .utf8) == before)
-    }
-
-    @Test func anotherWriterBreakingTheFileBeforeTheInPlaceWriteIsLeftAsItIs() throws {
-        let s = try installed(settings)
-        let folder = try closedFolder(s)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
-        let r = try zap(s, otherWriter: nil, at: "# before-in-place", run: "printf '{\"model\": \"b\",' > \"$T\"")
-        #expect(r.status == 1)
-        #expect(r.out.contains("changed while"))
-        #expect(try String(contentsOf: s.file, encoding: .utf8) == "{\"model\": \"b\",")
-    }
-
-    @Test func anotherWriterBreakingTheFileDuringAFailedInPlaceWriteIsLeftAsItIs() throws {
-        let s = try installed(settings)
-        let folder = try closedFolder(s)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
-        let r = try zap(s, otherWriter: nil, at: inPlace, run: "{ printf '{\"model\": \"b\",' > \"$T\"; false; }")
-        #expect(r.status == 1)
-        #expect(r.out.contains("changed while"))
-        #expect(try String(contentsOf: s.file, encoding: .utf8) == "{\"model\": \"b\",")
     }
 
     /// Recheck 30.11.2026: a stop right after the temp file is made, before it is named for the clean up, leaves nothing.
@@ -369,6 +355,8 @@ struct RemoveScriptRaceTests {
         let s = try installed("{}\n")
         let script = try String(contentsOf: try #require(s.set.removeScriptPath), encoding: .utf8)
         #expect(!script.contains("TOKENPANDA_TEST"))
+        // nothing writes over settings.json in place: no redirect into the file itself (recheck 30.11.2026)
+        #expect(!script.contains("> \"$T\"") && !script.contains(">> \"$T\""))
         #expect(script.contains("# after-read") && script.contains("# before-delete") && script.contains("# before-move"))
     }
 }
