@@ -47,6 +47,6 @@ cask "tokenpanda" do
     there and tokenpanda's data folder was kept: run the zap again (when
     the error says it could not read or write, first make that
     settings.json and its folder readable and writable), or click "Remove
-    the status line entry" in Settings.
+    the status line entry" in Settings, which needs the same.
   EOS
 end

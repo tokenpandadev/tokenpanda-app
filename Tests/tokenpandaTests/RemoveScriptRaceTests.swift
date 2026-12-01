@@ -243,6 +243,53 @@ struct RemoveScriptRaceTests {
         #expect(back["model"] as? String == "a")
     }
 
+    @Test func plutilsEditKeepsTheLastLineBreakAndTheByteOrderMark() throws {
+        let s = try installed("\u{FEFF}{\"model\": \"a\"}\n")
+        let r = try zap(s, otherWriter: nil, at: javaScript, run: "/usr/bin/false")
+        #expect(r.status == 0, "\(r.out)")
+        let bytes = try Data(contentsOf: s.file)
+        #expect(bytes.starts(with: [0xEF, 0xBB, 0xBF]) && bytes.last == 0x0A)
+        let back = try #require((try JSONSerialization.jsonObject(with: bytes.dropFirst(3))) as? [String: Any])
+        #expect(back["statusLine"] == nil && back["model"] as? String == "a")
+    }
+
+    @Test func aFileWithoutALastLineBreakGetsNoneFromPlutil() throws {
+        let s = try installed("{\"model\": \"a\"}")
+        let r = try zap(s, otherWriter: nil, at: javaScript, run: "/usr/bin/false")
+        #expect(r.status == 0, "\(r.out)")
+        let bytes = try Data(contentsOf: s.file)
+        #expect(bytes.last == UInt8(ascii: "}"))
+    }
+
+    @Test func aStopByTermOrHupBeforeTheMoveLeavesTheFileAndNothingBeside() throws {
+        for signal in ["TERM", "HUP"] {
+            let s = try installed("{\"model\": \"a\", \"env\": {\"K\": \"v\"}}\n")
+            let before = try String(contentsOf: s.file, encoding: .utf8)
+            let r = try zap(s, otherWriter: nil, at: "# before-move", run: "kill -\(signal) $$")
+            #expect(r.status != 0)
+            #expect(try String(contentsOf: s.file, encoding: .utf8) == before)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: s.file.deletingLastPathComponent().path) == ["settings.json"])
+            #expect(try FileManager.default.contentsOfDirectory(atPath: s.root.appendingPathComponent("tmp").path).isEmpty)
+        }
+    }
+
+    @Test func aLinkIntoAFolderClosedToWritingNamesThatFolder() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let target = s.root.appendingPathComponent("closed", isDirectory: true)
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        let real = target.appendingPathComponent("settings.json")
+        try FileManager.default.moveItem(at: s.file, to: real)
+        try FileManager.default.createSymbolicLink(at: s.file, withDestinationURL: real)
+        let before = try String(contentsOf: real, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: target.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: target.path) }
+        let r = try zap(s, otherWriter: nil)
+        #expect(r.status == 1 && r.out.contains("closed to writing"), "\(r.out)")
+        // the folder the link points into, not the link's own (/tmp reads as /private/tmp there)
+        #expect(r.out.contains(target.path.replacingOccurrences(of: "/private/", with: "/") + " writable"), "\(r.out)")
+        #expect(try String(contentsOf: real, encoding: .utf8) == before)
+    }
+
     @Test func plutilsEditInAFolderClosedToWritingKeepsTheFile() throws {
         let s = try installed("{\"model\": \"a\"}\n")
         let before = try String(contentsOf: s.file, encoding: .utf8)
@@ -356,7 +403,8 @@ struct RemoveScriptRaceTests {
         let script = try String(contentsOf: try #require(s.set.removeScriptPath), encoding: .utf8)
         #expect(!script.contains("TOKENPANDA_TEST"))
         // nothing writes over settings.json in place: no redirect into the file itself (recheck 30.11.2026)
-        #expect(!script.contains("> \"$T\"") && !script.contains(">> \"$T\""))
+        for write in ["> \"$T\"", ">\"$T\"", ">> \"$T\"", "tee \"$T\"", "cp \"$RD\" \"$T\"", "cat \"$RD\" > "] { #expect(!script.contains(write)) }
+        #expect(script.contains("/bin/sync && same && /bin/mv -f \"$N\" \"$T\""))
         #expect(script.contains("# after-read") && script.contains("# before-delete") && script.contains("# before-move"))
     }
 }

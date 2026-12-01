@@ -1013,11 +1013,16 @@ public struct HookSet: Sendable {
                  OUT=$(/usr/bin/plutil -remove statusLine -o - "$RD" 2>/dev/null && printf x)
                fi && [ -n "${OUT%x}" ]; then
             OUT=${OUT%x}
+            # plutil ends without a line break: the file's own last one is kept (recheck 01.12.2026)
+            NL=$(printf '\\n_'); NL=${NL%_}
+            if [ "$(/usr/bin/tail -c 1 "$RD" | /usr/bin/od -An -tx1 | /usr/bin/tr -d ' \\n')" = "0a" ]; then
+              case "$OUT" in *"$NL") ;; *) OUT="$OUT$NL" ;; esac
+            fi
           else
             OUT=""
           fi
           if [ -n "$OUT" ]; then
-            # the JavaScript drops a byte order mark (JSON.parse refuses one): put it back
+            # the JavaScript and plutil drop a byte order mark (JSON.parse refuses one): put it back
             if [ "$(/usr/bin/head -c 3 "$T" | /usr/bin/od -An -tx1 | /usr/bin/tr -d ' \\n')" = "efbbbf" ]; then
               BOM=$(printf '\\357\\273\\277')
               case "$OUT" in "$BOM"*) ;; *) OUT="$BOM$OUT" ;; esac
@@ -1038,7 +1043,8 @@ public struct HookSet: Sendable {
               # the output goes nowhere: bash prints what it could not write (recheck 30.11.2026)
               if (printf '%s' "$OUT" >> "$N") >/dev/null 2>&1; then
                 # before-move
-                if /bin/chmod "$M" "$N" 2>/dev/null && same && /bin/mv -f "$N" "$T" 2>/dev/null; then ok=1; NW=""; fi
+                # on disk before the rename, so a power loss right after it cannot leave an empty file (recheck 01.12.2026)
+                if /bin/chmod "$M" "$N" 2>/dev/null && /bin/sync && same && /bin/mv -f "$N" "$T" 2>/dev/null; then ok=1; NW=""; fi
               fi
               # a file this run made and did not move goes now; the cleanup before the next folder would take it too
               if [ -z "$ok" ]; then /bin/rm -f "$N" 2>/dev/null; NW=""; fi
