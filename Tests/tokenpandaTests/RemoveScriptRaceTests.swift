@@ -479,6 +479,31 @@ struct RemoveScriptRaceTests {
         #expect(try Data(contentsOf: s.file) == before)
     }
 
+    /// Audit F-97 (01.12.2026): settings.json a link into a folder closed to search counted as no file; the zap exited 0
+    /// and the app's Remove deleted the hook script and the saved entry, with the entry still in the file.
+    @Test func aLinkIntoAFolderClosedToSearchStopsTheZapAndTheRemove() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let dots = s.root.appendingPathComponent("dotfiles", isDirectory: true)
+        try FileManager.default.createDirectory(at: dots, withIntermediateDirectories: true)
+        let target = dots.appendingPathComponent("settings.json")
+        try FileManager.default.moveItem(at: s.file, to: target)
+        try FileManager.default.createSymbolicLink(at: s.file, withDestinationURL: target)
+        let before = try Data(contentsOf: target)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dots.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dots.path) }
+        let r = try zap(s, otherWriter: nil)
+        #expect(r.status == 1, "\(r.out)")
+        #expect(r.out.contains("could not read"))
+        let hook = s.set.hooks[0]
+        #expect(throws: HookError.self) { try hook.uninstall(previousCommand: nil) }
+        #expect(FileManager.default.fileExists(atPath: hook.hookPath.path))
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dots.path)
+        #expect(try Data(contentsOf: target) == before)
+        // a link whose target is gone is nothing to do
+        try FileManager.default.removeItem(at: target)
+        #expect(try zap(s, otherWriter: nil).status == 0)
+    }
+
     @Test func theReaderFitsInSingleQuotes() {
         #expect(!SettingsText.zapReadScript.contains("'") && !SettingsText.zapReadScript.contains("\\"))
     }

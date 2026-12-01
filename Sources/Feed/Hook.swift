@@ -256,6 +256,12 @@ public struct Hook: Sendable {
     /// removeSessions: false while another settings folder still feeds the shared sessions folder.
     public func uninstall(previousCommand: String?, previousRefresh: Double? = nil, removeSessions: Bool = true) throws {
         let fm = FileManager.default
+        // no file only when the system says so: a file, or a link's target, behind a folder closed to search may still
+        // hold the entry, and the script and the saved entry are not deleted then (audit F-97)
+        var st = stat()
+        if stat(settingsURL.path, &st) != 0, errno != ENOENT, errno != ENOTDIR {
+            throw HookError.cannotReadSettings(Self.unreadable(settingsURL))
+        }
         if fm.fileExists(atPath: settingsURL.path) {
             guard let text = readSettingsText() else { throw HookError.cannotReadSettings(Self.unreadable(settingsURL)) }
             var settings = text.settings
@@ -1017,7 +1023,8 @@ public struct HookSet: Sendable {
             # no file is nothing to do, nor is a folder by that name; something else by that name, or a folder on the
             # way that cannot be searched (the nearest one that exists), may still hold the entry, so the zap stops
             # (rechecks 28.11 and 30.11.2026)
-            P=$(/usr/bin/dirname "$S")
+            # a link: the folder its target lies in, which may be closed to search while the link's own is not (audit F-97)
+            P=$(/usr/bin/dirname "$S"); L=$(/usr/bin/readlink "$S" 2>/dev/null) && case "$L" in /*) P=$(/usr/bin/dirname "$L") ;; *) P=$(/usr/bin/dirname "$P/$L") ;; esac
             while [ ! -e "$P" ] && [ "$P" != "/" ] && [ "$P" != "." ]; do P=$(/usr/bin/dirname "$P"); done
             if { [ -e "$S" ] && [ ! -d "$S" ]; } || { [ -d "$P" ] && [ ! -x "$P" ]; }; then
               echo "tokenpanda: could not read $S, a status line entry in it is still there" >&2
