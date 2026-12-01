@@ -48,5 +48,8 @@ cask "tokenpanda" do
     the error says it could not read or write, first make that
     settings.json and its folder readable and writable), or click "Remove
     the status line entry" in Settings, which needs the same.
+    With Open at login on, a "tokenpanda" row can stay in System Settings,
+    General, Login Items & Extensions; it starts nothing, and the minus
+    button removes it.
   EOS
 end

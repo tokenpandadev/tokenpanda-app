@@ -12,6 +12,9 @@
 - Reopen: a split of an iTerm window that Reopen opened gets a shell, not a "no such file" error.
 - Reopen's notices say when a session will run without permission checks again, as it was started.
 - A change of time zone redraws the panel in the new zone.
+- The Install line in the panel notices a settings.json made while tokenpanda runs, at the next open of the panel.
+- The notice after a restart comes 30 s after login instead of 15, so macOS's "Login Item Added" banner no longer covers it.
+- The README and the Homebrew note say how to remove the "tokenpanda" row macOS can leave in Login Items after an uninstall.
 
 ## 0.1.19, 2026-11-11
 

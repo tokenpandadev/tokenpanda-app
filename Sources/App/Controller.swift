@@ -22,7 +22,9 @@ enum Rules {
     static let hogSustained: TimeInterval = 60                // one process over the hog threshold this long
     static let pressureWarn = 2                               // kern.memorystatus_vm_pressure_level: 2 warn, 4 critical
     static let keepAwakeGrace: TimeInterval = 10 * 60         // a session works while its figures moved this recently
-    static let restoreSettle: TimeInterval = 15               // after launch, before the restart notification is posted
+    // after launch, before the restart notification is posted: macOS's "Login Item Added" banner at login covered it at
+    // 15 s (VM tests, flow-test-0.1.19-full F2 and flow-test-0.1.20-final C2)
+    static let restoreSettle: TimeInterval = 30
     static let restoreNetworkWait: TimeInterval = 120         // the longest the restore waits for a network
     static let endedSettle: TimeInterval = 3                  // after a session's process is gone, before its window is checked
 }
@@ -589,6 +591,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         guard let button = item.button else { return }
         login = Self.loginStatus()
         if folderClock.due(now: Date(), force: true) { refreshFolders() }   // a settings folder made since the last look
+        // a settings.json made or changed while no session feeds: the feed tick, which also checks, does not run then
+        // (VM test 01.12.2026, A5)
+        if hook.stamp() != hookStamp { readHookStatus() }
         repeatOfferIfDue()
         notifier.refreshState { [weak self] in self?.render() }   // a change in System Settings shows at once
         let screen = ScreenBuilder.screen(input)

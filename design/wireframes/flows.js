@@ -38,7 +38,7 @@ window.FLOWS = [
    },
    {
     "n": "4",
-    "text": "Double click in Applications: one macOS question, \"tokenpanda\" is an app created by the app Safari. Are you sure you want to open it?, with the line that Apple checked it for malicious software and none was detected; Cancel and Open. No Privacy and Security, no password, also offline.",
+    "text": "Double click in Applications: one macOS question, \"tokenpanda\" is an app downloaded from the Internet. Are you sure you want to open it?, with the line that Safari downloaded it and Apple checked it for malicious software and none was detected (offline: \"created by the app Safari\"); Cancel and Open. No Privacy and Security, no password, also offline.",
     "screens": [
      "finder-apps",
      "gk-open"
