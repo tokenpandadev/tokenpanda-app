@@ -709,13 +709,14 @@ reg('finder-apps', 'Finder, Applications: tokenpanda.app', 'Install',
           + ''.join('<div class="fi"><i></i>' + b(50, 6) + '</div>' for _ in range(6)) + '</div></div>'))
 # The first open of a notarised build (Developer ID, ticket stapled, from 0.1.20): one macOS question, Cancel and Open.
 # Title and small text word for word from the VM run with network of 01.12.2026 (flow-test-0.1.20-final A2), the usual
-# case; offline macOS says "created by the app Safari" and "As of <date>, Apple checked it" (flow-test-0.1.20-signed A4).
+# case; it can also say "created by the app Safari" (flow-test-0.1.20-signed A4) and, offline, "As of <date>, Apple checked it"
+# (flow-test-0.1.20-signed A4, flow-test-0.1.20-final second run S3).
 GK_Q = 'Are you sure you want to open it?'
 GK_SEEN = 'Apple checked it for malicious software and none was detected.'
 reg('gk-open', 'First open after a browser download: one question, Cancel or Open', 'Install',
     plain('<div class="win" style="left:200px;top:90px;width:880px;height:520px;opacity:.5"><div class="wtb">Applications</div></div>'
           + dlg(f'&ldquo;tokenpanda&rdquo; is an app downloaded from the Internet. {GK_Q}', f'Safari downloaded this file today at 9:11 AM. {GK_SEEN}', [('Cancel', 'finder-apps', False), ('Open', 'desk-nofeed', True)])
-          + tip('Notarised, with Developer ID: one question, also offline, from the ticket stapled to the app (offline it says \u201ccreated by the app Safari\u201d). No Privacy &amp; Security, no password. The small text names the app that downloaded the zip.', 820, 220, 280, n=True),
+          + tip('Notarised, with Developer ID: one question, also offline, from the ticket stapled to the app (it can also say \u201ccreated by the app Safari\u201d). No Privacy &amp; Security, no password. The small text names the app that downloaded the zip.', 820, 220, 280, n=True),
           clock='Tue 24 Nov 09:13'))
 reg('gk-open-brew', 'First open after brew install: downloaded from the Internet, Cancel or Open', 'Install',
     plain('<div class="win" style="left:150px;top:80px;width:980px;height:560px;opacity:.5"><div class="wtb">Terminal</div></div>'

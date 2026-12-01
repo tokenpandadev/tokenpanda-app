@@ -9,7 +9,7 @@ Diagram: 01-download-and-first-open.mmd
 1. The releases page offers the zip of each version and its .sha256; the README says it runs on a Mac with Apple silicon (M1 or later) on macOS 14 or later.
 2. In Terminal, shasum -a 256 -c checks the zip and prints OK; unzip and move tokenpanda.app to Applications.
 3. With Homebrew instead: brew install --cask tokenpandadev/tap/tokenpanda, with no trust step; the cask declares Apple silicon only, so an Intel Mac is refused, and the caveats explain the zap and what to do when it stops.
-4. Double click in Applications: one macOS question, "tokenpanda" is an app downloaded from the Internet. Are you sure you want to open it?, with the line that Safari downloaded it and Apple checked it for malicious software and none was detected (offline: "created by the app Safari"); Cancel and Open. No Privacy and Security, no password, also offline.
+4. Double click in Applications: one macOS question, "tokenpanda" is an app downloaded from the Internet. Are you sure you want to open it?, with the line that Safari downloaded it and Apple checked it for malicious software and none was detected (it can also say "created by the app Safari", and the line can start "As of <date>"); Cancel and Open. No Privacy and Security, no password, also offline.
 5. Installed with brew, the same one question says "is an app downloaded from the Internet" and "Homebrew Cask downloaded this file"; Cancel and Open.
 6. No notification prompt at launch: the app asks when the first nudge is due, or when Nudge or Reopen sessions is ticked.
 7. The menu bar shows the panda alone at half strength: no figures yet. No window, no Dock icon.

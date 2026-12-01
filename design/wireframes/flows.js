@@ -38,14 +38,14 @@ window.FLOWS = [
    },
    {
     "n": "4",
-    "text": "Double click in Applications: one macOS question, \"tokenpanda\" is an app downloaded from the Internet. Are you sure you want to open it?, with the line that Safari downloaded it and Apple checked it for malicious software and none was detected (offline: \"created by the app Safari\"); Cancel and Open. No Privacy and Security, no password, also offline.",
+    "text": "Double click in Applications: one macOS question, \"tokenpanda\" is an app downloaded from the Internet. Are you sure you want to open it?, with the line that Safari downloaded it and Apple checked it for malicious software and none was detected (it can also say \"created by the app Safari\", and the line can start \"As of <date>\"); Cancel and Open. No Privacy and Security, no password, also offline.",
     "screens": [
      "finder-apps",
      "gk-open"
     ],
     "do": "Click Open.",
     "now": "works",
-    "ev": "Developer ID, notarised, ticket stapled (0.1.20); spctl: accepted, source=Notarized Developer ID; flow-test-0.1.20-final A1 and A2 (online wording), flow-test-0.1.20-signed A4 (offline). Until 0.1.19: Not Opened, Open Anyway in Privacy and Security, a second warning and the password.",
+    "ev": "Developer ID, notarised, ticket stapled (0.1.20); spctl: accepted, source=Notarized Developer ID; flow-test-0.1.20-final A1 and A2 (online wording), flow-test-0.1.20-signed A4 (\"created by the app Safari\"), flow-test-0.1.20-final second run S3 (offline, \"downloaded from the Internet\" with \"As of\"). Until 0.1.19: Not Opened, Open Anyway in Privacy and Security, a second warning and the password.",
     "walk": "click"
    },
    {
