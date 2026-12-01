@@ -499,7 +499,27 @@ struct RemoveScriptRaceTests {
         #expect(FileManager.default.fileExists(atPath: hook.hookPath.path))
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dots.path)
         #expect(try Data(contentsOf: target) == before)
+        // a chain: settings.json to an open folder's link, that one into the closed folder (recheck 01.12.2026)
+        let hop = s.root.appendingPathComponent("open", isDirectory: true)
+        try FileManager.default.createDirectory(at: hop, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: hop.appendingPathComponent("settings.json"), withDestinationURL: target)
+        try FileManager.default.removeItem(at: s.file)
+        try FileManager.default.createSymbolicLink(atPath: s.file.path, withDestinationPath: "../../open/settings.json")
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dots.path)
+        let chained = try zap(s, otherWriter: nil)
+        #expect(chained.status == 1, "\(chained.out)")
+        #expect(chained.out.contains("could not read"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dots.path)
+        // a loop of links stops the zap, as it stops Remove
+        let loop = s.root.appendingPathComponent("loop.json")
+        try FileManager.default.createSymbolicLink(at: loop, withDestinationURL: s.file)
+        try FileManager.default.removeItem(at: s.file)
+        try FileManager.default.createSymbolicLink(at: s.file, withDestinationURL: loop)
+        #expect(try zap(s, otherWriter: nil).status == 1)
+        #expect(throws: HookError.self) { try hook.uninstall(previousCommand: nil) }
         // a link whose target is gone is nothing to do
+        try FileManager.default.removeItem(at: s.file)
+        try FileManager.default.createSymbolicLink(at: s.file, withDestinationURL: target)
         try FileManager.default.removeItem(at: target)
         #expect(try zap(s, otherWriter: nil).status == 0)
     }

@@ -927,6 +927,16 @@ public struct HookSet: Sendable {
         # no command read from $2: nothing to do, unless the file cannot be read (closed, or JSON that neither plutil nor
         # JSON.parse takes) while it may hold the entry $3, as is or with its slashes escaped; then the zap stops (recheck
         # 01.12.2026)
+        # the folder the file at the end of a chain of links lies in (the file's own folder when it is no link); 1 for a loop
+        linkdir() {
+          D=$(/usr/bin/dirname "$1"); F="$1"; n=0
+          while L=$(/usr/bin/readlink "$F" 2>/dev/null); do
+            n=$((n + 1)); [ "$n" -le 32 ] || return 1
+            case "$L" in /*) F="$L" ;; *) F="$D/$L" ;; esac
+            D=$(/usr/bin/dirname "$F")
+          done
+          printf '%s' "$D"
+        }
         unsaved() {
           echo "tokenpanda: could not read the entry saved at install in $1, the status line entry in $2 is still there; click Remove the status line entry in tokenpanda's Settings, or remove it by hand" >&2
           FAIL=1
@@ -1023,8 +1033,9 @@ public struct HookSet: Sendable {
             # no file is nothing to do, nor is a folder by that name; something else by that name, or a folder on the
             # way that cannot be searched (the nearest one that exists), may still hold the entry, so the zap stops
             # (rechecks 28.11 and 30.11.2026)
-            # a link: the folder its target lies in, which may be closed to search while the link's own is not (audit F-97)
-            P=$(/usr/bin/dirname "$S"); L=$(/usr/bin/readlink "$S" 2>/dev/null) && case "$L" in /*) P=$(/usr/bin/dirname "$L") ;; *) P=$(/usr/bin/dirname "$P/$L") ;; esac
+            # a link: the folder its last target lies in, which may be closed to search while the link's own is not (audit
+            # F-97 and its recheck); a loop of links stops the zap, as it stops the app's Remove
+            if ! P=$(linkdir "$S"); then echo "tokenpanda: could not read $S, a status line entry in it is still there" >&2; FAIL=1; return 0; fi
             while [ ! -e "$P" ] && [ "$P" != "/" ] && [ "$P" != "." ]; do P=$(/usr/bin/dirname "$P"); done
             if { [ -e "$S" ] && [ ! -d "$S" ]; } || { [ -d "$P" ] && [ ! -x "$P" ]; }; then
               echo "tokenpanda: could not read $S, a status line entry in it is still there" >&2
