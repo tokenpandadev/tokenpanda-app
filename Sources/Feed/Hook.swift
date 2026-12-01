@@ -1043,7 +1043,8 @@ public struct HookSet: Sendable {
               # the output goes nowhere: bash prints what it could not write (recheck 30.11.2026)
               if (printf '%s' "$OUT" >> "$N") >/dev/null 2>&1; then
                 # before-move
-                # on disk before the rename, so a power loss right after it cannot leave an empty file (recheck 01.12.2026)
+                # sync asks the system to write the new file out before the rename; the shell has no fsync, so it narrows the
+                # chance that a power loss right after it leaves an empty file, without ruling it out (rechecks 01.12.2026)
                 if /bin/chmod "$M" "$N" 2>/dev/null && /bin/sync && same && /bin/mv -f "$N" "$T" 2>/dev/null; then ok=1; NW=""; fi
               fi
               # a file this run made and did not move goes now; the cleanup before the next folder would take it too
