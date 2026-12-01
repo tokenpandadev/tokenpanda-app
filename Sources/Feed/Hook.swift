@@ -926,8 +926,10 @@ public struct HookSet: Sendable {
           FAIL=1
         }
         nocmd() {
-          E=$(printf '%s' "$3" | /usr/bin/sed 's#/#\\\\/#g')
-          if [ ! -r "$2" ] || { [ "$1" = 2 ] && { /usr/bin/grep -qF -- "$3" "$2" || /usr/bin/grep -qF -- "$E" "$2"; } 2>/dev/null; }; then
+          # as JSON keeps it: a backslash doubled (an apostrophe in the path), then with each slash escaped too
+          E=$(printf '%s' "$3" | /usr/bin/sed 's#\\\\#\\\\\\\\#g'); F=$(printf '%s' "$E" | /usr/bin/sed 's#/#\\\\/#g')
+          if [ ! -r "$2" ] || { [ "$1" = 2 ] && { /usr/bin/grep -qF -- "$3" "$2" || /usr/bin/grep -qF -- "$E" "$2" \
+              || /usr/bin/grep -qF -- "$F" "$2"; } 2>/dev/null; }; then
             echo "tokenpanda: could not read $2, a status line entry in it is still there" >&2
             FAIL=1
           fi

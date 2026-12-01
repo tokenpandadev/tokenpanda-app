@@ -446,6 +446,28 @@ struct RemoveScriptRaceTests {
         #expect(try zap(s, otherWriter: nil).status == 0)
     }
 
+    @Test func anApostropheInTheDataPathIsStillFoundInABrokenFile() throws {
+        // the command is '...o'\''b...': JSON doubles its backslash, and may escape each slash too (second recheck 01.12.2026)
+        let root = TestTemp.root.appendingPathComponent("removerace-\(UUID().uuidString)", isDirectory: true)
+        let home = root.appendingPathComponent("home"), data = root.appendingPathComponent("o'b")
+        let claude = home.appendingPathComponent(".claude")
+        try FileManager.default.createDirectory(at: claude, withIntermediateDirectories: true)
+        let file = claude.appendingPathComponent("settings.json")
+        try Data("{\"model\": \"a\"}\n".utf8).write(to: file)
+        let set = HookSet(folders: [claude], dataDir: data, home: home)
+        _ = try set.install()
+        let s = Setup(file: file, set: set, root: root)
+        let good = try String(contentsOf: file, encoding: .utf8)
+        #expect(good.contains("\\\\"))
+        for broken in [good.replacingOccurrences(of: "\"model\": \"a\"", with: "\"model\": \"a\","),
+                       good.replacingOccurrences(of: "/", with: "\\/").replacingOccurrences(of: "\"model\": \"a\"", with: "\"model\": \"a\",,")] {
+            try Data(broken.utf8).write(to: file)
+            let r = try zap(s, otherWriter: nil)
+            #expect(r.status == 1, "\(r.out)")
+            #expect(try String(contentsOf: file, encoding: .utf8) == broken)
+        }
+    }
+
     @Test func aSavedEntryNoReaderTakesStopsTheZap() throws {
         let s = try installed("{\"model\": \"a\", \"statusLine\": {\"type\": \"command\", \"command\": \"mine\"}}\n")
         let saved = s.set.hooks[0].backupPath
