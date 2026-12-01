@@ -502,7 +502,7 @@ struct RemoveScriptRaceTests {
         // a chain: settings.json to an open folder's link, that one into the closed folder (recheck 01.12.2026)
         let hop = s.root.appendingPathComponent("open", isDirectory: true)
         try FileManager.default.createDirectory(at: hop, withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(at: hop.appendingPathComponent("settings.json"), withDestinationURL: target)
+        try FileManager.default.createSymbolicLink(atPath: hop.appendingPathComponent("settings.json").path, withDestinationPath: "../dotfiles/settings.json")
         try FileManager.default.removeItem(at: s.file)
         try FileManager.default.createSymbolicLink(atPath: s.file.path, withDestinationPath: "../../open/settings.json")
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dots.path)
@@ -515,6 +515,13 @@ struct RemoveScriptRaceTests {
         try FileManager.default.createSymbolicLink(at: loop, withDestinationURL: s.file)
         try FileManager.default.removeItem(at: s.file)
         try FileManager.default.createSymbolicLink(at: s.file, withDestinationURL: loop)
+        #expect(try zap(s, otherWriter: nil).status == 1)
+        #expect(throws: HookError.self) { try hook.uninstall(previousCommand: nil) }
+        // a loop in a folder link on the way stops both too (second recheck 01.12.2026)
+        let ldir = s.root.appendingPathComponent("ldir")
+        try FileManager.default.createSymbolicLink(atPath: ldir.path, withDestinationPath: "ldir")
+        try FileManager.default.removeItem(at: s.file)
+        try FileManager.default.createSymbolicLink(at: s.file, withDestinationURL: ldir.appendingPathComponent("s.json"))
         #expect(try zap(s, otherWriter: nil).status == 1)
         #expect(throws: HookError.self) { try hook.uninstall(previousCommand: nil) }
         // a link whose target is gone is nothing to do
