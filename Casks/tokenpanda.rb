@@ -51,6 +51,7 @@ cask "tokenpanda" do
     With Open at login on, a "tokenpanda" row can stay in System Settings,
     General, Login Items (Login Items & Extensions from macOS 15), and
     macOS can still show "Login Item Added" for it at the next login. It
-    starts nothing; remove the row with the minus button after the zap.
+    starts nothing; remove the row with the minus button right after the
+    zap.
   EOS
 end
