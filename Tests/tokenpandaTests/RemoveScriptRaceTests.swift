@@ -531,6 +531,42 @@ struct RemoveScriptRaceTests {
         #expect(try zap(s, otherWriter: nil).status == 0)
     }
 
+    /// Third recheck of F-97 (01.12.2026): settings.json a plain name in a settings folder that is itself a link into a
+    /// closed folder, or a loop; a loop link whose path holds "No such file"; a link to a folder. Zap and Remove agree.
+    @Test func zapAndRemoveAgreeOnFolderLinks() throws {
+        let s = try installed("{\"model\": \"a\"}\n")
+        let hook = s.set.hooks[0]
+        let claude = s.file.deletingLastPathComponent()
+        let locked = s.root.appendingPathComponent("locked", isDirectory: true)
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: claude, to: locked.appendingPathComponent("claude"))
+        try FileManager.default.createSymbolicLink(at: claude, withDestinationURL: locked.appendingPathComponent("claude"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked.path) }
+        #expect(try zap(s, otherWriter: nil).status == 1)
+        #expect(throws: HookError.self) { try hook.uninstall(previousCommand: nil) }
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked.path)
+        // the settings folder a loop
+        try FileManager.default.removeItem(at: claude)
+        try FileManager.default.createSymbolicLink(atPath: claude.path, withDestinationPath: ".claude")
+        #expect(try zap(s, otherWriter: nil).status == 1)
+        #expect(throws: HookError.self) { try hook.uninstall(previousCommand: nil) }
+        // a loop link in a folder named "No such file"
+        try FileManager.default.removeItem(at: claude)
+        let odd = s.root.appendingPathComponent("No such file", isDirectory: true)
+        try FileManager.default.createDirectory(at: odd, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: odd.appendingPathComponent("l").path, withDestinationPath: "l")
+        try FileManager.default.createDirectory(at: claude, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: s.file, withDestinationURL: odd.appendingPathComponent("l"))
+        #expect(try zap(s, otherWriter: nil).status == 1)
+        #expect(throws: HookError.self) { try hook.uninstall(previousCommand: nil) }
+        // a link to a folder is nothing to do for both
+        try FileManager.default.removeItem(at: s.file)
+        try FileManager.default.createSymbolicLink(at: s.file, withDestinationURL: odd)
+        #expect(try zap(s, otherWriter: nil).status == 0)
+        try hook.uninstall(previousCommand: nil)
+    }
+
     @Test func theReaderFitsInSingleQuotes() {
         #expect(!SettingsText.zapReadScript.contains("'") && !SettingsText.zapReadScript.contains("\\"))
     }

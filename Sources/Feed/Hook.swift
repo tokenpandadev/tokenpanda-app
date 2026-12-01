@@ -262,7 +262,9 @@ public struct Hook: Sendable {
         if stat(settingsURL.path, &st) != 0, errno != ENOENT, errno != ENOTDIR {
             throw HookError.cannotReadSettings(Self.unreadable(settingsURL))
         }
-        if fm.fileExists(atPath: settingsURL.path) {
+        // a folder by that name, or a link to one, is nothing to do, as in remove.sh (third recheck of F-97)
+        var isFolder: ObjCBool = false
+        if fm.fileExists(atPath: settingsURL.path, isDirectory: &isFolder), !isFolder.boolValue {
             guard let text = readSettingsText() else { throw HookError.cannotReadSettings(Self.unreadable(settingsURL)) }
             var settings = text.settings
             let current = settings["statusLine"] as? [String: Any]
@@ -937,9 +939,10 @@ public struct HookSet: Sendable {
           done
           printf '%s' "$D"
         }
-        # a link's target is gone, or there: 1 when the system cannot say (a loop on the way, a folder closed to search),
-        # as Remove reads stat's error (second recheck of F-97, 01.12.2026)
-        gone() { case "$(LC_ALL=C /usr/bin/stat -L "$1" 2>&1 >/dev/null)" in ""|*"No such file"*|*"Not a directory"*) return 0 ;; *) return 1 ;; esac; }
+        # the file is gone, or there: 1 when the system cannot say (a loop on the way, a folder closed to search, also in
+        # the links of the folders above it), as Remove reads stat's error; only the end of the message is matched, as
+        # it holds the path (rechecks of F-97, 01.12.2026)
+        gone() { case "$(LC_ALL=C /usr/bin/stat -L "$1" 2>&1 >/dev/null)" in ""|*": No such file or directory"|*": Not a directory") return 0 ;; *) return 1 ;; esac; }
         unsaved() {
           echo "tokenpanda: could not read the entry saved at install in $1, the status line entry in $2 is still there; click Remove the status line entry in tokenpanda's Settings, or remove it by hand" >&2
           FAIL=1
@@ -1040,7 +1043,7 @@ public struct HookSet: Sendable {
             # F-97 and its recheck); a loop of links stops the zap, as it stops the app's Remove
             if ! P=$(linkdir "$S"); then echo "tokenpanda: could not read $S, a status line entry in it is still there" >&2; FAIL=1; return 0; fi
             while [ ! -e "$P" ] && [ "$P" != "/" ] && [ "$P" != "." ]; do P=$(/usr/bin/dirname "$P"); done
-            if { [ -e "$S" ] && [ ! -d "$S" ]; } || { [ -d "$P" ] && [ ! -x "$P" ]; } || { [ -L "$S" ] && ! gone "$S"; }; then
+            if { [ -e "$S" ] && [ ! -d "$S" ]; } || { [ -d "$P" ] && [ ! -x "$P" ]; } || ! gone "$S"; then
               echo "tokenpanda: could not read $S, a status line entry in it is still there" >&2
               FAIL=1
             fi
