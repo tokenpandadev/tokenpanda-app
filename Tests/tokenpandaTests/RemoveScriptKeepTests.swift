@@ -119,8 +119,8 @@ struct RemoveScriptKeepTests {
         #expect(FileManager.default.fileExists(atPath: set.hooks[0].hookPath.path))
     }
 
-    @Test func aClosedFolderWithScriptAndSavedEntryGoneStillStopsTheZap() throws {
-        // recheck of NF2-1: the entry is ours, hook.sh and the saved entry are gone, the folder is closed
+    @Test func aClosedFolderWithScriptAndSavedEntryGoneIsTheKnownLimit() throws {
+        // F-102, accepted 02.12.2026: with hook.sh and the saved entry gone there is nothing a zap can lose
         let d = try dirs()
         let set = HookSet(folders: [d.claude], dataDir: d.data, home: d.home)
         _ = try set.install()
@@ -129,18 +129,13 @@ struct RemoveScriptKeepTests {
         let closed = try closeBehindALink(d.claude, home: d.home)
         defer { chmod(closed.path, 0o755) }
         set.writeRemoveScript()   // what launch does
-        let script = try #require(set.removeScriptPath)
-        #expect(FileManager.default.isExecutableFile(atPath: script.path))
-        #expect(try runZap(script, tmp: d.home.appendingPathComponent("tmp")).status == 1)
+        #expect(!FileManager.default.fileExists(atPath: try #require(set.removeScriptPath).path))
     }
 
-    @Test func aFileClosedToReadingWithScriptAndSavedEntryGoneStillStopsTheZap() throws {
-        // second recheck of NF2-1: the same with an open folder and a settings.json of mode 200
+    @Test func aFileClosedToReadingWithTheScriptThereStopsTheZap() throws {
         let d = try dirs()
         let set = HookSet(folders: [d.claude], dataDir: d.data, home: d.home)
         _ = try set.install()
-        try? FileManager.default.removeItem(at: set.hooks[0].hookPath)
-        try? FileManager.default.removeItem(at: set.hooks[0].backupPath)
         let settings = d.claude.appendingPathComponent("settings.json")
         chmod(settings.path, 0o200)
         defer { chmod(settings.path, 0o600) }
@@ -149,26 +144,32 @@ struct RemoveScriptKeepTests {
         #expect(FileManager.default.isExecutableFile(atPath: script.path))
         let r = try runZap(script, tmp: d.home.appendingPathComponent("tmp"))
         #expect(r.status == 1 && r.out.contains("may still be there"), "\(r.out)")
-        // Remove says why instead of passing over the folder
         do {
             try set.uninstall(previousCommand: { _ in nil }, previousRefresh: { _ in nil })
             Issue.record("Remove went on with a file it cannot open")
         } catch { #expect("\(error)".contains("cannot be read: Permission denied")) }
+        #expect(FileManager.default.isExecutableFile(atPath: script.path))
+        #expect(FileManager.default.fileExists(atPath: set.hooks[0].hookPath.path))
     }
 
-    @Test func aNeverInstalledFolderThatCannotBeReachedIsNamedByRemove() throws {
-        // the cost of keeping every folder that cannot be reached: the zap stops, and Remove says why
+    @Test func aLockedFolderNeverInstalledStopsNothing() throws {
+        // third recheck: ~/.claude installed, a second folder never installed with a locked settings.json
         let d = try dirs()
-        try Data("{}".utf8).write(to: d.claude.appendingPathComponent("settings.json"))
+        let other = d.home.appendingPathComponent(".claude-x")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
         let set = HookSet(folders: [d.claude], dataDir: d.data, home: d.home)
-        let closed = try closeBehindALink(d.claude, home: d.home)
-        defer { chmod(closed.path, 0o755) }
-        set.writeRemoveScript()
-        let script = try #require(set.removeScriptPath)
-        #expect(try runZap(script, tmp: d.home.appendingPathComponent("tmp")).status == 1)
-        do {
-            try set.uninstall(previousCommand: { _ in nil }, previousRefresh: { _ in nil })
-            Issue.record("Remove passed over a folder it cannot reach")
-        } catch { #expect("\(error)".contains("cannot be reached: Permission denied")) }
+        _ = try set.install()
+        let otherSettings = other.appendingPathComponent("settings.json")
+        try Data("{}".utf8).write(to: otherSettings)
+        chmod(otherSettings.path, 0o000)
+        defer { chmod(otherSettings.path, 0o600) }
+        let both = HookSet(folders: [d.claude, other], dataDir: d.data, home: d.home)
+        both.writeRemoveScript()
+        let script = try #require(both.removeScriptPath)
+        let text = try String(contentsOf: script, encoding: .utf8)
+        #expect(!text.contains(otherSettings.path))
+        try both.uninstall(previousCommand: { _ in nil }, previousRefresh: { _ in nil })
+        #expect(!FileManager.default.fileExists(atPath: script.path))
+        #expect(!both.hooks.contains { $0.status().installed })
     }
 }
