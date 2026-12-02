@@ -95,6 +95,32 @@ export const SettingsRows = {
   ) + note('The bracket checkbox, a label after it, a dim explanation indented under the label. The focus ring is a 1 pt accent outline outside the control. Under Reopen, the Open sessions in pop-up; Copy a problem report carries a copy mark.'),
 };
 
+// Grammar.hookRow, row for row: Install while an entry is missing, Remove while one is there, the error and the remove.sh note under them.
+const dim = (text, indent = 5) => T.wrap(text, T.CELLS.popover + 1 - indent).map((x) => T.L([T.P(' '.repeat(indent)), T.P(x, 'dim')]));
+const act = (label) => T.L([T.P(' '), T.P(label, 'text', { action: label })], { hover: true });
+const installRows = (target, o = {}) => [act('Install the status line entry'), ...dim(target),
+  ...(o.scriptMissing ? dim('the hook script is gone, Install puts it back') : []), ...(o.slower ? dim('your status line then refreshes every 5 s') : [])];
+const removeRows = () => [act('Remove the status line entry'), ...dim('puts back what statusLine held before')];
+const ONE = 'one entry in ~/.claude/settings.json';
+const MANY = 'one entry in each of ~/.claude, ~/.claude-work';
+
+export const StatusLineEntry = {
+  name: 'Status line entry',
+  render: () => demo(
+    item('not installed, one settings folder', one(installRows(ONE))),
+    item('not installed, several settings folders', one(installRows(MANY))),
+    item('the hook script is gone, your own refresh interval is slower', one(installRows(ONE, { scriptMissing: true, slower: true }))),
+    item('installed: Remove puts back what was there', one(removeRows())),
+    item('several folders, installed in some: both rows', one([...installRows(MANY), ...removeRows()])),
+    item('Install failed: settings.json is not valid JSON', one([...installRows(ONE), ...dim('Could not install the entry: cannot read settings.json: settings.json is not valid JSON')])),
+    item('Install or Remove found settings.json changed in between', one([...installRows(ONE), ...dim('Could not install the entry: settings.json changed while tokenpanda was editing it and was left as it is; click again')])),
+    item('Remove: settings.json cannot be reached, the folder on the way is closed', one([...installRows(ONE), ...dim('Could not remove the entry: cannot read settings.json: settings.json cannot be reached: Permission denied')])),
+    item('Remove: settings.json cannot be read', one([...installRows(ONE), ...dim('Could not remove the entry: cannot read settings.json: settings.json cannot be read: Permission denied')])),
+    item('Remove with several settings folders: the folder is named', one([...installRows(MANY), ...dim('Could not remove the entry: ~/.claude-work: cannot read settings.json: settings.json cannot be reached: Permission denied')])),
+    item('remove.sh could not be written', one([...removeRows(), ...dim('Could not write remove.sh, so brew uninstall --zap cannot put your status line back: You don\u2019t have permission')])),
+  ) + note('After a failed Remove the row reads Install, as settings.json cannot be read to see the entry, and the hook script and the saved entry stay so a later zap or Remove can still take it out; the error stays under the button until the next click succeeds. The cause is the system\'s own words (0.1.20: before, "not a regular file"). The panel reads settings.json again at each open, so a file made or fixed since the last 5 s tick shows at once.'),
+};
+
 export const Tooltip = {
   render: () => {
     const r = S.rows.models[0];

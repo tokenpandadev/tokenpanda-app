@@ -629,6 +629,10 @@ reg('pop-settings-dangling', 'Settings, the install error for a link into a fold
     desk(item('', dim=True, on=True, href='desk-nofeed'), over=pop(settings_tab(hook=False, hook_err=DANGLING_ERR, hdr=WAITING, prefix='nohook'))), keys(Escape='desk-nofeed', Tab='pop-nohook'))
 reg('pop-settings-error', 'Settings, the install error under the row, whole', 'Settings',
     desk(item('', dim=True, on=True, href='desk-nofeed'), over=pop(settings_tab(hook=False, hook_err=INSTALL_ERR, hdr=WAITING, prefix='nohook'))), keys(Escape='desk-nofeed', Tab='pop-nohook'))
+REMOVE_ERR = 'Could not remove the entry: cannot read settings.json: settings.json cannot be reached: Permission denied'
+reg('pop-settings-remove-failed', 'Settings, Remove with a settings.json it cannot reach: the cause under the row, whole', 'Settings',
+    desk(item('', dim=True, on=True, href='desk-nofeed'), over=pop(settings_tab(hook=False, hook_err=REMOVE_ERR, hdr=WAITING, prefix='nohook'))
+         + tip('Remove names the cause the system gives, "cannot be reached" or "cannot be read" with its reason (with several settings folders, the folder first), and keeps the hook script, the saved entry and remove.sh, so a later zap or Remove can still take the entry out. The row reads Install, as the file cannot be read to see the entry (Hook.unreadable, spec 24.70).', 500, 330, 330, n=True)), keys(Escape='desk-nofeed', Tab='pop-nohook'))
 
 # accessibility
 reg('pop-voiceover', 'VoiceOver in the popover: buttons, tabs and checkboxes with their state, pressable', 'Access',

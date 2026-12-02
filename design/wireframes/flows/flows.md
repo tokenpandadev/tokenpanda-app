@@ -165,6 +165,7 @@ Diagram: 13-uninstall.mmd
 4. Moved to the Bin without Remove: the script deletes its folder's session files that stopped changing over a minute ago, so the leftover stays small.
 5. brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes. It writes settings.json to a temporary file beside it and renames it over, so a link stays a link and the mode stays, keeps the final line break and a byte order mark as they were, and when it cannot write, says the entry is still there and exits 1. From 0.1.20 the cask runs it with must_succeed: true, so brew stops with that error before the app and the data folder are removed, and a second zap finishes once the cause is gone (settings.json made readable and writable, or another writer done with it); the login item of the removed app can stay in macOS's list (flow-test-0.1.20-signed C3 to C5 and C7).
 6. Delete Application Support and the preferences file by hand; nothing else was created.
+7. Settings, Remove with a settings.json the app cannot reach or read (a folder on the way closed, no read right): nothing is touched, and the reason names the cause the system gives ("cannot be reached: Permission denied", "cannot be read: Permission denied"), with several settings folders the folder first. The hook script, the saved entry and remove.sh stay, so a later zap stops on it instead of trashing them. The row then reads Install, as the file cannot be read to see the entry.
 
 ## 14 VoiceOver and the keyboard
 

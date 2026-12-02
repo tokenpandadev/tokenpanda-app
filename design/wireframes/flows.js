@@ -1186,6 +1186,17 @@ window.FLOWS = [
     "now": "works",
     "ev": "The cask's zap trash list.",
     "walk": "click"
+   },
+   {
+    "n": "7",
+    "text": "Settings, Remove with a settings.json the app cannot reach or read (a folder on the way closed, no read right): nothing is touched, and the reason names the cause the system gives (\"cannot be reached: Permission denied\", \"cannot be read: Permission denied\"), with several settings folders the folder first. The hook script, the saved entry and remove.sh stay, so a later zap stops on it instead of trashing them. The row then reads Install, as the file cannot be read to see the entry.",
+    "screens": [
+     "pop-settings-remove-failed"
+    ],
+    "do": "Make the file readable, click Remove again.",
+    "now": "by hand",
+    "ev": "Hook.unreadable, HookSet.uninstall (0.1.20, audit NF2-1 and NF2-2, 02.12.2026); tests RemoveScriptKeepTests (cannot be reached, cannot be read); the folder first from HookSet.uninstall in Hook.swift (HookError.inFolder only with several folders; no test asserts the prefix); spec 24.70, known limit F-109 (the button turns back into Install). Not driven in a real window.",
+    "walk": "next"
    }
   ]
  },
@@ -1349,6 +1360,7 @@ window.TITLES = {
  "pop-settings-denied": "Settings, notifications denied: the note in the accent, a link, under Reopen too",
  "pop-settings-dangling": "Settings, the install error for a link into a folder that does not exist, under the row, whole",
  "pop-settings-error": "Settings, the install error under the row, whole",
+ "pop-settings-remove-failed": "Settings, Remove with a settings.json it cannot reach: the cause under the row, whole",
  "pop-voiceover": "VoiceOver in the popover: buttons, tabs and checkboxes with their state, pressable",
  "pop-keyboard": "Keyboard in the popover: the focus ring on a setting, Space ticks it",
  "pop-small": "Claude tab on a small or scaled screen: the panel stops short of the screen and scrolls, from the top",

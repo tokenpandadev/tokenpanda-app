@@ -9,10 +9,10 @@ Method: the product read first (README, CHANGELOG, docs/spec.html, styleguide.ht
 
 ## Counts
 
-1. Flows: 14. Steps: 108.
+1. Flows: 14. Steps: 109.
 2. In the real app: 92 work, 5 friction, 0 broken.
-3. In the wireframes: 108 of 108 steps drawn; 72 reached by a click or key from the step before, 14 flow starts, 22 reached with Next.
-4. Screens: 90, a 1280 by 800 desktop with the menu bar, the popover at its real 380 point width and 16 point lines.
+3. In the wireframes: 109 of 109 steps drawn; 72 reached by a click or key from the step before, 14 flow starts, 23 reached with Next.
+4. Screens: 91, a 1280 by 800 desktop with the menu bar, the popover at its real 380 point width and 16 point lines.
 
 ## The 5 hour window for Ultra, exactly
 
@@ -168,6 +168,7 @@ Kept for plans that still send it: a Max or Pro feed carries five_hour on every 
 4. works. Moved to the Bin without Remove: the script deletes its folder's session files that stopped changing over a minute ago, so the leftover stays small. Screens: term-leftover. Do: Nothing. Evidence: hook/statusline.sh cleanup line (0.1.13); flow-test-0.1.13 13.4 and 13.7. Wireframe: click.
 5. works. brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes. It writes settings.json to a temporary file beside it and renames it over, so a link stays a link and the mode stays, keeps the final line break and a byte order mark as they were, and when it cannot write, says the entry is still there and exits 1. From 0.1.20 the cask runs it with must_succeed: true, so brew stops with that error before the app and the data folder are removed, and a second zap finishes once the cause is gone (settings.json made readable and writable, or another writer done with it); the login item of the removed app can stay in macOS's list (flow-test-0.1.20-signed C3 to C5 and C7). Screens: term-zap. Do: Run it. Evidence: Casks/tokenpanda.rb, scripts/cask-test.sh (4fb36d1); HookSet remove script (0.1.14 for the link); SettingsBytesTests theZapWritesTheFileALinkPointsAtAndKeepsTheLink, aZapThatCannotWriteSaysTheEntryIsStillThereAndFails, theZapAddsNoFinalLineBreak (f176c91); flow-test-0.1.13 13.5. brew itself is by hand. Wireframe: click.
 6. works. Delete Application Support and the preferences file by hand; nothing else was created. Screens: finder-bin. Do: Delete two paths. Evidence: The cask's zap trash list. Wireframe: click.
+7. by hand. Settings, Remove with a settings.json the app cannot reach or read (a folder on the way closed, no read right): nothing is touched, and the reason names the cause the system gives ("cannot be reached: Permission denied", "cannot be read: Permission denied"), with several settings folders the folder first. The hook script, the saved entry and remove.sh stay, so a later zap stops on it instead of trashing them. The row then reads Install, as the file cannot be read to see the entry. Screens: pop-settings-remove-failed. Do: Make the file readable, click Remove again. Evidence: Hook.unreadable, HookSet.uninstall (0.1.20, audit NF2-1 and NF2-2, 02.12.2026); tests RemoveScriptKeepTests (cannot be reached, cannot be read); the folder first from HookSet.uninstall in Hook.swift (HookError.inFolder only with several folders; no test asserts the prefix); spec 24.70, known limit F-109 (the button turns back into Install). Not driven in a real window. Wireframe: next.
 
 ## 14 VoiceOver and the keyboard
 

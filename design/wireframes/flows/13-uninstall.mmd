@@ -9,8 +9,10 @@ flowchart TD
   S4["4. Moved to the Bin without Remove: the script<br/>deletes its folder's session files that stopped<br/>changing over a minute ago, so the leftover<br/>stays small.<br/><i>works</i>"]:::works
   S5["5. brew uninstall --zap runs remove.sh, which puts<br/>the previous status line back, the same way<br/>through a link (readlink -f), before the data<br/>folder goes. It writes settings.json to a<br/>temporary file beside it and renames it over,<br/>so a link stays a link and the mode stays,<br/>keeps the final line break and a byte order<br/>mark as they were, and when it cannot write,<br/>says the entry is still there and exits 1. From<br/>0.1.20 the cask runs it with must_succeed:<br/>true, so brew stops with that error before the<br/>app and the data folder are removed, and a<br/>second zap finishes once the cause is gone<br/>(settings.json made readable and writable, or<br/>another writer done with it); the login item of<br/>the removed app can stay in macOS's list<br/>(flow-test-0.1.20-signed C3 to C5 and C7).<br/><i>works</i>"]:::works
   S6["6. Delete Application Support and the preferences<br/>file by hand; nothing else was created.<br/><i>works</i>"]:::works
+  S7["7. Settings, Remove with a settings.json the app<br/>cannot reach or read (a folder on the way<br/>closed, no read right): nothing is touched, and<br/>the reason names the cause the system gives<br/>('cannot be reached: Permission denied',<br/>'cannot be read: Permission denied'), with<br/>several settings folders the folder first. The<br/>hook script, the saved entry and remove.sh<br/>stay, so a later zap stops on it instead of<br/>trashing them. The row then reads Install, as<br/>the file cannot be read to see the entry.<br/><i>by hand</i>"]:::byhand
   S1 --> S2
   S2 --> S3
   S3 --> S4
   S4 --> S5
   S5 --> S6
+  S6 --> S7
