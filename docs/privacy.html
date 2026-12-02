@@ -108,7 +108,7 @@
 
 <h2 id="check">8  How to check</h2>
 <ul>
-<li>The source is public. Search it for <code>URLSession</code>, <code>Network</code>, <code>http</code> or <code>Security</code>: there are none.</li>
+<li>The source is public. Search it for <code>URLSession</code>, <code>import Network</code>, <code>NWConnection</code>, <code>socket(</code>, <code>http</code> or <code>Security</code>: there are none. The word Network appears only in the check for a network address before the restart offer (<code>getifaddrs</code>), which opens no connection.</li>
 <li>Run a network monitor such as Little Snitch, or <code>nettop</code> in Terminal filtered to the app, for an hour: zero connections.</li>
 <li>Open the sessions folder in Application Support and read a snapshot file: it is the status line object Claude Code produced, as is.</li>
 <li>Open <code>~/.claude/settings.json</code> and read the <code>statusLine</code> entry: one script path and a refresh interval.</li>
@@ -124,7 +124,7 @@
 <li>Quit the app and move it to the Bin, or <code>brew uninstall tokenpanda</code>. <code>brew uninstall --zap tokenpanda</code> does step 1 by itself, then the deletes of step 4.</li>
 <li>Delete <code>~/Library/Application Support/dev.tokenpanda.app</code> and <code>~/Library/Preferences/dev.tokenpanda.app.plist</code>.</li>
 </ol>
-<p>Nothing else was created: the Reopen scripts live in the data folder of step 4, so deleting it removes them.</p>
+<p>Nothing else was created, with one exception: when <code>~/.claude</code> did not exist, Install made it to hold <code>settings.json</code>, and it stays, as Claude Code uses it. The Reopen scripts live in the data folder of step 4, so deleting it removes them.</p>
 
 <h2 id="anthropic">10  What Anthropic says</h2>
 <p>Anthropic's documentation describes the status line feed as input for any shell script you configure. Its legal page says developers "may not collect, store, or intermediate Claude.ai credentials or session tokens"; this app does none of that. Anthropic has written nothing either way about a local tool reading the transcripts on your own Mac. That is silence, not permission.</p>
