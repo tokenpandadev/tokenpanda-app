@@ -118,11 +118,38 @@ public struct Hook: Sendable {
         return n
     }
 
+    /// false when the system cannot say whether settings.json exists (a folder on the way closed to search, a loop of
+    /// links); a missing file or a missing folder on the way is reachable, as nothing (audit F-97).
+    func settingsReachable() -> Bool {
+        var st = stat()
+        return stat(settingsURL.path, &st) == 0 || errno == ENOENT || errno == ENOTDIR
+    }
+
+    /// settings.json exists and is not a folder or a link to one, which is nothing to do, as in remove.sh (third recheck of F-97).
+    func settingsIsFile() -> Bool {
+        var isFolder: ObjCBool = false
+        return FileManager.default.fileExists(atPath: settingsURL.path, isDirectory: &isFolder) && !isFolder.boolValue
+    }
+
+    /// The entry may still be ours though status() cannot tell: settings.json cannot be reached or read, and the hook
+    /// script or the saved entry is still there. remove.sh keeps such a folder, so a later zap stops on it instead of
+    /// trashing the script and the saved entry (audit NF2-1).
+    public var mayBeOurs: Bool {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: hookPath.path) || fm.fileExists(atPath: backupPath.path) else { return false }
+        return !settingsReachable() || (settingsIsFile() && readSettingsText() == nil)
+    }
+
     func isOurs(_ command: String) -> Bool { command == hookCommand || command == hookPath.path }
 
     /// Why settings.json could not be read as settings.
     static func unreadable(_ url: URL) -> String {
+        // the cause the system gives when the path cannot be looked at, as a folder on the way closed to search
+        // (audit NF2-2: it said "not a regular file" for a file behind a closed folder)
+        var st = stat()
+        if stat(url.path, &st) != 0 { return "settings.json cannot be reached: " + String(cString: strerror(errno)) }
         guard let size = SafeFile.regularFileSize(url.path) else { return "settings.json is not a regular file" }
+        if access(url.path, R_OK) != 0 { return "settings.json cannot be read: " + String(cString: strerror(errno)) }
         if size > SafeFile.jsonLimit { return "settings.json is over 1 MB" }
         // valid JSON that is not an object (an array, a string) against text that is not JSON at all
         if let data = try? Data(contentsOf: url), (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) != nil {
@@ -258,13 +285,8 @@ public struct Hook: Sendable {
         let fm = FileManager.default
         // no file only when the system says so: a file, or a link's target, behind a folder closed to search may still
         // hold the entry, and the script and the saved entry are not deleted then (audit F-97)
-        var st = stat()
-        if stat(settingsURL.path, &st) != 0, errno != ENOENT, errno != ENOTDIR {
-            throw HookError.cannotReadSettings(Self.unreadable(settingsURL))
-        }
-        // a folder by that name, or a link to one, is nothing to do, as in remove.sh (third recheck of F-97)
-        var isFolder: ObjCBool = false
-        if fm.fileExists(atPath: settingsURL.path, isDirectory: &isFolder), !isFolder.boolValue {
+        if !settingsReachable() { throw HookError.cannotReadSettings(Self.unreadable(settingsURL)) }
+        if settingsIsFile() {
             guard let text = readSettingsText() else { throw HookError.cannotReadSettings(Self.unreadable(settingsURL)) }
             var settings = text.settings
             let current = settings["statusLine"] as? [String: Any]
@@ -1143,7 +1165,7 @@ public struct HookSet: Sendable {
     public func writeRemoveScriptError() -> (any Error)? {
         guard let url = removeScriptPath else { return nil }
         let fm = FileManager.default
-        let ours = hooks.filter { let st = $0.status(); return st.installed || st.scriptMissing }
+        let ours = hooks.filter { let st = $0.status(); return st.installed || st.scriptMissing || $0.mayBeOurs }
         if ours.isEmpty {
             if fm.fileExists(atPath: url.path) {
                 do { try fm.removeItem(at: url) } catch { FileLog.failed("remove.sh (delete)", error) }
