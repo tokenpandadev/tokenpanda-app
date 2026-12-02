@@ -152,6 +152,27 @@ struct RemoveScriptKeepTests {
         #expect(FileManager.default.fileExists(atPath: set.hooks[0].hookPath.path))
     }
 
+    @Test func aLinkedExtraFolderClosedAboveItsTargetKeepsTheRemoveScript() throws {
+        // fourth recheck: ~/.claude-work links to dot/work; closing dot changes the hash in the folder's file names
+        let d = try dirs()
+        let dot = d.home.appendingPathComponent("dot", isDirectory: true)
+        let target = dot.appendingPathComponent("work", isDirectory: true)
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        let work = d.home.appendingPathComponent(".claude-work")
+        try FileManager.default.createSymbolicLink(at: work, withDestinationURL: target)
+        let set = HookSet(folders: [work], dataDir: d.data, home: d.home)
+        _ = try set.install()
+        chmod(dot.path, 0o600)
+        defer { chmod(dot.path, 0o755) }
+        let later = HookSet(folders: [work], dataDir: d.data, home: d.home)   // what the next launch builds
+        later.writeRemoveScript()
+        let script = try #require(later.removeScriptPath)
+        #expect(FileManager.default.isExecutableFile(atPath: script.path))
+        #expect(try runZap(script, tmp: d.home.appendingPathComponent("tmp")).status == 1)
+        #expect(throws: HookError.self) { try later.uninstall(previousCommand: { _ in nil }, previousRefresh: { _ in nil }) }
+        #expect(FileManager.default.isExecutableFile(atPath: script.path))
+    }
+
     @Test func aLockedFolderNeverInstalledStopsNothing() throws {
         // third recheck: ~/.claude installed, a second folder never installed with a locked settings.json
         let d = try dirs()

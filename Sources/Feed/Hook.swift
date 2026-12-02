@@ -131,16 +131,6 @@ public struct Hook: Sendable {
         return FileManager.default.fileExists(atPath: settingsURL.path, isDirectory: &isFolder) && !isFolder.boolValue
     }
 
-    /// The entry may still be ours though status() cannot tell: settings.json cannot be reached, opened or parsed while
-    /// the hook script or the saved entry is there. remove.sh keeps such a folder, so a later zap stops on it instead of
-    /// trashing them (audit NF2-1). With both gone there is nothing a zap can lose, and a folder never installed stays
-    /// out (third recheck, decided 02.12.2026; F-102).
-    public var mayBeOurs: Bool {
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: hookPath.path) || fm.fileExists(atPath: backupPath.path) else { return false }
-        return !settingsReachable() || (settingsIsFile() && readSettingsText() == nil)
-    }
-
     func isOurs(_ command: String) -> Bool { command == hookCommand || command == hookPath.path }
 
     /// Why settings.json could not be read as settings.
