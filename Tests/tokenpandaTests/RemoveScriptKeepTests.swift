@@ -71,4 +71,66 @@ struct RemoveScriptKeepTests {
         let script = try #require(set.removeScriptPath)
         #expect(!FileManager.default.fileExists(atPath: script.path))
     }
+
+    /// Runs the written remove.sh as brew's zap does, with a TMPDIR of the test's own.
+    func runZap(_ script: URL, tmp: URL) throws -> (status: Int32, out: String) {
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = [script.path]
+        var env = ProcessInfo.processInfo.environment
+        env["TMPDIR"] = tmp.path
+        p.environment = env
+        let pipe = Pipe()
+        p.standardOutput = pipe; p.standardError = pipe
+        try p.run()
+        let out = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return (p.terminationStatus, String(decoding: out, as: UTF8.self))
+    }
+
+    /// Moves settings.json into a folder closed to search and leaves a link in its place; returns that folder.
+    func closeBehindALink(_ claude: URL, home: URL) throws -> URL {
+        let settings = claude.appendingPathComponent("settings.json")
+        let closed = home.appendingPathComponent("closed-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: closed, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: settings, to: closed.appendingPathComponent("settings.json"))
+        try FileManager.default.createSymbolicLink(at: settings, withDestinationURL: closed.appendingPathComponent("settings.json"))
+        chmod(closed.path, 0o600)
+        return closed
+    }
+
+    @Test func theKeptScriptStopsTheZapForTheClosedFolderOnly() throws {
+        let d = try dirs()
+        let work = d.home.appendingPathComponent(".claude-work")
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        let set = HookSet(folders: [d.claude, work], dataDir: d.data, home: d.home)
+        _ = try set.install()
+        let closed = try closeBehindALink(d.claude, home: d.home)
+        defer { chmod(closed.path, 0o755) }
+        #expect(throws: HookError.self) { try set.uninstall(previousCommand: { _ in nil }, previousRefresh: { _ in nil }) }
+        let script = try #require(set.removeScriptPath)
+        let text = try String(contentsOf: script, encoding: .utf8)
+        #expect(text.contains(d.claude.appendingPathComponent("settings.json").path))
+        #expect(!text.contains(work.appendingPathComponent("settings.json").path))   // the open folder was removed
+        let r = try runZap(script, tmp: d.home.appendingPathComponent("tmp"))
+        #expect(r.status == 1)
+        #expect(r.out.contains("could not read") && r.out.contains("may still be there"))
+        #expect(FileManager.default.fileExists(atPath: set.hooks[0].hookPath.path))
+    }
+
+    @Test func aClosedFolderWithScriptAndSavedEntryGoneStillStopsTheZap() throws {
+        // recheck of NF2-1: the entry is ours, hook.sh and the saved entry are gone, the folder is closed
+        let d = try dirs()
+        let set = HookSet(folders: [d.claude], dataDir: d.data, home: d.home)
+        _ = try set.install()
+        try? FileManager.default.removeItem(at: set.hooks[0].hookPath)
+        try? FileManager.default.removeItem(at: set.hooks[0].backupPath)
+        let closed = try closeBehindALink(d.claude, home: d.home)
+        defer { chmod(closed.path, 0o755) }
+        set.writeRemoveScript()   // what launch does
+        let script = try #require(set.removeScriptPath)
+        #expect(FileManager.default.isExecutableFile(atPath: script.path))
+        #expect(try runZap(script, tmp: d.home.appendingPathComponent("tmp")).status == 1)
+    }
 }

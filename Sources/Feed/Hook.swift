@@ -131,13 +131,14 @@ public struct Hook: Sendable {
         return FileManager.default.fileExists(atPath: settingsURL.path, isDirectory: &isFolder) && !isFolder.boolValue
     }
 
-    /// The entry may still be ours though status() cannot tell: settings.json cannot be reached or read, and the hook
-    /// script or the saved entry is still there. remove.sh keeps such a folder, so a later zap stops on it instead of
-    /// trashing the script and the saved entry (audit NF2-1).
+    /// The entry may still be ours though status() cannot tell: settings.json cannot be reached (always: the script and the
+    /// saved entry may both be gone), or cannot be read while the hook script or the saved entry is there. remove.sh keeps
+    /// such a folder, so a later zap stops on it instead of trashing them (audit NF2-1 and its recheck).
     public var mayBeOurs: Bool {
+        if !settingsReachable() { return true }
         let fm = FileManager.default
         guard fm.fileExists(atPath: hookPath.path) || fm.fileExists(atPath: backupPath.path) else { return false }
-        return !settingsReachable() || (settingsIsFile() && readSettingsText() == nil)
+        return settingsIsFile() && readSettingsText() == nil
     }
 
     func isOurs(_ command: String) -> Bool { command == hookCommand || command == hookPath.path }
@@ -1063,10 +1064,10 @@ public struct HookSet: Sendable {
             # (rechecks 28.11 and 30.11.2026)
             # a link: the folder its last target lies in, which may be closed to search while the link's own is not (audit
             # F-97 and its recheck); a loop of links stops the zap, as it stops the app's Remove
-            if ! P=$(linkdir "$S"); then echo "tokenpanda: could not read $S, a status line entry in it is still there" >&2; FAIL=1; return 0; fi
+            if ! P=$(linkdir "$S"); then echo "tokenpanda: could not read $S, a status line entry in it may still be there" >&2; FAIL=1; return 0; fi
             while [ ! -e "$P" ] && [ "$P" != "/" ] && [ "$P" != "." ]; do P=$(/usr/bin/dirname "$P"); done
             if { [ -e "$S" ] && [ ! -d "$S" ]; } || { [ -d "$P" ] && [ ! -x "$P" ]; } || ! gone "$S"; then
-              echo "tokenpanda: could not read $S, a status line entry in it is still there" >&2
+              echo "tokenpanda: could not read $S, a status line entry in it may still be there" >&2
               FAIL=1
             fi
             return 0
