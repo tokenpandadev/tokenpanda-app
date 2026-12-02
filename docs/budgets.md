@@ -6,12 +6,12 @@ The budget is 100 ms for every view. Source: a response under 0.1 s feels instan
 
 | View | Budget ms | Realistic ms | Heavy ms |
 | --- | --- | --- | --- |
-| Claude tab | 100 | 4.08 | 5.85 |
-| Claude tab, projects | 100 | 4.06 | 5.80 |
-| Claude tab, sessions | 100 | 3.95 | 5.95 |
-| Mac tab | 100 | 4.49 | 5.10 |
-| Settings tab | 100 | 2.95 | 3.57 |
-| Menu bar item | 100 | 0.10 | 0.10 |
+| Claude tab | 100 | 4.02 | 5.68 |
+| Claude tab, projects | 100 | 4.03 | 5.93 |
+| Claude tab, sessions | 100 | 3.90 | 5.68 |
+| Mac tab | 100 | 4.38 | 5.01 |
+| Settings tab | 100 | 2.79 | 3.44 |
+| Menu bar item | 100 | 0.11 | 0.11 |
 
 The Claude tab rows are the tab and its two other token sections (projects, sessions). The Mac tab and the Settings tab are one view each.
 
@@ -19,7 +19,7 @@ The Claude tab rows are the tab and its two other token sections (projects, sess
 
 - Time: from the change of tab or section to the drawn bitmap. For the panel that is `ScreenBuilder.screen`, `Grammar.popover`, the `LineView` layout and its draw (`cacheDisplay`), the work `Controller.render` does on a change. For the menu bar item it is `ScreenBuilder.item`, `ItemImage.make` and drawing the image. Each figure is the median of 41 switches after 3 warm-up switches, each from another view.
 - Realistic data: the sample (2 open sessions, 4 weeks, the sample token summary of the snapshot fixtures).
-- Heavy data: the measured heavy month, 863 transcript files and 149,299 assistant lines (`scripts/transcript-load.py`, in a throwaway home under a temp folder), read through `TranscriptStore` and summed by `Aggregator`, with 22 open sessions and 52 weeks. Reading that month takes 11,739 ms in the benchmark; it runs off the main thread and is not a view switch.
+- Heavy data: the measured heavy month, 863 transcript files and 149,299 assistant lines (`scripts/transcript-load.py`, in a throwaway home under a temp folder), read through `TranscriptStore` and summed by `Aggregator`, with 22 open sessions and 52 weeks. Reading that month takes 13,363 ms in the benchmark; it runs off the main thread and is not a view switch.
 - Build: release (`-c release`, optimised), with `-DDEBUG` set only so the test target compiles with its fixtures. No `#if DEBUG` code is in the timed path.
-- Mac: this Mac (10 cores, macOS 27.0.1), measured 2026-11-13, load average 4.03 at the start and 5.08 at the end, another session's VM work running beside it.
-- Raw log: `docs/proof/view-switch-budgets-2026-11-13.txt`, commit 76f0c13, no uncommitted changes under Sources. Run again with `scripts/budgets-measure.sh <log>`; the benchmark is `Tests/tokenpandaTests/ViewSwitchBenchTests.swift`, which asserts no time and runs only when `TP_BUDGET_LOG` is set.
+- Mac: this Mac (10 cores, macOS 27.2.1), measured 2026-12-02, load average 8.61 at the start and 8.05 at the end.
+- Raw log: `docs/proof/view-switch-budgets-2026-12-02.txt`, commit d7e173f (holds the last code commit a9eab11), no uncommitted changes under Sources. The run of 2026-11-13 (76f0c13) is `docs/proof/view-switch-budgets-2026-11-13.txt`. Run again with `scripts/budgets-measure.sh <log>`; the benchmark is `Tests/tokenpandaTests/ViewSwitchBenchTests.swift`, which asserts no time and runs only when `TP_BUDGET_LOG` is set.
