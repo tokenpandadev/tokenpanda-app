@@ -14,7 +14,7 @@ struct ReopenSkipTests {
     func id(_ n: Int) -> String { String(format: "3f1a9c2e-0000-4000-8000-%012d", n) }
 
     func entry(_ n: Int) -> RestoreRecord.Entry {
-        RestoreRecord.Entry(id: id(n), folder: "/Users/test/p\(n)", transcript: nil, lastSeen: t0)
+        RestoreRecord.Entry(id: id(n), folder: "/Users/someone/p\(n)", transcript: nil, lastSeen: t0)
     }
 
     /// A pid that ran and has ended: a process started and waited for.
@@ -31,7 +31,7 @@ struct ReopenSkipTests {
         let dir = f.appendingPathComponent("sessions", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         for s in sessions {
-            let json = #"{"pid":\#(s.pid),"sessionId":"\#(s.id)","cwd":"/Users/test","kind":"interactive","entrypoint":"cli"}"#
+            let json = #"{"pid":\#(s.pid),"sessionId":"\#(s.id)","cwd":"/Users/someone","kind":"interactive","entrypoint":"cli"}"#
             try Data(json.utf8).write(to: dir.appendingPathComponent("\(s.pid).json"))
         }
         return f
