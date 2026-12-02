@@ -1,0 +1,56 @@
+regression pass of 0.1.20 at ab68c74: 3 failed (the three test steps; every other step passed)
+VM tpwin: macOS 26.6.2 (25G83), Command Line Tools 26.6 (no Xcode), Apple Swift version 6.3.3, SwiftLint 0.65.1 and reuse 6.3.0 from Homebrew 7.0.12. A git clone at ab68c74. 2026-12-02, times UTC.
+Steps that failed: tests Mac zone, tests UTC, tests America/Los_Angeles, each with error: no such module 'Testing' (78 such lines in the Mac zone test log). STRICT=1 zsh scripts/preflight.sh v0.1.19 stops at the first failure, so the steps after it were run by hand, below.
+
+== 1. STRICT=1 zsh scripts/preflight.sh v0.1.19, whole output (third run; SwiftLint through a wrapper in ~/bin that sets TOOLCHAIN_DIR=/Library/Developer/CommandLineTools, see note A)
+== release check (CI)
+release check: 0 hits
+== CI steps all covered here
+== CHANGELOG
+== lint (CI)
+== build (CI), warnings fail
+== tests Mac zone
+error: fatalError
+exit 1
+Wed Dec  2 19:33:35 UTC 2026
+
+== 2. The steps after the tests, by hand: scripts/preflight.sh at ab68c74 without its first five steps and its test loop, with set -u in place of set -eu, the two other time zones added, STRICT=1, whole output
+(its last line "preflight: all passed" is the script's own closing line; it counts only the warn steps, not the test steps above)
+== tests UTC (by hand, not stopping)
+error: fatalError
+exit 1
+== tests America/Los_Angeles (by hand, not stopping)
+error: fatalError
+exit 1
+== tests leave no folders
+== load test, 22 sessions
+Build complete! (52.98s)
+load test: 22 sessions, 3.07% of one core (limit 5%), 40 MB, 0 isolation warnings
+== transcript load, a heavy month
+transcript load: files 863 records 149347: 30 passes, 30 summed, pass 69.1 ms average, 88.1 ms longest; CPU 2.404 s in 64.9 s = 3.70% of one core
+== REUSE
+== commit messages since v0.1.19
+== no private words in commit messages
+== README links
+403 https://ko-fi.com/tokenpanda (refuses scripts; open it in a browser once)
+== delete guard tests
+== write places
+write places: 41 calls, 13 land outside the app's data folder (listed in write-places.txt)
+== fake apps check skips only the gate's run folder
+fake-apps test: 5 cases passed
+== cask against the app
+cask test: passed
+== no fake apps in temp folders
+preflight: all passed
+exit 0
+Wed Dec  2 19:40:51 UTC 2026
+
+== 3. The Mac zone test log, its errors (home path shortened to ~)
+  39      |        `- error: no such module 'Testing'
+  39 ~/tp/Tests/tokenpandaTests/AccessTests.swift:3:8: error: no such module 'Testing'
+   1 error: emit-module command failed with exit code 1 (use -v to see invocation)
+   1 error: fatalError
+
+== Notes
+A. First run: "== lint (CI)" stopped with SwiftLint's "Fatal error: Loading sourcekitdInProc.framework/Versions/A/sourcekitdInProc failed" (exit 133): Homebrew's SwiftLint does not find sourcekitd of the Command Line Tools without Xcode. Second run with TOOLCHAIN_DIR exported for the whole script: lint passed, the Mac zone tests failed as above. Third run (section 1): TOOLCHAIN_DIR set for SwiftLint only; the same result.
+B. The test target does not build with these Command Line Tools. The CI way (swift test -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing, .github/workflows/build.yml) gave the same "no such module 'Testing'" (exit 1). With -Xswiftc -F to /Library/Developer/CommandLineTools/Library/Developer/Frameworks the module was found, and the build then stopped in Tests/tokenpandaTests/ViewSwitchBenchTests.swift line 80: "the compiler is unable to type-check this expression in reasonable time". The repo's tests were last run on Xcode 27.2, Swift 6.4.2; this VM has Swift 6.3.3.
