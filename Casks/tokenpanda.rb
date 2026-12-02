@@ -43,9 +43,9 @@ cask "tokenpanda" do
     you had before, once tokenpanda 0.1.9 or later has run at least once.
     With a plain brew uninstall, first open tokenpanda's Settings tab and
     click "Remove the status line entry".
-    If the zap stops with a tokenpanda error, the settings.json it names
-    was left as it was and tokenpanda's data folder was kept: run the zap
-    again (when the error says it could not read or write, first make
+    If the zap stops with a tokenpanda error, tokenpanda's data folder was
+    kept and the status line entry in the settings.json it names may still
+    be there: run the zap again (when the error says it could not read or write, first make
     that settings.json and its folder readable and writable), or click
     "Remove the status line entry" in Settings, which needs the same.
     If Open at login was on when you zap tokenpanda, a "tokenpanda" row
