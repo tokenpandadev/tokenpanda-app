@@ -133,4 +133,42 @@ struct RemoveScriptKeepTests {
         #expect(FileManager.default.isExecutableFile(atPath: script.path))
         #expect(try runZap(script, tmp: d.home.appendingPathComponent("tmp")).status == 1)
     }
+
+    @Test func aFileClosedToReadingWithScriptAndSavedEntryGoneStillStopsTheZap() throws {
+        // second recheck of NF2-1: the same with an open folder and a settings.json of mode 200
+        let d = try dirs()
+        let set = HookSet(folders: [d.claude], dataDir: d.data, home: d.home)
+        _ = try set.install()
+        try? FileManager.default.removeItem(at: set.hooks[0].hookPath)
+        try? FileManager.default.removeItem(at: set.hooks[0].backupPath)
+        let settings = d.claude.appendingPathComponent("settings.json")
+        chmod(settings.path, 0o200)
+        defer { chmod(settings.path, 0o600) }
+        set.writeRemoveScript()
+        let script = try #require(set.removeScriptPath)
+        #expect(FileManager.default.isExecutableFile(atPath: script.path))
+        let r = try runZap(script, tmp: d.home.appendingPathComponent("tmp"))
+        #expect(r.status == 1 && r.out.contains("may still be there"), "\(r.out)")
+        // Remove says why instead of passing over the folder
+        do {
+            try set.uninstall(previousCommand: { _ in nil }, previousRefresh: { _ in nil })
+            Issue.record("Remove went on with a file it cannot open")
+        } catch { #expect("\(error)".contains("cannot be read: Permission denied")) }
+    }
+
+    @Test func aNeverInstalledFolderThatCannotBeReachedIsNamedByRemove() throws {
+        // the cost of keeping every folder that cannot be reached: the zap stops, and Remove says why
+        let d = try dirs()
+        try Data("{}".utf8).write(to: d.claude.appendingPathComponent("settings.json"))
+        let set = HookSet(folders: [d.claude], dataDir: d.data, home: d.home)
+        let closed = try closeBehindALink(d.claude, home: d.home)
+        defer { chmod(closed.path, 0o755) }
+        set.writeRemoveScript()
+        let script = try #require(set.removeScriptPath)
+        #expect(try runZap(script, tmp: d.home.appendingPathComponent("tmp")).status == 1)
+        do {
+            try set.uninstall(previousCommand: { _ in nil }, previousRefresh: { _ in nil })
+            Issue.record("Remove passed over a folder it cannot reach")
+        } catch { #expect("\(error)".contains("cannot be reached: Permission denied")) }
+    }
 }

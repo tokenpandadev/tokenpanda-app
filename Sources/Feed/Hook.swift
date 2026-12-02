@@ -131,11 +131,11 @@ public struct Hook: Sendable {
         return FileManager.default.fileExists(atPath: settingsURL.path, isDirectory: &isFolder) && !isFolder.boolValue
     }
 
-    /// The entry may still be ours though status() cannot tell: settings.json cannot be reached (always: the script and the
-    /// saved entry may both be gone), or cannot be read while the hook script or the saved entry is there. remove.sh keeps
-    /// such a folder, so a later zap stops on it instead of trashing them (audit NF2-1 and its recheck).
+    /// The entry may still be ours though status() cannot tell: settings.json cannot be reached or opened (always: the
+    /// script and the saved entry may both be gone), or is not valid JSON while the hook script or the saved entry is there.
+    /// remove.sh keeps such a folder, so a later zap stops on it instead of trashing them (audit NF2-1 and its rechecks).
     public var mayBeOurs: Bool {
-        if !settingsReachable() { return true }
+        if !settingsReachable() || (settingsIsFile() && access(settingsURL.path, R_OK) != 0) { return true }
         let fm = FileManager.default
         guard fm.fileExists(atPath: hookPath.path) || fm.fileExists(atPath: backupPath.path) else { return false }
         return settingsIsFile() && readSettingsText() == nil
@@ -975,7 +975,7 @@ public struct HookSet: Sendable {
           E=$(printf '%s' "$3" | /usr/bin/sed 's#\\\\#\\\\\\\\#g'); F=$(printf '%s' "$E" | /usr/bin/sed 's#/#\\\\/#g')
           if [ ! -r "$2" ] || { [ "$1" = 2 ] && { /usr/bin/grep -qF -- "$3" "$2" || /usr/bin/grep -qF -- "$E" "$2" \
               || /usr/bin/grep -qF -- "$F" "$2"; } 2>/dev/null; }; then
-            echo "tokenpanda: could not read $2, a status line entry in it is still there" >&2
+            echo "tokenpanda: could not read $2, a status line entry in it may still be there" >&2
             FAIL=1
           fi
         }
@@ -1189,7 +1189,7 @@ public struct HookSet: Sendable {
         var firstError: Error? = nil
         for (h, t) in zip(hooks, targets) {
             let st = h.status()
-            guard st.installed || st.scriptMissing || FileManager.default.fileExists(atPath: h.hookPath.path) else { continue }
+            guard st.installed || st.scriptMissing || h.mayBeOurs || FileManager.default.fileExists(atPath: h.hookPath.path) else { continue }
             do { try h.uninstall(previousCommand: previousCommand(h), previousRefresh: previousRefresh(h), removeSessions: false) }
             catch { if firstError == nil { firstError = hooks.count > 1 ? HookError.inFolder(t, error) : error } }
         }

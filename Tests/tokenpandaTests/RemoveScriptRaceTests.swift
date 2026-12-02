@@ -439,7 +439,7 @@ struct RemoveScriptRaceTests {
             try Data(broken.utf8).write(to: s.file)
             let r = try zap(s, otherWriter: nil)
             #expect(r.status == 1, "\(r.out)")
-            #expect(r.out.contains("could not read") && r.out.contains("still there"))
+            #expect(r.out.contains("could not read") && r.out.contains("may still be there"))
             #expect(try String(contentsOf: s.file, encoding: .utf8) == broken)
         }
         try Data("{\"model\": \"a\",,}\n".utf8).write(to: s.file)
