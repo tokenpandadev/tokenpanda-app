@@ -1025,3 +1025,30 @@ extension AccessTests {
         #expect(scroll.contentView.bounds.contains(v.controlRect(v.controls[control])))
     }
 }
+
+/// 0.1.20: the hidden icon window comes 5 s or more after launch, when macOS 14 and later do not grant the activation;
+/// its window must become key without it, so Return, Esc and Tab reach it without a click (flow test H32).
+extension AccessTests {
+    @Test @MainActor func theHiddenIconAlertTakesTheKeyboardWithoutAClick() {
+        let hint = Grammar.hiddenIconHint(switchInSettings: true, notch: false)
+        let alert = NSAlert()
+        alert.messageText = hint.title
+        alert.informativeText = hint.text
+        if let button = hint.button { alert.addButton(withTitle: button) }
+        alert.addButton(withTitle: "OK")
+        KeyAlert.prepare(alert)
+        #expect(alert.window.styleMask.contains(.nonactivatingPanel))
+        #expect(alert.window.canBecomeKey)
+        // texts and buttons as they were; Return on the first button, Esc on OK
+        #expect(alert.messageText == "tokenpanda is running")
+        #expect(alert.buttons.map(\.title) == ["Open Menu Bar Settings", "OK"])
+        #expect(alert.buttons[0].keyEquivalent == "\r")
+        #expect(alert.buttons[1].keyEquivalent == "\u{1b}")
+        // macOS 14 and 15: OK alone keeps Return
+        let one = NSAlert()
+        one.addButton(withTitle: "OK")
+        KeyAlert.prepare(one)
+        #expect(one.buttons[0].keyEquivalent == "\r")
+        #expect(one.window.styleMask.contains(.nonactivatingPanel))
+    }
+}

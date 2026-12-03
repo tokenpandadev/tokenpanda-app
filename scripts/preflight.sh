@@ -28,9 +28,21 @@ trap 'rm -rf "$FRESH"' EXIT
 step "build (CI), warnings fail";   out=$(swift build --scratch-path "$FRESH" 2>&1) || { print -r -- "$out"; exit 1; }
                                     if print -r -- "$out" | grep -v "ld: warning: search path" | grep -q "warning:"; then print -r -- "$out" | grep "warning:"; exit 1; fi
                                     rm -rf "$FRESH"
+# With only the Command Line Tools selected, swift-testing needs its macro plugin path as in CI (build.yml), and the
+# Command Line Tools 26.6 also its framework folder at compile and at run time; Xcode finds them itself.
+TESTFLAGS=()
+CLT=/Library/Developer/CommandLineTools
+if [ -z "${DEVELOPER_DIR:-}" ] && xcode-select -p | grep -q CommandLineTools && [ -d "$CLT/usr/lib/swift/host/plugins/testing" ]; then
+  TESTFLAGS=(-Xswiftc -plugin-path -Xswiftc "$CLT/usr/lib/swift/host/plugins/testing")
+  if [ -d "$CLT/Library/Developer/Frameworks" ]; then
+    TESTFLAGS+=(-Xswiftc -F -Xswiftc "$CLT/Library/Developer/Frameworks" -Xlinker -rpath -Xlinker "$CLT/Library/Developer/Frameworks")
+  fi
+  # lib_TestingInterop.dylib, which the test bundle loads at run time
+  if [ -d "$CLT/Library/Developer/usr/lib" ]; then TESTFLAGS+=(-Xlinker -rpath -Xlinker "$CLT/Library/Developer/usr/lib"); fi
+fi
 # a test that compares clock times passed here and failed in CI, which runs in UTC (0.1.15)
 for zone in "" UTC America/Los_Angeles; do
-  step "tests ${zone:-Mac zone}";   TZ="${zone:-$(readlink /etc/localtime | sed 's#.*/zoneinfo/##')}" swift test --scratch-path "$SCRATCH" > "$SCRATCH.test.log" 2>&1 && rc=0 || rc=$?
+  step "tests ${zone:-Mac zone}";   TZ="${zone:-$(readlink /etc/localtime | sed 's#.*/zoneinfo/##')}" swift test --scratch-path "$SCRATCH" "${TESTFLAGS[@]}" > "$SCRATCH.test.log" 2>&1 && rc=0 || rc=$?
                                     tail -1 "$SCRATCH.test.log"; [ "$rc" = 0 ] || exit 1
                                     # the Swift runtime logs isolation failures and goes on; a passing run can still carry them (0.1.16)
                                     n=$(grep -ciE "data race detected|incorrect actor executor|isolation" "$SCRATCH.test.log") || true

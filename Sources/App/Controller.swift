@@ -505,7 +505,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if let button = hint.button { alert.addButton(withTitle: button) }
         alert.addButton(withTitle: "OK")
         NSApp.activate()
-        let answer = alert.runModal()
+        let answer = KeyAlert.run(alert)   // takes the keyboard although the activation is not granted (H32)
         if hint.button != nil, answer == .alertFirstButtonReturn,
            let url = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension") {
             NSWorkspace.shared.open(url)

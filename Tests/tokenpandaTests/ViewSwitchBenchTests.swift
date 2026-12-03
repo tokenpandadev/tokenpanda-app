@@ -77,9 +77,12 @@ struct ViewSwitchBenchTests {
 
     static func input(tokens: TokenSummary, sessions: [OpenSession], weeks weekCount: Int) -> LiveInput {
         var w = WeekRecords()
-        w.records = (0..<weekCount).map { k in
-            WeekRecord(resetsAt: weeklyReset.addingTimeInterval(-Double(weekCount - 1 - k) * 7 * 86_400), lastUsed: Double(50 + (k * 7) % 50),
-                       lastSeenAt: now.addingTimeInterval(-60))
+        // one step at a time: Swift 6.3 did not type-check the whole expression in reasonable time
+        w.records = (0..<weekCount).map { (k: Int) -> WeekRecord in
+            let weeksBack: Int = weekCount - 1 - k
+            let offset: TimeInterval = -Double(weeksBack) * 7 * 86_400
+            let used: Double = Double(50 + (k * 7) % 50)
+            return WeekRecord(resetsAt: weeklyReset.addingTimeInterval(offset), lastUsed: used, lastSeenAt: now.addingTimeInterval(-60))
         }
         let limits = Limits(windows: ["seven_day": .init(used: 61, resetsAt: weeklyReset, previousResetsAt: nil, contradicts: false),
                                       "five_hour": .init(used: 24, resetsAt: fiveReset, previousResetsAt: nil, contradicts: false)],

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.20, 2026-11-26
+## 0.1.20, 2026-12-03
 
 - Signed with an Apple Developer ID and notarised by Apple. macOS opens the download with one question (tested on macOS 26); Open Anyway in System Settings and the password are no longer needed. An update from 0.1.19 keeps Open at login, notifications and your settings.
 - When Anthropic resets the weekly limit in the middle of a week, the figure now drops with it, also when the week's first reset came while tokenpanda was closed, and it is no longer pushed back up by idle sessions still showing the old number.
@@ -16,6 +16,7 @@
 - The Install line in the panel notices a settings.json made while tokenpanda runs, at the next open of the panel.
 - The notice after a restart waits 30 s after launch instead of 15, so it shows as its own banner and no longer goes under macOS's "Login Item Added" banner at login.
 - After an uninstall with Open at login on, macOS can keep a "tokenpanda" row in Login Items and show "Login Item Added" for it at the next login. It starts nothing; the README and the Homebrew note say the minus button removes it.
+- The window that says the icon is not visible in the menu bar now takes the keyboard without a click first: Return and Esc work at once.
 
 ## 0.1.19, 2026-11-11
 
