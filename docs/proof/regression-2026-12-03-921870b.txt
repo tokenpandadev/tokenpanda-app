@@ -1,0 +1,39 @@
+regression pass of 0.1.20 at 921870b: 0 failed
+VM tpreg: macOS 26.6.2, Command Line Tools 26.6 (no Xcode), Apple Swift version 6.3.3, SwiftLint 0.65.1 and reuse 6.3.0 from Homebrew 7.0.12. A git clone of a bundle of the app repo, checked out at commit 921870b. 2026-12-03, times UTC.
+Every step passed, with the panel snapshot test skipping the pixel compare on a macOS major version other than the one the references were recorded on (the VM runs 26, the references are from 27). README links: one 403 for ko-fi.com, which refuses scripts, not a failure in preflight.
+
+== STRICT=1 zsh scripts/preflight.sh v0.1.19, whole output
+start Thu Dec  3 10:31:28 UTC 2026
+== release check (CI)
+release check: 0 hits
+== CI steps all covered here
+== CHANGELOG
+== lint (CI)
+== build (CI), warnings fail
+== tests Mac zone
+✔ Test run with 529 tests in 39 suites passed after 8.716 seconds.
+== tests UTC
+✔ Test run with 529 tests in 39 suites passed after 8.314 seconds.
+== tests America/Los_Angeles
+✔ Test run with 529 tests in 39 suites passed after 8.678 seconds.
+== tests leave no folders
+== load test, 22 sessions
+Build complete! (66.24s)
+load test: 22 sessions, 1.65% of one core (limit 5%), 40 MB, 0 isolation warnings
+== transcript load, a heavy month
+transcript load: files 863 records 149347: 30 passes, 30 summed, pass 67.3 ms average, 82.0 ms longest; CPU 2.172 s in 64.5 s = 3.37% of one core
+== REUSE
+== commit messages since v0.1.19
+== no private words in commit messages
+== README links
+403 https://ko-fi.com/tokenpanda (refuses scripts; open it in a browser once)
+== delete guard tests
+== write places
+write places: 41 calls, 13 land outside the app's data folder (listed in write-places.txt)
+== fake apps check skips only the gate's run folder
+fake-apps test: 5 cases passed
+== cask against the app
+cask test: passed
+== no fake apps in temp folders
+preflight: all passed
+preflight exit 0 Thu Dec  3 10:39:15 UTC 2026
