@@ -1,0 +1,131 @@
+regression pass of 0.1.20 at 99cdeff: 3 failed (the three test steps, each on the one snapshot test panelPartMatchesItsReference; every other step passed)
+VM tpfix: macOS 26.6.2 (25G83), Command Line Tools 26.6 (no Xcode), Apple Swift version 6.3.3, SwiftLint 0.65.1 and reuse 6.3.0 from Homebrew 7.0.12. A git clone of a bundle of the app repo, checked out at commit 99cdeff. 2026-12-03, times UTC.
+Steps that failed: tests Mac zone, tests UTC, tests America/Los_Angeles. In each, the test target now builds and runs with the Command Line Tools (the fix of 99cdeff in scripts/preflight.sh: the testing plugin path, the frameworks path -F and two rpaths); 529 tests in 39 suites, 528 pass; the one that fails is the parameterised snapshot test panelPartMatchesItsReference, 35 of its 40 cases, each 9 to 273 pixels off the committed references (Tests/tokenpandaTests/Snapshots, recorded on macOS 27; this VM runs macOS 26.6). The isolation count of each test log is 0. STRICT=1 zsh scripts/preflight.sh v0.1.19 stops at the first failure, so the steps after it were run by hand, each as preflight runs it, below (section 2).
+Passed: release check (0 hits), CI steps all covered here, CHANGELOG, lint (--strict, SwiftLint with TOOLCHAIN_DIR set to the Command Line Tools), build without warnings, tests leave no folders (0 left), load test 22 sessions (1.35% of one core, limit 5%, 0 isolation warnings), transcript load (3.98%, limit 6%), REUSE, commit messages since v0.1.19, no private words, README links (one 403 for ko-fi.com, which refuses scripts: not a failure in preflight), delete guard tests, write places (41 calls, 13 outside the data folder, listed), fake apps test (5 cases), cask test, no fake apps in temp folders.
+Note A: the by hand script's per-step lines ("-> step: passed") did not print (zsh print took "->" as an option, the lines "res:print: bad option: ->" below); its closing line counts the failed steps from the exit codes and names them.
+Note B: the full test log of the Mac zone run was in the VM's temp folder, which the restart in the flow test emptied; the per case lines are in section 2 for the UTC and Los Angeles runs, which failed the same way (the same 35 cases, 70 issues).
+
+== 1. STRICT=1 zsh scripts/preflight.sh v0.1.19, whole output
+start Thu Dec  3 09:00:44 UTC 2026
+== release check (CI)
+release check: 0 hits
+== CI steps all covered here
+== CHANGELOG
+== lint (CI)
+== build (CI), warnings fail
+== tests Mac zone
+✘ Test run with 529 tests in 39 suites failed after 18.777 seconds with 70 issues.
+preflight exit 1 Thu Dec  3 09:03:04 UTC 2026
+
+== 2. the steps after "tests Mac zone", by hand as preflight runs them (~/rest.sh), whole output
+== tests UTC
+✘ Test run with 529 tests in 39 suites failed after 19.700 seconds with 70 issues.
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .windowTooEarly, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .windowTooEarly, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .windowStale, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .windowStale, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .windowOverPace, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .windowOverPace, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .weeks, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .weeks, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .tabsClaude, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .settingsRows, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .settingsRows, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .sessions, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .sessions, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .sessionHoverTooltip, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .sessionHoverTooltip, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .sectionSwitch, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .sectionSwitch, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .rowsAndChips, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .rowsAndChips, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .rowHoverTooltip, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .rowHoverTooltip, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .popoverSettings, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .popoverSettings, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .popoverMac, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .popoverMac, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .popoverClaude, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .popoverClaude, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .memoryGrid, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .memoryGrid, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .macHealthOther, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .macHealthOther, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .macBars, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .macBars, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .focusRing, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .focusRing, light → false
+isolation lines: 0
+res:print: bad option: ->
+== tests America/Los_Angeles
+✘ Test run with 529 tests in 39 suites failed after 18.437 seconds with 70 issues.
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .windowTooEarly, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .windowTooEarly, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .windowStale, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .windowStale, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .windowOverPace, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .windowOverPace, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .weeks, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .weeks, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .tabsClaude, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .settingsRows, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .settingsRows, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .sessions, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .sessions, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .sessionHoverTooltip, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .sessionHoverTooltip, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .sectionSwitch, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .sectionSwitch, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .rowsAndChips, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .rowsAndChips, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .rowHoverTooltip, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .rowHoverTooltip, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .popoverSettings, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .popoverSettings, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .popoverMac, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .popoverMac, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .popoverClaude, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .popoverClaude, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .memoryGrid, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .memoryGrid, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .macHealthOther, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .macHealthOther, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .macBars, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .macBars, light → false
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .focusRing, light → true
+   2 ✘ Test panelPartMatchesItsReference(_:light:) recorded an issue with 2 arguments part → .focusRing, light → false
+isolation lines: 0
+res:print: bad option: ->
+== tests leave no folders
+left: 0
+res:print: bad option: ->
+== load test, 22 sessions
+Build complete! (55.01s)
+load test: 22 sessions, 1.35% of one core (limit 5%), 40 MB, 0 isolation warnings
+res:print: bad option: ->
+== transcript load, a heavy month
+transcript load: files 863 records 149347: 30 passes, 30 summed, pass 73.8 ms average, 94.2 ms longest; CPU 2.582 s in 64.8 s = 3.98% of one core
+res:print: bad option: ->
+== REUSE
+res:print: bad option: ->
+== commit messages since v0.1.19
+res:print: bad option: ->
+== no private words in commit messages
+res:print: bad option: ->
+== README links
+403 https://ko-fi.com/tokenpanda (refuses scripts; open it in a browser once)
+res:print: bad option: ->
+== delete guard tests
+res:print: bad option: ->
+== write places
+write places: 41 calls, 13 land outside the app's data folder (listed in write-places.txt)
+res:print: bad option: ->
+== fake apps check skips only the gate's run folder
+fake-apps test: 5 cases passed
+res:print: bad option: ->
+== cask against the app
+cask test: passed
+res:print: bad option: ->
+== no fake apps in temp folders
+res:print: bad option: ->
+rest done: 2 failed: tests UTC tests America/Los_Angeles
