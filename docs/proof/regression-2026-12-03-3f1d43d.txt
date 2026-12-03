@@ -1,9 +1,10 @@
-regression pass of 0.1.20 at 3f1d43d: 1 failed (README links: the VM had no network, every link 000)
-VM tptip: macOS 26.6.2, Command Line Tools 26.6 (no Xcode), Apple Swift version 6.3.3, SwiftLint 0.65.1 and reuse 6.3.0 (Homebrew 7.0.12; the VM could not reach the network, so both were copied in as the same Homebrew bottles at those versions and linked with brew link). A git clone of a bundle of the app repo, checked out at commit 3f1d43d. 2026-12-03, times UTC.
-Every step before README links passed: release check, CI steps, CHANGELOG, lint, build without warnings, tests in three zones (532 tests in 39 suites each), tests leave no folders, load test 22 sessions (2.18% of one core, limit 5%), transcript load (3.89% of one core), REUSE, commit messages, private words. README links failed only because the VM had no outbound network (curl to github.com and apple.com also timed out from the VM; the host was online), so preflight stopped there. The steps after it were then run by hand as preflight runs them: delete guard tests, write places, fake apps test, cask test, no fake apps: all passed. 1 failed.
+regression pass of 0.1.20 at 3f1d43d: 0 failed
+VM tptip2: macOS 26.6.2 (25G83), Command Line Tools 26.6 (no Xcode), Apple Swift version 6.3.3, SwiftLint 0.65.1 and reuse 6.3.0 installed with brew install swiftlint reuse (Homebrew 7.0.12). A git clone of a bundle of the app repo, checked out at commit 3f1d43d (3f1d43df8fd90d61dbc940168ec667ed4cb67549), clean tree. TOOLCHAIN_DIR=/Library/Developer/CommandLineTools. 2026-12-03, times UTC. The VM had outbound network this time, so README links ran inside preflight.
+Every step passed: release check, CI steps, CHANGELOG, lint, build without warnings, tests in three zones (532 tests in 39 suites each), tests leave no folders, load test 22 sessions (2.50% of one core, limit 5%), transcript load (3.23% of one core), REUSE, commit messages, private words, README links (403 for ko-fi.com, refuses scripts, not a failure), delete guard tests, write places, fake apps test, cask test, no fake apps. preflight exit 0. This replaces the paused run's file, whose only miss was README links without network.
+Also on the installed notarised app in the same VM: xcrun stapler validate /Applications/tokenpanda.app: "The validate action worked!"
 
 == STRICT=1 zsh scripts/preflight.sh v0.1.19, whole output
-start Thu Dec 3 15:03:19 UTC 2026
+start Thu Dec 3 22:12:22 UTC 2026
 == release check (CI)
 release check: 0 hits
 == CI steps all covered here
@@ -11,51 +12,29 @@ release check: 0 hits
 == lint (CI)
 == build (CI), warnings fail
 == tests Mac zone
-✔ Test run with 532 tests in 39 suites passed after 8.427 seconds.
+✔ Test run with 532 tests in 39 suites passed after 8.781 seconds.
 == tests UTC
-✔ Test run with 532 tests in 39 suites passed after 8.619 seconds.
+✔ Test run with 532 tests in 39 suites passed after 8.882 seconds.
 == tests America/Los_Angeles
-✔ Test run with 532 tests in 39 suites passed after 8.310 seconds.
+✔ Test run with 532 tests in 39 suites passed after 9.813 seconds.
 == tests leave no folders
 == load test, 22 sessions
-Build complete! (66.30s)
-load test: 22 sessions, 2.18% of one core (limit 5%), 40 MB, 0 isolation warnings
+Build complete! (60.93s)
+load test: 22 sessions, 2.50% of one core (limit 5%), 40 MB, 0 isolation warnings
 == transcript load, a heavy month
-transcript load: files 863 records 149347: 30 passes, 30 summed, pass 73.5 ms average, 93.1 ms longest; CPU 2.506 s in 64.5 s = 3.89% of one core
+transcript load: files 863 records 149347: 30 passes, 30 summed, pass 64.2 ms average, 71.0 ms longest; CPU 2.077 s in 64.4 s = 3.23% of one core
 == REUSE
 == commit messages since v0.1.19
 == no private words in commit messages
 == README links
-000 https://api.reuse.software/badge/github.com/tokenpandadev/tokenpanda-app
-000 https://api.reuse.software/info/github.com/tokenpandadev/tokenpanda-app
-000 https://api.scorecard.dev/projects/github.com/tokenpandadev/tokenpanda-app/badge
-000 https://github.com/tokenpandadev/tokenpanda-app/actions/workflows/build.yml
-000 https://github.com/tokenpandadev/tokenpanda-app/releases
-000 https://github.com/tokenpandadev/tokenpanda-app/releases/latest
-000 https://img.shields.io/badge/licence-MIT-b1b9f9?style=flat-square
-000 https://img.shields.io/badge/macOS-14%2B-b1b9f9?style=flat-square
-000 https://img.shields.io/github/actions/workflow/status/tokenpandadev/tokenpanda-app/build.yml?style=flat-square
-000 https://img.shields.io/github/v/release/tokenpandadev/tokenpanda-app?style=flat-square&color=b1b9f9
-000 https://ko-fi.com/tokenpanda
-000 https://scorecard.dev/viewer/?uri=github.com/tokenpandadev/tokenpanda-app
-000 https://tokenpanda.dev/audit
-000 https://tokenpanda.dev/tools
-000 https://www.bestpractices.dev/projects/15513
-000 https://www.bestpractices.dev/projects/15513/badge
-preflight exit 1 Thu Dec 3 15:14:56 UTC 2026
-
-== the steps after README links, run as preflight runs them (Thu Dec  3 15:15:24 UTC 2026)
+403 https://ko-fi.com/tokenpanda (refuses scripts; open it in a browser once)
 == delete guard tests
--> delete guard tests: passed
 == write places
 write places: 41 calls, 13 land outside the app's data folder (listed in write-places.txt)
--> write places: passed
 == fake apps check skips only the gate's run folder
 fake-apps test: 5 cases passed
--> fake apps test: passed
 == cask against the app
 cask test: passed
--> cask test: passed
 == no fake apps in temp folders
--> no fake apps: passed
-rest done: 0 failed (Thu Dec  3 15:15:29 UTC 2026)
+preflight: all passed
+preflight exit 0 Thu Dec 3 22:19:40 UTC 2026

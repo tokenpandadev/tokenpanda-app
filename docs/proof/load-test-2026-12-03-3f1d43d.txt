@@ -1,0 +1,41 @@
+Load test of 0.1.20 at 3f1d43d, 2026-12-03, VM tptip2 (macOS 26.6.2 25G83, 4 cores, 8 GB), times UTC
+Binaries: (1) the installed notarised app, /Applications/tokenpanda.app/Contents/MacOS/tokenpanda, from build/tokenpanda-0.1.20.zip (SHA-256 e267af8e239d55e5e9203df05ea9d9e1082228e3a2949ea78076f0a55c68f8e3, built from commit 3f1d43d), installed with brew install --cask from a local tap; (2) the release build preflight makes at 3f1d43d (swift build -c release); (3) a debug build with -O at 3f1d43d, the one scripts/transcript-load-test.sh makes (its measuring mode exists only in debug).
+Limits: 22 sessions at most 5% of one core and 0 isolation warnings (scripts/load-test.sh <bin> 60 5); transcript load at most 6% of one core (scripts/transcript-load-test.sh 30 6).
+Size of the transcript load: 150,162 assistant lines in 30 days, 863 transcript files (scripts/transcript-load.py <home> 863 150162; its defaults 863 and 150000 give 149,299 lines, under the real size of 150,000).
+Results: notarised app 1.87% of one core, 41 MB, 0 isolation warnings; release build 1.45% and 1.70% (two runs), 40 MB, 0 isolation warnings; transcript load 3.66% of one core at 150,162 assistant lines in 30 days, 863 transcript files; all under their limits. Main thread in the 60 s samples: 35,802 of 36,211 samples (notarised) and 35,446 of 35,814 (release, second run) waiting for the next event (mach_msg2_trap).
+
+== (a1) scripts/load-test.sh, 22 sessions, 60 s, notarised app binary; 60 s sample of the app while it ran (docs/proof/sample-2026-12-03-3f1d43d.txt)
+== notarised: scripts/load-test.sh /Applications/tokenpanda.app/Contents/MacOS/tokenpanda 60 5 (Thu Dec  3 22:32:46 UTC 2026)
+app pid 4622
+sample exit 0 (Thu Dec  3 22:33:58 UTC 2026)
+load test: 22 sessions, 1.87% of one core (limit 5%), 41 MB, 0 isolation warnings
+load-test.sh exit 0
+
+== (a2) scripts/load-test.sh, 22 sessions, 60 s, preflight's release build at 3f1d43d, built again after the VM restart of the flow test had emptied the temp folder; run twice, each with a 60 s sample of the app (the second run wrote over the first run's sample file; the second sample is kept in the run folder, not in this repo)
+== release build as preflight's step makes it: swift build -c release --scratch-path $TMPDIR/tokenpanda-preflight-release at 3f1d43d (Thu Dec  3 22:30:37 UTC 2026)
+Build complete! (55.75s)
+== release: scripts/load-test.sh $TMPDIR/tokenpanda-preflight-release/release/tokenpanda 60 5 (Thu Dec  3 22:31:34 UTC 2026)
+app pid 4528
+sample exit 0 (Thu Dec  3 22:32:46 UTC 2026)
+load test: 22 sessions, 1.45% of one core (limit 5%), 40 MB, 0 isolation warnings
+load-test.sh exit 0
+load2 done
+== release: scripts/load-test.sh $TMPDIR/tokenpanda-preflight-release/release/tokenpanda 60 5 (Thu Dec  3 22:33:59 UTC 2026)
+app pid 4717
+sample exit 0 (Thu Dec  3 22:35:10 UTC 2026)
+load test: 22 sessions, 1.70% of one core (limit 5%), 40 MB, 0 isolation warnings
+load-test.sh exit 0
+
+== (a3) the same load test as run by preflight's step "load test, 22 sessions" (docs/proof/regression-2026-12-03-3f1d43d.txt)
+load test: 22 sessions, 2.50% of one core (limit 5%), 40 MB, 0 isolation warnings
+
+== (b1) transcript load at the real size, debug build at 3f1d43d: the steps of scripts/transcript-load-test.sh by hand with transcript-load.py 863 150162; 30 passes, 12 sessions adding a line a second, limit 6%
+== transcript load by hand at 3f1d43d: the steps of scripts/transcript-load-test.sh with transcript-load.py 863 150162 (Thu Dec  3 22:35:11 UTC 2026)
+Build complete! (57.22s)
+863 files, 150162 assistant lines under $TMPDIR/tokenpanda-tload.hIGAU0/home/.claude/projects
+transcript load: files 863 records 150210: 30 passes, 30 summed, pass 72.9 ms average, 137.1 ms longest; CPU 2.373 s in 64.8 s = 3.66% of one core
+exit 0 (Thu Dec  3 22:37:23 UTC 2026)
+load all done
+
+== (b2) the transcript load as preflight runs it (defaults, 149,299 lines; the regression file)
+transcript load: files 863 records 149347: 30 passes, 30 summed, pass 64.2 ms average, 71.0 ms longest; CPU 2.077 s in 64.4 s = 3.23% of one core
