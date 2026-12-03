@@ -89,16 +89,25 @@ public final class LineView: NSView {
 
     public var lines: [Line] = [] {
         didSet {
+            let keyboardTip = tipByKeyboard
             hoverLine = nil; hoverTip = nil; rebuildHits()
             // a live feed renders every few seconds: the row under a pointer that has not moved keeps its highlight and
-            // its tooltip, and a figure the keyboard is on keeps its tooltip (F-123, 0.1.20)
+            // its tooltip, and a tooltip the keyboard opened on a figure stays that figure's (F-123, 0.1.20)
             if let p = livePointer() { pointerMoved(to: p) }
-            else if focusVisible, let f = focus, f < controls.count, controls[f].kind == .figure { hoverTip = tipPiece(of: controls[f]) }
+            if keyboardTip, focusVisible, let f = focus, f < controls.count, controls[f].kind == .figure,
+               let t = tipPiece(of: controls[f]) { hoverTip = t; tipByKeyboard = true }
             needsDisplay = true; window?.invalidateCursorRects(for: self)
         }
     }
-    /// Where the pointer last was over the view; nil once it left.
+    /// Where the pointer last was over the view; nil once it left or the panel closed.
     var pointer: NSPoint? = nil
+    /// The open tooltip came from the keyboard's focus on a figure, not from the pointer.
+    var tipByKeyboard = false
+
+    /// The panel closed: no pointer is over it any more, so the next open shows no row or tooltip until the pointer moves.
+    public func panelClosed() {
+        pointer = nil; hoverLine = nil; hoverTip = nil; tipByKeyboard = false
+    }
     /// The controls of the lines in reading order; the keyboard focus is an index into these.
     public private(set) var controls: [Control] = []
     /// The focused control, kept across renders by its key.
@@ -350,7 +359,8 @@ public final class LineView: NSView {
         focusKey = i.map { controls[$0].key }
         focusVisible = visible && i != nil
         focusedElement = i.flatMap { accessibilityElement(forControl: $0) }
-        if let i, controls[i].kind == .figure { hoverTip = tipPiece(of: controls[i]) } else if focusVisible { hoverTip = nil }
+        if let i, controls[i].kind == .figure { hoverTip = tipPiece(of: controls[i]); tipByKeyboard = hoverTip != nil }
+        else if focusVisible { hoverTip = nil; tipByKeyboard = false }
         // in a panel shorter than its lines, the focused control is scrolled into view, with a line of room around it
         if focusVisible, let i { reveal(controlRect(controls[i])) }
         needsDisplay = true
@@ -746,6 +756,7 @@ public final class LineView: NSView {
         if newLine != hoverLine || newTip?.0 != hoverTip?.line || newTip?.1 != hoverTip?.piece {
             hoverLine = newLine
             hoverTip = newTip.map { (line: $0.0, piece: $0.1) }
+            tipByKeyboard = false
             needsDisplay = true
         }
     }
@@ -760,7 +771,7 @@ public final class LineView: NSView {
     }
 
     public override func mouseExited(with event: NSEvent) {
-        pointer = nil
+        pointer = nil; tipByKeyboard = false
         if hoverLine != nil || hoverTip != nil { hoverLine = nil; hoverTip = nil; needsDisplay = true }
     }
 

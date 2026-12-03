@@ -614,6 +614,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         lastScreen = nil
         reportCopied = nil
+        lineView.panelClosed()
         if let m = keyMonitor { NSEvent.removeMonitor(m); keyMonitor = nil }
         startTimers(open: false)
     }

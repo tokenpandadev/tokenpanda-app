@@ -144,6 +144,27 @@ struct PanelReviewTwoTests {
         let tip = try #require(v.hoverTip)
         v.lines = Self.claude
         #expect(v.hoverTip?.line == tip.line && v.hoverTip?.piece == tip.piece)
+        // the pointer resting on the tabs (a tab clicked, then the arrows) does not take the keyboard's tooltip away
+        v.pointerMoved(to: NSPoint(x: v.padSide + 3 * v.cellWidth, y: v.lineY(0) + 4))
+        v.setFocus(f, visible: true, announce: false)
+        v.lines = Self.claude
+        #expect(v.hoverTip?.line == tip.line && v.hoverTip?.piece == tip.piece)
+        // a pointer moved onto a row afterwards takes over, and keeps its own tooltip through the next render
+        let name = try #require(v.lines.firstIndex { $0.joinsNext })
+        v.pointerMoved(to: NSPoint(x: v.padSide + 3 * v.cellWidth, y: v.lineY(name) + 8))
+        let rowTip = try #require(v.hoverTip)
+        v.lines = Self.claude
+        #expect(v.hoverTip?.line == rowTip.line && v.hoverTip?.piece == rowTip.piece)
+    }
+
+    @Test func aClosedPanelOpensWithNoRowOrTooltipUnderAnOldPointer() throws {
+        let v = Self.view(Self.claude)
+        let name = try #require(v.lines.firstIndex { $0.joinsNext })
+        v.pointerMoved(to: NSPoint(x: v.padSide + 3 * v.cellWidth, y: v.lineY(name) + 8))
+        #expect(v.hoverTip != nil)
+        v.panelClosed()
+        v.lines = Self.claude
+        #expect(v.hoverTip == nil && v.hoverLine == nil)
     }
 
     // MARK: 24.47 a session is one row
