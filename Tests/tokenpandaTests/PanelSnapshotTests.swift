@@ -11,13 +11,22 @@ import Feed
 /// bitmapImageRepForCachingDisplay, in dark and light, compared with the reference PNGs in Snapshots/.
 /// Sample data only (Fixtures). TP_RECORD_SNAPSHOTS=1 writes the references anew; a missing reference is written
 /// and the test fails once, so a new part is looked at before it counts. On CI (another Mac, another font build) the
-/// parts are still drawn and measured, the pixels are not compared.
+/// parts are still drawn and measured, the pixels are not compared. The same holds on a Mac whose macOS major version
+/// is not the one the references were recorded on (Snapshots/macos.txt): text is drawn a little differently there.
 @MainActor
 struct PanelSnapshotTests {
     static let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Snapshots")
     static let env = ProcessInfo.processInfo.environment
     static var record: Bool { env["TP_RECORD_SNAPSHOTS"] == "1" }
     static var onCI: Bool { env["CI"] != nil }
+    static let macOSFile = dir.appendingPathComponent("macos.txt")
+    static var thisMacOS: Int { ProcessInfo.processInfo.operatingSystemVersion.majorVersion }
+    /// The references come from another macOS major version than this Mac's.
+    static var otherMacOS: Bool {
+        guard let s = try? String(contentsOf: macOSFile, encoding: .utf8), let v = Int(s.trimmingCharacters(in: .whitespacesAndNewlines))
+        else { return false }
+        return v != thisMacOS
+    }
 
     /// A pixel differs when one channel moves by more than this; a snapshot fails when more than `allowed` pixels differ.
     /// The same Mac renders the same bitmap, so the count is small: one changed digit moves about a hundred pixels.
@@ -156,10 +165,15 @@ struct PanelSnapshotTests {
         if write {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try png.write(to: url)
+            if record { try "\(thisMacOS)\n".write(to: macOSFile, atomically: true, encoding: .utf8) }
             if !record { Issue.record("Recorded the new reference \(name).png; look at it, then run the tests again") }
             return
         }
         if onCI { return }
+        if otherMacOS {
+            print("\(name): references are from another macOS major version than \(thisMacOS) (Snapshots/macos.txt); pixels not compared")
+            return
+        }
         let actual = try #require(NSBitmapImageRep(data: png)?.cgImage)
         let reference = try #require(NSBitmapImageRep(data: try Data(contentsOf: url))?.cgImage)
         let same = actual.width == reference.width && actual.height == reference.height
