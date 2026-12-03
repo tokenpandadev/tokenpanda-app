@@ -16,7 +16,7 @@
 - The Install line in the panel notices a settings.json made while tokenpanda runs, at the next open of the panel.
 - The notice after a restart waits 30 s after launch instead of 15, so it shows as its own banner and no longer goes under macOS's "Login Item Added" banner at login.
 - After an uninstall with Open at login on, macOS can keep a "tokenpanda" row in Login Items and show "Login Item Added" for it at the next login. It starts nothing; the README and the Homebrew note say the minus button removes it.
-- The window that says the icon is not visible in the menu bar now takes the keyboard without a click first: Return and Esc work at once.
+- The window that says the icon is not visible in the menu bar now takes the keyboard without a click first: Return answers it at once, and on macOS 26 and later Esc closes it.
 
 ## 0.1.19, 2026-11-11
 
