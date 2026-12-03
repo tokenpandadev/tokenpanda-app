@@ -1,0 +1,14 @@
+view switch benchmark, release build (-c release, optimised; -DDEBUG only so the test target compiles with its Fixtures)
+commit aa815c5 (0 changed files under Sources and Package.swift at the start)
+measured 2026-12-03T11:02:19Z on this Mac, 10 cores, macOS Version 27.2.1 (Build 26B131)
+load average at start { 5.82 4.45 5.27 }, at end see line below
+heavy data: 863 transcript files, 149299 assistant records read in 13841 ms (not a view switch), summed to 70851796347 tokens in 30 days
+realistic data: the sample (2 open sessions, 4 weeks, the sample token summary); heavy: the summary of that month, 22 open sessions, 52 weeks
+each figure is the median of 41 switches in ms, from the change of view to the drawn bitmap (view | realistic | heavy)
+Claude tab | 4.00 | 5.76
+Claude tab, projects | 3.94 | 5.64
+Claude tab, sessions | 3.75 | 5.61
+Mac tab | 4.34 | 4.98
+Settings tab | 2.75 | 3.50
+Menu bar item | 0.13 | 0.12
+load average at end { 9.33 5.35 5.58 }
