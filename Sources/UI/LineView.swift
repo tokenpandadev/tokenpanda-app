@@ -88,8 +88,17 @@ public final class LineView: NSView {
     public let padBottom = CGFloat(DesignTokens.Size.padBottom)
 
     public var lines: [Line] = [] {
-        didSet { hoverLine = nil; hoverTip = nil; rebuildHits(); needsDisplay = true; window?.invalidateCursorRects(for: self) }
+        didSet {
+            hoverLine = nil; hoverTip = nil; rebuildHits()
+            // a live feed renders every few seconds: the row under a pointer that has not moved keeps its highlight and
+            // its tooltip, and a figure the keyboard is on keeps its tooltip (F-123, 0.1.20)
+            if let p = livePointer() { pointerMoved(to: p) }
+            else if focusVisible, let f = focus, f < controls.count, controls[f].kind == .figure { hoverTip = tipPiece(of: controls[f]) }
+            needsDisplay = true; window?.invalidateCursorRects(for: self)
+        }
     }
+    /// Where the pointer last was over the view; nil once it left.
+    var pointer: NSPoint? = nil
     /// The controls of the lines in reading order; the keyboard focus is an index into these.
     public private(set) var controls: [Control] = []
     /// The focused control, kept across renders by its key.
@@ -723,6 +732,7 @@ public final class LineView: NSView {
     /// The pointer over a point of the view: the row under it highlights, and a row with a readout shows its tooltip
     /// wherever the pointer is on the row, name, bar or figure (0.1.19; only over the figure before).
     func pointerMoved(to p: NSPoint) {
+        pointer = p
         let li = Int(((p.y - padTop) / LineView.lineHeight).rounded(.down))
         let newLine: Int? = (li >= 0 && li < lines.count && lines[li].hover && p.x >= padSide && p.x <= padSide + columnWidth) ? li : nil
         var newTip: (Int, Int)? = nil
@@ -740,7 +750,17 @@ public final class LineView: NSView {
         }
     }
 
+    /// The pointer over the view now: in a shown window, where it is if still inside the visible part; offscreen (the
+    /// tests' views have no window) the last point it moved to. A closed panel gets no exit event, so the window decides.
+    func livePointer() -> NSPoint? {
+        guard let p = pointer else { return nil }
+        guard let w = window else { return p }
+        let now = convert(w.mouseLocationOutsideOfEventStream, from: nil)
+        return w.isVisible && visibleRect.contains(now) ? now : nil
+    }
+
     public override func mouseExited(with event: NSEvent) {
+        pointer = nil
         if hoverLine != nil || hoverTip != nil { hoverLine = nil; hoverTip = nil; needsDisplay = true }
     }
 

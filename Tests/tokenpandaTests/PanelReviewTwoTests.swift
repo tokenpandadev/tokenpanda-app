@@ -115,6 +115,37 @@ struct PanelReviewTwoTests {
         #expect(after.representation(using: .png, properties: [:]) == clean.representation(using: .png, properties: [:]))
     }
 
+    // MARK: F-123 a live feed keeps the tooltip under a still pointer
+
+    @Test func aLiveFeedKeepsTheRowAndTooltipUnderAStillPointer() throws {
+        let lines = Self.claude
+        let v = Self.view(lines)
+        let name = try #require(lines.firstIndex { $0.joinsNext })
+        v.pointerMoved(to: NSPoint(x: v.padSide + 3 * v.cellWidth, y: v.lineY(name) + 8))
+        let rows = v.hoverRows
+        let tip = try #require(v.hoverTip)
+        // the next feed renders the panel anew; the pointer did not move
+        v.lines = Self.claude
+        #expect(v.hoverRows == rows)
+        #expect(v.hoverTip?.line == tip.line && v.hoverTip?.piece == tip.piece)
+        #expect(v.openTip != nil)
+        // once the pointer left, a render shows no row and no tooltip
+        let exit = try #require(NSEvent.enterExitEvent(with: .mouseExited, location: .zero, modifierFlags: [], timestamp: 0,
+                                                       windowNumber: 0, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
+        v.mouseExited(with: exit)
+        v.lines = Self.claude
+        #expect(v.hoverTip == nil && v.hoverLine == nil)
+    }
+
+    @Test func aLiveFeedKeepsTheTooltipOfAFigureTheKeyboardIsOn() throws {
+        let v = Self.view(Self.claude)
+        let f = try #require(v.controls.firstIndex { $0.kind == .figure && v.tipPiece(of: $0) != nil })
+        v.setFocus(f, visible: true, announce: false)
+        let tip = try #require(v.hoverTip)
+        v.lines = Self.claude
+        #expect(v.hoverTip?.line == tip.line && v.hoverTip?.piece == tip.piece)
+    }
+
     // MARK: 24.47 a session is one row
 
     @Test func theNameLineAndTheBarLineAreOneRow() throws {
