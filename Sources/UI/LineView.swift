@@ -439,7 +439,8 @@ public final class LineView: NSView {
             return true
         case .press:
             guard let f = focus else { return false }
-            focusVisible = true
+            // after a click the ring comes back as a keyboard move: the pointer's row and tooltip give way (CR4-1)
+            if !focusVisible { setFocus(f, visible: true, announce: false) }
             press(f)
             return true
         }
@@ -778,8 +779,11 @@ public final class LineView: NSView {
     }
 
     public override func mouseExited(with event: NSEvent) {
-        pointer = nil; tipByKeyboard = false; keyboardMovedLast = false
-        if hoverLine != nil || hoverTip != nil { hoverLine = nil; hoverTip = nil; needsDisplay = true }
+        pointer = nil; keyboardMovedLast = false
+        // a tooltip the keyboard opened on a figure stays when the pointer leaves; the pointer's own goes (CR4-2)
+        let keep = tipByKeyboard && focusVisible
+        if !keep { tipByKeyboard = false }
+        if hoverLine != nil || (!keep && hoverTip != nil) { hoverLine = nil; if !keep { hoverTip = nil }; needsDisplay = true }
     }
 
     /// The control with an action under a point, by its stable key.

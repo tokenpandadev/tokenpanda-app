@@ -190,6 +190,41 @@ struct PanelReviewTwoTests {
         #expect(v.hoverTip?.line == tip.line && v.hoverTip?.piece == tip.piece)
     }
 
+    @Test func aPressAfterAClickGivesThePlaceToTheKeyboard() throws {
+        let v = Self.view(Self.claude)
+        let name = try #require(v.lines.firstIndex { $0.joinsNext })
+        let rowPoint = NSPoint(x: v.padSide + 3 * v.cellWidth, y: v.lineY(name) + 8)
+        let plain = try #require(v.controls.firstIndex { $0.kind != .figure && $0.action != nil })
+        v.setFocus(plain, visible: true, announce: false)
+        // a click on the row hides the ring and gives the row to the pointer
+        v.pointerMoved(to: rowPoint)
+        v.pointerDown(at: rowPoint); v.pointerUp(at: rowPoint)
+        #expect(!v.focusVisible && v.hoverTip != nil)
+        // Space or Return then: the ring is back, and the pointer's row and tooltip give way through the next feed (CR4-1)
+        _ = v.moveFocus(.press)
+        #expect(v.focusVisible && v.hoverTip == nil && v.hoverLine == nil)
+        v.lines = Self.claude
+        #expect(v.hoverTip == nil && v.hoverLine == nil)
+    }
+
+    @Test func theKeyboardsTooltipStaysWhenThePointerLeaves() throws {
+        let v = Self.view(Self.claude)
+        let f = try #require(v.controls.firstIndex { $0.kind == .figure && v.tipPiece(of: $0) != nil })
+        v.setFocus(f, visible: true, announce: false)
+        let tip = try #require(v.hoverTip)
+        let exit = try #require(NSEvent.enterExitEvent(with: .mouseExited, location: .zero, modifierFlags: [], timestamp: 0,
+                                                       windowNumber: 0, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
+        v.mouseExited(with: exit)
+        #expect(v.hoverTip?.line == tip.line && v.hoverTip?.piece == tip.piece)
+        v.lines = Self.claude
+        #expect(v.hoverTip?.line == tip.line && v.hoverTip?.piece == tip.piece)   // and through the next feed (CR4-2)
+        // a pointer's own tooltip still goes when it leaves
+        let name = try #require(v.lines.firstIndex { $0.joinsNext })
+        v.pointerMoved(to: NSPoint(x: v.padSide + 3 * v.cellWidth, y: v.lineY(name) + 8))
+        v.mouseExited(with: exit)
+        #expect(v.hoverTip == nil && v.hoverLine == nil)
+    }
+
     @Test func aClosedPanelOpensWithNoRowOrTooltipUnderAnOldPointer() throws {
         let v = Self.view(Self.claude)
         let name = try #require(v.lines.firstIndex { $0.joinsNext })

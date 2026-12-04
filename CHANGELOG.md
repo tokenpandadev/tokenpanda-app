@@ -17,7 +17,7 @@
 - The notice after a restart waits 30 s after launch instead of 15, so it shows as its own banner and no longer goes under macOS's "Login Item Added" banner at login.
 - After an uninstall with Open at login on, macOS can keep a "tokenpanda" row in Login Items and show "Login Item Added" for it at the next login. It starts nothing; the README and the Homebrew note say the minus button removes it.
 - The window that says the icon is not visible in the menu bar now takes the keyboard without a click first: Return answers it at once, and Esc closes it.
-- A row's tooltip stays open while its session works: the panel's refresh every few seconds no longer closes it while the pointer rests on the row, nor the tooltip of a figure the keyboard is on; once the keyboard moved on, it does not bring back a tooltip the pointer had opened until the pointer moves.
+- A row's tooltip stays open while its session works: the panel's refresh every few seconds no longer closes it while the pointer rests on the row, nor the tooltip of a figure the keyboard is on; once the keyboard moves, the pointer's row and tooltip give way and come back only when the pointer moves or clicks.
 
 ## 0.1.19, 2026-11-11
 
