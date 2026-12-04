@@ -1,0 +1,42 @@
+Load test of 0.1.20 at 0b51f47, 2026-12-04, VM tpb (macOS 26.6.2 25G83, 4 cores, 8 GB), times UTC
+Binaries: (1) the installed notarised app, /Applications/tokenpanda.app/Contents/MacOS/tokenpanda, from build/tokenpanda-0.1.20.zip (SHA-256 6b47ad8ce6461ea9f29153768f16c9879f6bf5a74d3384c1767a5d7818d28562, built from commit 0b51f47), installed with brew install --cask from a local tap; (2) the release build preflight makes at 0b51f47 (swift build -c release); (3) a debug build with -O at 0b51f47, the one scripts/transcript-load-test.sh makes (its measuring mode exists only in debug).
+Limits: 22 sessions at most 5% of one core and 0 isolation warnings (scripts/load-test.sh <bin> 60 5); transcript load at most 6% of one core (scripts/transcript-load-test.sh 30 6).
+Size of the transcript load: 150,162 assistant lines in 30 days, 863 transcript files (scripts/transcript-load.py <home> 863 150162; its defaults 863 and 150000 give 149,299 lines, under the real size of 150,000).
+Results: notarised app 3.60% and 3.77% of one core (two runs), 41 MB, 0 isolation warnings; release build 3.70% of one core, 40 MB, 0 isolation warnings; transcript load 4.90% of one core at 150,162 assistant lines in 30 days, 863 transcript files; all under their limits. Main thread in the 60 s samples: 29,668 of 30,174 samples (notarised, first run), 29,576 of 30,103 (notarised, second run) and 30,211 of 30,787 (release) waiting for the next event (mach_msg2_trap).
+Higher than at 3f1d43d (1.87%, 1.45% and 1.70%, transcript 3.66%). The code between 3f1d43d and 0b51f47 changes only Sources/UI/LineView.swift (pointer and keyboard state of the panel) and Sources/UI/KeyAlert.swift (Esc on the one-button notice); the load test starts the app without opening its panel, so neither change is in its path as far as the script shows. The host Mac ran other work during this run, and each 60 s sample took about 30,000 samples against about 36,000 at 3f1d43d, which points to a slower VM rather than more work in the app. Not proven either way.
+
+== (a1) scripts/load-test.sh, 22 sessions, 60 s, notarised app binary; 60 s sample of the app while it ran (docs/proof/sample-2026-12-04-0b51f47.txt)
+== notarised: scripts/load-test.sh /Applications/tokenpanda.app/Contents/MacOS/tokenpanda 60 5 (Fri Dec  4 12:59:20 UTC 2026)
+app pid 10115
+sample exit 0 (Fri Dec  4 13:00:32 UTC 2026)
+load test: 22 sessions, 3.60% of one core (limit 5%), 41 MB, 0 isolation warnings
+load-test.sh exit 0
+
+== (a1, second run) the same on a quiet VM (load average 1.0), 60 s sample kept in the run folder
+== notarised, second run on a quiet VM: scripts/load-test.sh /Applications/tokenpanda.app/Contents/MacOS/tokenpanda 60 5 (Fri Dec  4 13:04:39 UTC 2026)
+13:04  up 24 mins, 4 users, load averages: 1.02 1.55 2.43
+app pid 10482
+sample exit 0 (Fri Dec  4 13:05:50 UTC 2026)
+load test: 22 sessions, 3.77% of one core (limit 5%), 41 MB, 0 isolation warnings
+load-test.sh exit 0
+
+== (a2) scripts/load-test.sh, 22 sessions, 60 s, preflight's release build at 0b51f47 (the build the regression pass made), with a 60 s sample of the app
+== release: scripts/load-test.sh $TMPDIR/tokenpanda-preflight-release/release/tokenpanda 60 5 (Fri Dec  4 13:00:32 UTC 2026)
+app pid 10208
+sample exit 0 (Fri Dec  4 13:01:44 UTC 2026)
+load test: 22 sessions, 3.70% of one core (limit 5%), 40 MB, 0 isolation warnings
+load-test.sh exit 0
+
+== (a3) the same load test as run by preflight's step "load test, 22 sessions" (docs/proof/regression-2026-12-04-0b51f47.txt)
+load test: 22 sessions, 4.33% of one core (limit 5%), 40 MB, 0 isolation warnings
+
+== (b1) transcript load at the real size, debug build at 0b51f47: the steps of scripts/transcript-load-test.sh by hand with transcript-load.py 863 150162; 30 passes, 12 sessions adding a line a second, limit 6%
+== transcript load by hand at 0b51f47: the steps of scripts/transcript-load-test.sh with transcript-load.py 863 150162 (Fri Dec  4 13:01:45 UTC 2026)
+Build complete! (55.86s)
+863 files, 150162 assistant lines under $TMPDIR/tokenpanda-tload.L3EpnC/home/.claude/projects
+transcript load: files 863 records 150210: 30 passes, 30 summed, pass 85.5 ms average, 104.4 ms longest; CPU 3.220 s in 65.7 s = 4.90% of one core
+exit 0 (Fri Dec  4 13:03:56 UTC 2026)
+load all done
+
+== (b2) the transcript load as preflight runs it (defaults, 149,299 lines; the regression file)
+transcript load: files 863 records 149347: 30 passes, 30 summed, pass 69.9 ms average, 85.6 ms longest; CPU 2.315 s in 64.1 s = 3.61% of one core
