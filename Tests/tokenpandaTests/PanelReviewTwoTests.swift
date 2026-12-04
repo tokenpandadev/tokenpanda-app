@@ -166,7 +166,7 @@ struct PanelReviewTwoTests {
         #expect(v.hoverTip != nil)
         let plain = try #require(v.controls.firstIndex { $0.kind != .figure })
         v.setFocus(plain, visible: true, announce: false)
-        #expect(v.hoverTip == nil)
+        #expect(v.hoverTip == nil && v.hoverLine == nil)
         // the next feed does not open the row's tooltip under the still pointer (CR3-1)
         v.lines = Self.claude
         #expect(v.hoverTip == nil && v.hoverLine == nil)

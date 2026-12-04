@@ -1059,9 +1059,15 @@ extension AccessTests {
         other.isReleasedWhenClosed = false
         #expect(one.window.windowNumber != other.windowNumber)
         let esc = try #require(key(53, "\u{1b}", one.window))
-        #expect(KeyAlert.escapeCloses(esc, one.window.windowNumber))
-        #expect(!KeyAlert.escapeCloses(try #require(key(36, "\r", one.window)), one.window.windowNumber))
-        #expect(!KeyAlert.escapeCloses(try #require(key(53, "\u{1b}", one.window, .command)), one.window.windowNumber))
-        #expect(!KeyAlert.escapeCloses(try #require(key(53, "\u{1b}", other)), one.window.windowNumber))
+        let w = one.window.windowNumber
+        #expect(KeyAlert.needsEscape(one) && !KeyAlert.needsEscape(alert))
+        #expect(KeyAlert.escapeAnswer(esc, w) == .alertFirstButtonReturn)
+        #expect(KeyAlert.escapeAnswer(try #require(key(53, "\u{1b}", one.window, .capsLock)), w) == .alertFirstButtonReturn)
+        #expect(KeyAlert.escapeAnswer(try #require(key(53, "\u{1b}", one.window, .function)), w) == .alertFirstButtonReturn)
+        #expect(KeyAlert.escapeAnswer(try #require(key(36, "\r", one.window)), w) == nil)
+        for m: NSEvent.ModifierFlags in [.command, .option, .control, .shift] {
+            #expect(KeyAlert.escapeAnswer(try #require(key(53, "\u{1b}", one.window, m)), w) == nil)
+        }
+        #expect(KeyAlert.escapeAnswer(try #require(key(53, "\u{1b}", other)), w) == nil)
     }
 }

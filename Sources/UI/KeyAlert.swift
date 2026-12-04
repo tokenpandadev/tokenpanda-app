@@ -21,18 +21,23 @@ import AppKit
         prepare(alert)
         alert.window.makeKeyAndOrderFront(nil)
         let window = alert.window.windowNumber
-        let monitor = alert.buttons.count == 1 ? NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard escapeCloses(event, window) else { return event }
-            MainActor.assumeIsolated { NSApp.stopModal(withCode: .alertFirstButtonReturn) }
+        let monitor = needsEscape(alert) ? NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard let answer = escapeAnswer(event, window) else { return event }
+            MainActor.assumeIsolated { NSApp.stopModal(withCode: answer) }
             return nil
         } : nil
         defer { if let monitor { NSEvent.removeMonitor(monitor) } }
         return alert.runModal()
     }
 
-    /// Esc with no modifier, pressed in this alert's window.
-    nonisolated static func escapeCloses(_ event: NSEvent, _ window: Int) -> Bool {
-        event.type == .keyDown && event.keyCode == 53 && event.windowNumber == window
-            && event.modifierFlags.isDisjoint(with: .deviceIndependentFlagsMask)
+    /// An alert with one button gets Esc from run(); with two, Esc is the last button's key (prepare).
+    static func needsEscape(_ alert: NSAlert) -> Bool { alert.buttons.count == 1 }
+
+    /// The answer Esc gives in this alert's window: the one button's, as OK does. Nil for any other key, another
+    /// window, or Esc with Shift, Control, Option or Command; Caps Lock and Fn do not count.
+    nonisolated static func escapeAnswer(_ event: NSEvent, _ window: Int) -> NSApplication.ModalResponse? {
+        guard event.type == .keyDown, event.keyCode == 53, event.windowNumber == window,
+              event.modifierFlags.isDisjoint(with: [.shift, .control, .option, .command]) else { return nil }
+        return .alertFirstButtonReturn
     }
 }
