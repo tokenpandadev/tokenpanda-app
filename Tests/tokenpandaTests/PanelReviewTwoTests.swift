@@ -177,6 +177,10 @@ struct PanelReviewTwoTests {
         let tip = try #require(v.hoverTip)
         v.lines = Self.claude
         #expect(v.hoverTip?.line == tip.line && v.hoverTip?.piece == tip.piece)
+        // the keyboard onto a figure shows that figure's tooltip and no longer the pointer's row
+        let fig = try #require(v.controls.firstIndex { $0.kind == .figure && v.tipPiece(of: $0) != nil })
+        v.setFocus(fig, visible: true, announce: false)
+        #expect(v.hoverLine == nil && v.hoverTip != nil)
         // a click without a move hands it back as well
         v.setFocus(plain, visible: true, announce: false)
         v.lines = Self.claude

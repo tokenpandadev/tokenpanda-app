@@ -363,7 +363,10 @@ public final class LineView: NSView {
         focusVisible = visible && i != nil
         if focusVisible { keyboardMovedLast = true }
         focusedElement = i.flatMap { accessibilityElement(forControl: $0) }
-        if let i, controls[i].kind == .figure { hoverTip = tipPiece(of: controls[i]); tipByKeyboard = hoverTip != nil }
+        if let i, controls[i].kind == .figure {
+            hoverTip = tipPiece(of: controls[i]); tipByKeyboard = hoverTip != nil
+            if focusVisible { hoverLine = nil }
+        }
         else if focusVisible { hoverTip = nil; hoverLine = nil; tipByKeyboard = false }   // the keyboard's place, not the pointer's row
         // in a panel shorter than its lines, the focused control is scrolled into view, with a line of room around it
         if focusVisible, let i { reveal(controlRect(controls[i])) }
