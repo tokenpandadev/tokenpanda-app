@@ -108,14 +108,17 @@ public final class LineView: NSView {
     var keyboardMovedLast = false
 
     /// The panel closed: no pointer is over it any more, so the next open shows no row or tooltip until the pointer moves.
+    /// The ring goes too: the next open starts at the top, so the first Space or Return there only brings it back into view
+    /// and presses nothing unseen (H25).
     public func panelClosed() {
         pointer = nil; hoverLine = nil; hoverTip = nil; tipByKeyboard = false; keyboardMovedLast = false
+        focusVisible = false
     }
     /// The controls of the lines in reading order; the keyboard focus is an index into these.
     public private(set) var controls: [Control] = []
     /// The focused control, kept across renders by its key.
     public private(set) var focus: Int? = nil
-    /// The ring shows once the keyboard moved the focus; a click hides it again.
+    /// The ring shows once the keyboard moved the focus; a click or closing the panel hides it again.
     public private(set) var focusVisible = false
     var focusKey: String? = nil
     var elements: [String: PanelElement] = [:]
@@ -439,8 +442,9 @@ public final class LineView: NSView {
             return true
         case .press:
             guard let f = focus else { return false }
-            // after a click the ring comes back as a keyboard move: the pointer's row and tooltip give way (CR4-1)
-            if !focusVisible { setFocus(f, visible: true, announce: false) }
+            // after a click the first Space or Return only brings the ring back, as a keyboard move: the pointer's row and
+            // tooltip give way (CR4-1), and nothing the user did not see focused is pressed (H25). The next one presses.
+            if !focusVisible { setFocus(f, visible: true); return true }
             press(f)
             return true
         }

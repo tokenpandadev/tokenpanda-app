@@ -192,6 +192,8 @@ struct PanelReviewTwoTests {
 
     @Test func aPressAfterAClickGivesThePlaceToTheKeyboard() throws {
         let v = Self.view(Self.claude)
+        var pressed: [Action] = []
+        v.onAction = { pressed.append($0) }
         let name = try #require(v.lines.firstIndex { $0.joinsNext })
         let rowPoint = NSPoint(x: v.padSide + 3 * v.cellWidth, y: v.lineY(name) + 8)
         let plain = try #require(v.controls.firstIndex { $0.kind != .figure && $0.action != nil })
@@ -201,10 +203,15 @@ struct PanelReviewTwoTests {
         v.pointerDown(at: rowPoint); v.pointerUp(at: rowPoint)
         #expect(!v.focusVisible && v.hoverTip != nil)
         // Space or Return then: the ring is back, and the pointer's row and tooltip give way through the next feed (CR4-1)
-        _ = v.moveFocus(.press)
+        #expect(v.moveFocus(.press))
         #expect(v.focusVisible && v.hoverTip == nil && v.hoverLine == nil)
+        // and it presses nothing the user did not see focused (H25); the next Space presses the ringed control
+        #expect(pressed.isEmpty && v.focus == plain)
         v.lines = Self.claude
         #expect(v.hoverTip == nil && v.hoverLine == nil)
+        let ringed = try #require(v.focus.flatMap { v.controls[$0].action })
+        #expect(v.moveFocus(.press))
+        #expect(pressed == [ringed])
     }
 
     @Test func theKeyboardsTooltipStaysWhenThePointerLeaves() throws {
@@ -233,6 +240,37 @@ struct PanelReviewTwoTests {
         v.panelClosed()
         v.lines = Self.claude
         #expect(v.hoverTip == nil && v.hoverLine == nil)
+    }
+
+    @Test func spaceAfterAClickOnATabOrAReopenPressesNothingUnseen() throws {
+        let v = Self.view(Grammar.popover(try PanelSnapshotTests.screen("settings")))
+        var pressed: [Action] = []
+        v.onAction = { pressed.append($0) }
+        // the keyboard on a Settings control, then a click on the Claude tab: the first Space only shows the ring
+        _ = v.moveFocus(.down); _ = v.moveFocus(.right); _ = v.moveFocus(.right); _ = v.moveFocus(.down)
+        #expect(v.focus != nil)
+        let tab = try #require(v.controls.firstIndex { $0.label == "Claude" })
+        let r = v.controlRect(v.controls[tab]); let p = NSPoint(x: r.midX, y: r.midY)
+        v.pointerDown(at: p); v.pointerUp(at: p)
+        #expect(pressed == [v.controls[tab].action!])
+        v.lines = Self.claude   // the Claude tab now shows; the focus is kept by key or clamped, the ring stays hidden
+        pressed.removeAll()
+        #expect(!v.focusVisible && v.focus != nil)
+        #expect(v.moveFocus(.press) && v.focusVisible && pressed.isEmpty)
+        // on Settings the ring on a control that acts (Open at login), the panel closes and opens again: the ring is
+        // gone, and the first Space only shows it again; the next one presses
+        let settings = Grammar.popover(try PanelSnapshotTests.screen("settings"))
+        v.lines = settings
+        let login = try #require(v.controls.firstIndex { $0.label == "Open at login" })
+        v.setFocus(login, visible: true, announce: false)
+        let ringed = try #require(v.controls[login].action)
+        #expect(v.focusVisible)
+        v.panelClosed()
+        v.lines = settings
+        pressed.removeAll()
+        #expect(!v.focusVisible)
+        #expect(v.moveFocus(.press) && v.focusVisible && pressed.isEmpty)
+        #expect(v.moveFocus(.press) && pressed == [ringed])
     }
 
     // MARK: 24.47 a session is one row
