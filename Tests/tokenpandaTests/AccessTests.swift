@@ -1029,7 +1029,7 @@ extension AccessTests {
 /// 0.1.20: the hidden icon window comes 5 s or more after launch, when macOS 14 and later do not grant the activation;
 /// its window must become key without it, so Return, Esc and Tab reach it without a click (flow test H32).
 extension AccessTests {
-    @Test @MainActor func theHiddenIconAlertTakesTheKeyboardWithoutAClick() {
+    @Test @MainActor func theHiddenIconAlertTakesTheKeyboardWithoutAClick() throws {
         let hint = Grammar.hiddenIconHint(switchInSettings: true, notch: false)
         let alert = NSAlert()
         alert.messageText = hint.title
@@ -1050,5 +1050,18 @@ extension AccessTests {
         KeyAlert.prepare(one)
         #expect(one.buttons[0].keyEquivalent == "\r")
         #expect(one.window.styleMask.contains(.nonactivatingPanel))
+        // and Esc closes it there, in its own window only, with no modifier (F-119)
+        func key(_ code: UInt16, _ chars: String, _ window: NSWindow, _ flags: NSEvent.ModifierFlags = []) -> NSEvent? {
+            NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber,
+                             context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code)
+        }
+        let other = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 10, height: 10), styleMask: [], backing: .buffered, defer: false)
+        other.isReleasedWhenClosed = false
+        #expect(one.window.windowNumber != other.windowNumber)
+        let esc = try #require(key(53, "\u{1b}", one.window))
+        #expect(KeyAlert.escapeCloses(esc, one.window.windowNumber))
+        #expect(!KeyAlert.escapeCloses(try #require(key(36, "\r", one.window)), one.window.windowNumber))
+        #expect(!KeyAlert.escapeCloses(try #require(key(53, "\u{1b}", one.window, .command)), one.window.windowNumber))
+        #expect(!KeyAlert.escapeCloses(try #require(key(53, "\u{1b}", other)), one.window.windowNumber))
     }
 }

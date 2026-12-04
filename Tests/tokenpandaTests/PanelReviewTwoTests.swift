@@ -157,6 +157,35 @@ struct PanelReviewTwoTests {
         #expect(v.hoverTip?.line == rowTip.line && v.hoverTip?.piece == rowTip.piece)
     }
 
+    @Test func aLiveFeedGivesBackNoRowTooltipTheKeyboardClosed() throws {
+        let v = Self.view(Self.claude)
+        let name = try #require(v.lines.firstIndex { $0.joinsNext })
+        let rowPoint = NSPoint(x: v.padSide + 3 * v.cellWidth, y: v.lineY(name) + 8)
+        // the pointer rests on a session row, then the keyboard moves the focus to a control that is not a figure
+        v.pointerMoved(to: rowPoint)
+        #expect(v.hoverTip != nil)
+        let plain = try #require(v.controls.firstIndex { $0.kind != .figure })
+        v.setFocus(plain, visible: true, announce: false)
+        #expect(v.hoverTip == nil)
+        // the next feed does not open the row's tooltip under the still pointer (CR3-1)
+        v.lines = Self.claude
+        #expect(v.hoverTip == nil && v.hoverLine == nil)
+        v.lines = Self.claude
+        #expect(v.hoverTip == nil)
+        // once the pointer moves, the row is the pointer's again, through the next feed too
+        v.pointerMoved(to: rowPoint)
+        let tip = try #require(v.hoverTip)
+        v.lines = Self.claude
+        #expect(v.hoverTip?.line == tip.line && v.hoverTip?.piece == tip.piece)
+        // a click without a move hands it back as well
+        v.setFocus(plain, visible: true, announce: false)
+        v.lines = Self.claude
+        #expect(v.hoverTip == nil)
+        v.pointerDown(at: NSPoint(x: v.padSide - 1, y: v.lineY(name) + 8)); v.pointerUp(at: NSPoint(x: v.padSide - 1, y: v.lineY(name) + 8))
+        v.lines = Self.claude
+        #expect(v.hoverTip?.line == tip.line && v.hoverTip?.piece == tip.piece)
+    }
+
     @Test func aClosedPanelOpensWithNoRowOrTooltipUnderAnOldPointer() throws {
         let v = Self.view(Self.claude)
         let name = try #require(v.lines.firstIndex { $0.joinsNext })

@@ -15,10 +15,24 @@ import AppKit
         if let panel = alert.window as? NSPanel { panel.styleMask.insert(.nonactivatingPanel) }
     }
 
-    /// Shows the alert modal with the keyboard on it.
+    /// Shows the alert modal with the keyboard on it. With one button (macOS 14 and 15 show OK alone) Esc has no button of
+    /// its own, so while the alert is up Esc closes it as that button does (0.1.20, F-119; Return only before).
     public static func run(_ alert: NSAlert) -> NSApplication.ModalResponse {
         prepare(alert)
         alert.window.makeKeyAndOrderFront(nil)
+        let window = alert.window.windowNumber
+        let monitor = alert.buttons.count == 1 ? NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard escapeCloses(event, window) else { return event }
+            MainActor.assumeIsolated { NSApp.stopModal(withCode: .alertFirstButtonReturn) }
+            return nil
+        } : nil
+        defer { if let monitor { NSEvent.removeMonitor(monitor) } }
         return alert.runModal()
+    }
+
+    /// Esc with no modifier, pressed in this alert's window.
+    nonisolated static func escapeCloses(_ event: NSEvent, _ window: Int) -> Bool {
+        event.type == .keyDown && event.keyCode == 53 && event.windowNumber == window
+            && event.modifierFlags.isDisjoint(with: .deviceIndependentFlagsMask)
     }
 }

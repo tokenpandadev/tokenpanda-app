@@ -92,8 +92,9 @@ public final class LineView: NSView {
             let keyboardTip = tipByKeyboard
             hoverLine = nil; hoverTip = nil; rebuildHits()
             // a live feed renders every few seconds: the row under a pointer that has not moved keeps its highlight and
-            // its tooltip, and a tooltip the keyboard opened on a figure stays that figure's (F-123, 0.1.20)
-            if let p = livePointer() { pointerMoved(to: p) }
+            // its tooltip, and a tooltip the keyboard opened on a figure stays that figure's (F-123, 0.1.20); once the
+            // keyboard moved last, the resting pointer gives back nothing the keyboard closed until it moves (CR3-1)
+            if !keyboardMovedLast, let p = livePointer() { pointerMoved(to: p) }
             if keyboardTip, focusVisible, let f = focus, f < controls.count, controls[f].kind == .figure,
                let t = tipPiece(of: controls[f]) { hoverTip = t; tipByKeyboard = true }
             needsDisplay = true; window?.invalidateCursorRects(for: self)
@@ -103,10 +104,12 @@ public final class LineView: NSView {
     var pointer: NSPoint? = nil
     /// The open tooltip came from the keyboard's focus on a figure, not from the pointer.
     var tipByKeyboard = false
+    /// The keyboard moved the focus after the pointer last moved: a render does not give the pointer's row back.
+    var keyboardMovedLast = false
 
     /// The panel closed: no pointer is over it any more, so the next open shows no row or tooltip until the pointer moves.
     public func panelClosed() {
-        pointer = nil; hoverLine = nil; hoverTip = nil; tipByKeyboard = false
+        pointer = nil; hoverLine = nil; hoverTip = nil; tipByKeyboard = false; keyboardMovedLast = false
     }
     /// The controls of the lines in reading order; the keyboard focus is an index into these.
     public private(set) var controls: [Control] = []
@@ -358,6 +361,7 @@ public final class LineView: NSView {
         focus = i
         focusKey = i.map { controls[$0].key }
         focusVisible = visible && i != nil
+        if focusVisible { keyboardMovedLast = true }
         focusedElement = i.flatMap { accessibilityElement(forControl: $0) }
         if let i, controls[i].kind == .figure { hoverTip = tipPiece(of: controls[i]); tipByKeyboard = hoverTip != nil }
         else if focusVisible { hoverTip = nil; tipByKeyboard = false }
@@ -742,7 +746,7 @@ public final class LineView: NSView {
     /// The pointer over a point of the view: the row under it highlights, and a row with a readout shows its tooltip
     /// wherever the pointer is on the row, name, bar or figure (0.1.19; only over the figure before).
     func pointerMoved(to p: NSPoint) {
-        pointer = p
+        pointer = p; keyboardMovedLast = false
         let li = Int(((p.y - padTop) / LineView.lineHeight).rounded(.down))
         let newLine: Int? = (li >= 0 && li < lines.count && lines[li].hover && p.x >= padSide && p.x <= padSide + columnWidth) ? li : nil
         var newTip: (Int, Int)? = nil
@@ -771,7 +775,7 @@ public final class LineView: NSView {
     }
 
     public override func mouseExited(with event: NSEvent) {
-        pointer = nil; tipByKeyboard = false
+        pointer = nil; tipByKeyboard = false; keyboardMovedLast = false
         if hoverLine != nil || hoverTip != nil { hoverLine = nil; hoverTip = nil; needsDisplay = true }
     }
 
@@ -792,6 +796,7 @@ public final class LineView: NSView {
     /// they acted on the press before).
     func pointerDown(at p: NSPoint) {
         if focusVisible { focusVisible = false }
+        keyboardMovedLast = false   // a click hands the panel back to the pointer
         pressed = controlKey(at: p).map { ($0, true) }
         needsDisplay = true
     }
