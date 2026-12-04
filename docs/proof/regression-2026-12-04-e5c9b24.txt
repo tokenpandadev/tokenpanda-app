@@ -1,0 +1,41 @@
+regression pass of 0.1.20 at e5c9b24: 0 failed
+VM tpb: macOS 26.6.2 (25G83), Command Line Tools 26.6 (no Xcode), Apple Swift version 6.3.3, SwiftLint 0.65.1 and reuse 6.3.0 (installed with Homebrew 7.0.12 in the VM, which had outbound network this run). A git clone of a bundle of the app repo, checked out at commit e5c9b24 (e5c9b24f8f6885cc8b7dd4d00cdf63653320fd85), clean tree. TOOLCHAIN_DIR=/Library/Developer/CommandLineTools. 2026-12-04, times UTC.
+Every step passed: release check, CI steps, CHANGELOG, lint, build without warnings, tests in three zones (536 tests in 39 suites each), tests leave no folders, load test 22 sessions (4.27% of one core, limit 5%), transcript load (3.75% of one core), REUSE, commit messages, private words, README links (ko-fi.com answered 403, which preflight counts as a page that refuses scripts, not a failure), delete guard tests, write places, fake apps test, cask test, no fake apps. preflight exit 0.
+Also on the installed notarised app in the same VM: xcrun stapler validate /Applications/tokenpanda.app: "The validate action worked!".
+
+== STRICT=1 zsh scripts/preflight.sh v0.1.19, whole output
+start Fri Dec  4 22:04:19 UTC 2026
+== release check (CI)
+release check: 0 hits
+== CI steps all covered here
+== CHANGELOG
+== lint (CI)
+== build (CI), warnings fail
+== tests Mac zone
+✔ Test run with 536 tests in 39 suites passed after 8.650 seconds.
+== tests UTC
+✔ Test run with 536 tests in 39 suites passed after 8.027 seconds.
+== tests America/Los_Angeles
+✔ Test run with 536 tests in 39 suites passed after 8.325 seconds.
+== tests leave no folders
+== load test, 22 sessions
+Build complete! (55.14s)
+load test: 22 sessions, 4.27% of one core (limit 5%), 39 MB, 0 isolation warnings
+== transcript load, a heavy month
+transcript load: files 863 records 149347: 30 passes, 30 summed, pass 71.3 ms average, 110.5 ms longest; CPU 2.425 s in 64.6 s = 3.75% of one core
+== REUSE
+== commit messages since v0.1.19
+== no private words in commit messages
+== README links
+403 https://ko-fi.com/tokenpanda (refuses scripts; open it in a browser once)
+== delete guard tests
+== write places
+write places: 41 calls, 13 land outside the app's data folder (listed in write-places.txt)
+== fake apps check skips only the gate's run folder
+fake-apps test: 5 cases passed
+== cask against the app
+cask test: passed
+== no fake apps in temp folders
+preflight: all passed
+preflight exit 0
+end Fri Dec  4 22:11:31 UTC 2026
