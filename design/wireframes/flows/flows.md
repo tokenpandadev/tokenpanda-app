@@ -14,7 +14,8 @@ Diagram: 01-download-and-first-open.mmd
 6. No notification prompt at launch: the app asks when the first nudge is due, or when Nudge or Reopen sessions is ticked.
 7. The menu bar shows the panda alone at half strength: no figures yet. No window, no Dock icon.
 8. If the icon is not on screen five seconds after the first launch, one window: "tokenpanda is running". From macOS 26 the icon "may be switched off in System Settings, Menu Bar, hidden behind the notch when the menu bar is full, or kept out of view by an app that hides menu bar icons, such as Bartender or Ice", with "Open Menu Bar Settings" and "OK"; before macOS 26 the menu bar is "most likely" full, quitting another menu bar app makes room, and a menu bar manager can also keep the icon out of view, with "OK" only. The notch is named only on a Mac with one: with no notch the text says "left out when the menu bar is full", and when it is not known (a connected screen has a notch, the item's screen is not known) both causes are named. While the screen is locked, the session is switched away or the display sleeps, it waits and asks again. It shows once.
-9. Switching the item on in System Settings, Menu Bar, is the user's click.
+9. The window takes the keyboard without a click while the app in front stays in front: Return presses its first button, Tab moves the ring between the buttons, Esc closes it as OK does. With OK alone (macOS 14 and 15) Esc closes it too, also with Caps Lock on, but not with Command, Option, Control or Shift held. A Return meant for the window presses nothing in the panel: the panel closes when the window comes.
+10. Switching the item on in System Settings, Menu Bar, is the user's click.
 
 ## 02 Set up the feed
 
@@ -176,7 +177,9 @@ Diagram: 14-voiceover-and-the-keyboard.mmd
 3. Tabs are radio buttons, settings checkboxes with values, Install, Remove, Quit and the notifications link buttons with press; the Open sessions in pop-up says its choice ("Open sessions in Terminal"), and Copy a problem report is read without its copy mark.
 4. The Down key also stops on the price chip, the subagent chip and the totals line, each read as one line.
 5. The keyboard reaches every control: Down and Up, Left and Right, Space or Return; a thin accent ring shows where.
-6. The key hints read clearly over white, at 4.5 to 1 or more.
-7. Reduce motion: the popover opens without animation.
-8. Down also stops on the key figures, and in a panel shorter than its lines the focused one is scrolled into view.
-9. In a panel capped by a small screen VoiceOver reads every line, but before macOS 26 its outline is not shown on a line outside the visible part, since VoiceOver cannot ask the app to scroll there.
+6. After a click in the panel, or when the panel opens again, the ring is hidden and the focus stays where it was: the first Space or Return only brings the ring back there and presses nothing; the next one presses.
+7. A held Space, Return or keypad Enter presses once: its key repeats do nothing. Held arrows repeat and walk the ring.
+8. The key hints read clearly over white, at 4.5 to 1 or more.
+9. Reduce motion: the popover opens without animation.
+10. Down also stops on the key figures, and in a panel shorter than its lines the focused one is scrolled into view.
+11. In a panel capped by a small screen VoiceOver reads every line, but before macOS 26 its outline is not shown on a line outside the visible part, since VoiceOver cannot ask the app to scroll there.

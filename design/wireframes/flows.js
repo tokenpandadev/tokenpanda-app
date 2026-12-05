@@ -100,6 +100,18 @@ window.FLOWS = [
    },
    {
     "n": "9",
+    "text": "The window takes the keyboard without a click while the app in front stays in front: Return presses its first button, Tab moves the ring between the buttons, Esc closes it as OK does. With OK alone (macOS 14 and 15) Esc closes it too, also with Caps Lock on, but not with Command, Option, Control or Shift held. A Return meant for the window presses nothing in the panel: the panel closes when the window comes.",
+    "screens": [
+     "dlg-hidden-26",
+     "dlg-hidden-15"
+    ],
+    "do": "Press Return or Esc.",
+    "now": "works",
+    "ev": "KeyAlert.prepare and KeyAlert.run (0.1.20: 99cdeff, 941a6f9, 7eaae92; spec 24.72); test theHiddenIconAlertTakesTheKeyboardWithoutAClick; VM run of 05.12.2026 at 404d020, H32 (macOS 26: Esc closed it, Tab moved the ring, Space opened Menu Bar settings) and AL1 (Return with the panel's ring on a link closed the window by its default button and pressed nothing in the panel); VM run on macOS 14.8.7 of 05.12.2026 at e5c9b24, L1 to L4 (Esc closed the one-button window, also with Caps Lock; with Command held it stayed; Return closed it). A click on OK was not tried in these runs.",
+    "walk": "click"
+   },
+   {
+    "n": "10",
     "text": "Switching the item on in System Settings, Menu Bar, is the user's click.",
     "screens": [
      "sys-menubar"
@@ -1261,6 +1273,28 @@ window.FLOWS = [
    },
    {
     "n": "6",
+    "text": "After a click in the panel, or when the panel opens again, the ring is hidden and the focus stays where it was: the first Space or Return only brings the ring back there and presses nothing; the next one presses.",
+    "screens": [
+     "pop-keyboard"
+    ],
+    "do": "Click a row, then press Space twice.",
+    "now": "works",
+    "ev": "LineView.moveFocus and panelClosed (0.1.20, e5c9b24; spec 24.73); test spaceAfterAClickOnATabOrAReopenPressesNothingUnseen; VM run of 04.12.2026 at e5c9b24, H25a to H25c, and of 05.12.2026 at 404d020, H25a and H25b: the first Space after a click or a reopen left settings.json and hook.sh unchanged, the second pressed Remove. Until then it pressed the hidden control (VM run of 04.12.2026 at 0b51f47, H25).",
+    "walk": "click"
+   },
+   {
+    "n": "7",
+    "text": "A held Space, Return or keypad Enter presses once: its key repeats do nothing. Held arrows repeat and walk the ring.",
+    "screens": [
+     "pop-keyboard"
+    ],
+    "do": "Hold Space for 3 s.",
+    "now": "works",
+    "ev": "LineView.handleKey, called from Controller.handleKey with the event's isARepeat (0.1.20, 404d020; spec 24.74, code review CR5-1); test aHeldSpaceOrReturnPressesOnceAndNeverPastTheRing; VM run of 05.12.2026 at 404d020, CR51a to CR51c (Space and Return held 3 s after a click pressed nothing; held on Open at login and on Mac figures in the bar each flipped once) and F2 (held Down and Up walked the ring). The keypad Enter was not sent on its own (VNC sends Return).",
+    "walk": "click"
+   },
+   {
+    "n": "8",
     "text": "The key hints read clearly over white, at 4.5 to 1 or more.",
     "screens": [
      "pop-keyboard"
@@ -1271,7 +1305,7 @@ window.FLOWS = [
     "walk": "click"
    },
    {
-    "n": "7",
+    "n": "9",
     "text": "Reduce motion: the popover opens without animation.",
     "screens": [
      "pop-live"
@@ -1282,7 +1316,7 @@ window.FLOWS = [
     "walk": "click"
    },
    {
-    "n": "8",
+    "n": "10",
     "text": "Down also stops on the key figures, and in a panel shorter than its lines the focused one is scrolled into view.",
     "screens": [
      "pop-small-settings"
@@ -1293,7 +1327,7 @@ window.FLOWS = [
     "walk": "next"
    },
    {
-    "n": "9",
+    "n": "11",
     "text": "In a panel capped by a small screen VoiceOver reads every line, but before macOS 26 its outline is not shown on a line outside the visible part, since VoiceOver cannot ask the app to scroll there.",
     "screens": [
      "pop-small"

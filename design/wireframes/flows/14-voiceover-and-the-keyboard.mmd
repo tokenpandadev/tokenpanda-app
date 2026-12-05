@@ -8,10 +8,12 @@ flowchart TD
   S3["3. Tabs are radio buttons, settings checkboxes<br/>with values, Install, Remove, Quit and the<br/>notifications link buttons with press; the Open<br/>sessions in pop-up says its choice ('Open<br/>sessions in Terminal'), and Copy a problem<br/>report is read without its copy mark.<br/><i>by hand</i>"]:::byhand
   S4["4. The Down key also stops on the price chip, the<br/>subagent chip and the totals line, each read as<br/>one line.<br/><i>works</i>"]:::works
   S5["5. The keyboard reaches every control: Down and<br/>Up, Left and Right, Space or Return; a thin<br/>accent ring shows where.<br/><i>works</i>"]:::works
-  S6["6. The key hints read clearly over white, at 4.5<br/>to 1 or more.<br/><i>works</i>"]:::works
-  S7["7. Reduce motion: the popover opens without<br/>animation.<br/><i>works</i>"]:::works
-  S8["8. Down also stops on the key figures, and in a<br/>panel shorter than its lines the focused one is<br/>scrolled into view.<br/><i>works</i>"]:::works
-  S9["9. In a panel capped by a small screen VoiceOver<br/>reads every line, but before macOS 26 its<br/>outline is not shown on a line outside the<br/>visible part, since VoiceOver cannot ask the<br/>app to scroll there.<br/><i>friction</i>"]:::friction
+  S6["6. After a click in the panel, or when the panel<br/>opens again, the ring is hidden and the focus<br/>stays where it was: the first Space or Return<br/>only brings the ring back there and presses<br/>nothing; the next one presses.<br/><i>works</i>"]:::works
+  S7["7. A held Space, Return or keypad Enter presses<br/>once: its key repeats do nothing. Held arrows<br/>repeat and walk the ring.<br/><i>works</i>"]:::works
+  S8["8. The key hints read clearly over white, at 4.5<br/>to 1 or more.<br/><i>works</i>"]:::works
+  S9["9. Reduce motion: the popover opens without<br/>animation.<br/><i>works</i>"]:::works
+  S10["10. Down also stops on the key figures, and in a<br/>panel shorter than its lines the focused one is<br/>scrolled into view.<br/><i>works</i>"]:::works
+  S11["11. In a panel capped by a small screen VoiceOver<br/>reads every line, but before macOS 26 its<br/>outline is not shown on a line outside the<br/>visible part, since VoiceOver cannot ask the<br/>app to scroll there.<br/><i>friction</i>"]:::friction
   S1 --> S2
   S2 --> S3
   S3 --> S4
@@ -20,3 +22,5 @@ flowchart TD
   S6 --> S7
   S7 --> S8
   S8 --> S9
+  S9 --> S10
+  S10 --> S11

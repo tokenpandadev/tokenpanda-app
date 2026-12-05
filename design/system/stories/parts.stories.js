@@ -95,6 +95,14 @@ export const SettingsRows = {
   ) + note('The bracket checkbox, a label after it, a dim explanation indented under the label. The focus ring is a 1 pt accent outline outside the control. Under Reopen, the Open sessions in pop-up; Copy a problem report carries a copy mark.'),
 };
 
+export const Keyboard = {
+  name: 'Keyboard focus',
+  render: () => demo(
+    item('the keyboard moved the focus: the ring on the second row, Space, Return or Enter presses it', one(T.settingsTab({ focus: true }))),
+    item('after a click in the panel, or a new open: no ring, the focus kept; the first Space or Return only brings the ring back, the next presses', one(T.settingsTab({ hover: true }))),
+  ) + note('Down and Up move the focus through the controls and key figures, Left and Right along a line. A click or closing the panel hides the ring and keeps the focus, so nothing the user cannot see is pressed (0.1.20, spec 24.73). A held Space, Return or Enter presses once and its repeats do nothing; a held arrow repeats (0.1.20, spec 24.74).'),
+};
+
 // Grammar.hookRow, row for row: Install while an entry is missing, Remove while one is there, the error and the remove.sh note under them.
 const dim = (text, indent = 5) => T.wrap(text, T.CELLS.popover + 1 - indent).map((x) => T.L([T.P(' '.repeat(indent)), T.P(x, 'dim')]));
 const act = (label) => T.L([T.P(' '), T.P(label, 'text', { action: label })], { hover: true });

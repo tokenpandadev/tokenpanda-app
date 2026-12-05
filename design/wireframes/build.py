@@ -640,7 +640,7 @@ reg('pop-voiceover', 'VoiceOver in the popover: buttons, tabs and checkboxes wit
          + tip('VoiceOver reads "Install the status line entry, button" and VO Space presses it. The tabs are a tab group; every setting is a checkbox with its state, its dim lines its help; the notifications note is a button of its own; a figure\'s tooltip is its help; the privacy sentence is one element (LineView, AccessTests). The manual test is docs/testing.html.', 500, 170, 330, n=True)), NK)
 reg('pop-keyboard', 'Keyboard in the popover: the focus ring on a setting, Space ticks it', 'Access',
     desk(IT(), over=pop(settings_tab(focus='nudge'))
-         + tip('Down and Up move a 1 pt accent ring through the tab\'s controls and key figures, Left and Right along the tab strip and the section switch, Space or Return presses. Tab still switches tabs and puts the ring on the tab it opened. The key hints are #b8b8b8, 4.5 to 1 or more over a white desktop.', 500, 150, 330, n=True)), SK)
+         + tip('Down and Up move a 1 pt accent ring through the tab\'s controls and key figures, Left and Right along the tab strip and the section switch, Space, Return or the keypad Enter presses; held, it presses once. After a click in the panel or a new open the ring is hidden: the first Space or Return only brings it back where it was, the next presses. Tab still switches tabs and puts the ring on the tab it opened. The key hints are #b8b8b8, 4.5 to 1 or more over a white desktop.', 500, 150, 330, n=True)), SK)
 
 # a small screen: the panel capped at the visible height less 60, scrolling inside the glass
 SCREEN_H = 497   # a small or scaled display; the panel then holds 25 lines
@@ -755,12 +755,14 @@ for k in ('notch', 'nonotch', 'unknown'):
     n = {'notch': 'true', 'nonotch': 'false', 'unknown': 'nil'}[k]
     reg('dlg-hidden-26' + H_SUF[k], f'macOS 26 and later, {H_SHORT[k]}: tokenpanda is running, with Open Menu Bar Settings', 'Install',
         plain(dlg('tokenpanda is running', h26(k), [('Open Menu Bar Settings', 'sys-menubar', True), ('OK', 'desk-hidden', False)], stack=True)
-              + tip(f'Grammar.hiddenIconHint(switchInSettings: true, notch: {n}), {H_CASE[k]}. From macOS 26 an app\'s icon can be switched off in System Settings, Menu Bar, so the window names the causes and offers the pane; it also names a menu bar manager.', 840, 120, 300, n=True)))
+              + tip(f'Grammar.hiddenIconHint(switchInSettings: true, notch: {n}), {H_CASE[k]}. From macOS 26 an app\'s icon can be switched off in System Settings, Menu Bar, so the window names the causes and offers the pane; it also names a menu bar manager. It takes the keyboard without a click while the app in front stays in front (KeyAlert, 0.1.20): Return opens the pane, Tab moves the ring, Esc closes it as OK does.', 840, 120, 300, n=True)),
+        keys(Enter='sys-menubar', Escape='desk-hidden'))
 for k in ('notch', 'nonotch', 'unknown'):
     n = {'notch': 'true', 'nonotch': 'false', 'unknown': 'nil'}[k]
     reg('dlg-hidden-15' + H_SUF[k], f'macOS 14 and 15, {H_SHORT[k]}: tokenpanda is running, the full menu bar, OK only', 'Install',
         plain(dlg('tokenpanda is running', h15(k), [('OK', 'desk-hidden', True)], stack=True)
-              + tip(f'Grammar.hiddenIconHint(switchInSettings: false, notch: {n}), {H_CASE[k]}. Before macOS 26 only Apple\'s own items have a switch, so the window names a full menu bar, has no button to a pane, and names a menu bar manager.', 840, 120, 300, n=True)))
+              + tip(f'Grammar.hiddenIconHint(switchInSettings: false, notch: {n}), {H_CASE[k]}. Before macOS 26 only Apple\'s own items have a switch, so the window names a full menu bar, has no button to a pane, and names a menu bar manager. It takes the keyboard without a click (KeyAlert, 0.1.20): Return or Esc closes it as OK does; Esc with Command, Option, Control or Shift held does nothing, with Caps Lock it closes.', 840, 120, 300, n=True)),
+        keys(Enter='desk-hidden', Escape='desk-hidden'))
 reg('sys-menubar', 'System Settings, Menu Bar: allow tokenpanda (macOS 26)', 'Install',
     plain(swin('Menu Bar', 'Menu Bar', '<h2>Menu Bar</h2><div class="grp"><div class="grow"><span>Allow in the Menu Bar</span></div>' + ''.join(f'<div class="grow"><i class="appic"></i>{b(120)}<span class="sp"></span><i class="sw on"></i></div>' for _ in range(3))
                                                 + '<div class="grow"><i class="appic"></i><span>tokenpanda</span><span class="sp"></span>' + A('desk-nofeed', '<i class="sw"></i>') + '</div></div>'), app='System Settings'))

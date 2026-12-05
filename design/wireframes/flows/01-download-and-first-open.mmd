@@ -11,7 +11,8 @@ flowchart TD
   S6["6. No notification prompt at launch: the app asks<br/>when the first nudge is due, or when Nudge or<br/>Reopen sessions is ticked.<br/><i>works</i>"]:::works
   S7["7. The menu bar shows the panda alone at half<br/>strength: no figures yet. No window, no Dock<br/>icon.<br/><i>works</i>"]:::works
   S8["8. If the icon is not on screen five seconds after<br/>the first launch, one window: 'tokenpanda is<br/>running'. From macOS 26 the icon 'may be<br/>switched off in System Settings, Menu Bar,<br/>hidden behind the notch when the menu bar is<br/>full, or kept out of view by an app that hides<br/>menu bar icons, such as Bartender or Ice', with<br/>'Open Menu Bar Settings' and 'OK'; before macOS<br/>26 the menu bar is 'most likely' full, quitting<br/>another menu bar app makes room, and a menu bar<br/>manager can also keep the icon out of view,<br/>with 'OK' only. The notch is named only on a<br/>Mac with one: with no notch the text says 'left<br/>out when the menu bar is full', and when it is<br/>not known (a connected screen has a notch, the<br/>item's screen is not known) both causes are<br/>named. While the screen is locked, the session<br/>is switched away or the display sleeps, it<br/>waits and asks again. It shows once.<br/><i>works</i>"]:::works
-  S9["9. Switching the item on in System Settings, Menu<br/>Bar, is the user's click.<br/><i>by hand</i>"]:::byhand
+  S9["9. The window takes the keyboard without a click<br/>while the app in front stays in front: Return<br/>presses its first button, Tab moves the ring<br/>between the buttons, Esc closes it as OK does.<br/>With OK alone (macOS 14 and 15) Esc closes it<br/>too, also with Caps Lock on, but not with<br/>Command, Option, Control or Shift held. A<br/>Return meant for the window presses nothing in<br/>the panel: the panel closes when the window<br/>comes.<br/><i>works</i>"]:::works
+  S10["10. Switching the item on in System Settings, Menu<br/>Bar, is the user's click.<br/><i>by hand</i>"]:::byhand
   S1 --> S2
   S2 --> S3
   S3 --> S4
@@ -20,3 +21,4 @@ flowchart TD
   S6 --> S7
   S7 --> S8
   S8 --> S9
+  S9 --> S10
