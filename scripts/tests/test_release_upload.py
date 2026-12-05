@@ -82,7 +82,8 @@ def _git(d, *args):
     return subprocess.run(["git", *args], cwd=d, env=env, capture_output=True, text=True, check=True).stdout.strip()
 
 
-def upload(view, good_sum=True, inside="9.9.9", sbom_hash=None, sbom_commit=None, **stubs):
+def upload(view, good_sum=True, inside="9.9.9", sbom_hash=None, sbom_commit=None, cask_ver="9.9.9", cask_sha=None,
+           **stubs):
     # a copy of the script in a throwaway repo, so its cd lands in the temp folder and never in build/ here
     d = _tmp()
     _stub(d)
@@ -102,6 +103,9 @@ def upload(view, good_sum=True, inside="9.9.9", sbom_hash=None, sbom_commit=None
     sbom = {"metadata": {"component": {"hashes": [{"alg": "SHA-256", "content": sbom_hash or digest.split()[0]}],
                                        "properties": [{"name": "git:commit", "value": sbom_commit or commit}]}}}
     (d / "build" / "tokenpanda-9.9.9.cdx.json").write_text(json.dumps(sbom))
+    (d / "Casks").mkdir()
+    (d / "Casks" / "tokenpanda.rb").write_text('cask "tokenpanda" do\n  version "%s"\n  sha256 "%s"\nend\n'
+                                             % (cask_ver, cask_sha or digest.split()[0]))
     env = dict(os.environ, PATH=str(d / "bin") + ":" + os.environ["PATH"], GH_LOG=str(d / "gh.log"), STUB_VIEW=view,
                **stubs)
     res = subprocess.run(["sh", str(d / "scripts" / "release-upload.sh"), "9.9.9"], cwd=d, env=env,
@@ -138,6 +142,13 @@ def test_upload_refuses_a_build_from_another_commit_than_the_tag():
     res, log = upload("draft", sbom_commit="2" * 40)
     assert res.returncode == 1 and "the tag v9.9.9 is" in res.stdout
     assert "release " not in log
+
+
+def test_upload_refuses_a_cask_of_another_zip_or_version():
+    for kw in ({"cask_sha": "3" * 64}, {"cask_ver": "9.9.8"}):
+        res, log = upload("draft", **kw)
+        assert res.returncode == 1 and "Casks/tokenpanda.rb names" in res.stdout
+        assert "release " not in log
 
 
 def test_upload_clobbers_only_a_draft():

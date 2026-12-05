@@ -23,6 +23,11 @@ sbomsha=$(python3 -I -c 'import json,sys; c=json.load(open(sys.argv[1]))["metada
 sbomcommit=$(python3 -I -c 'import json,sys; c=json.load(open(sys.argv[1]))["metadata"]["component"]; print(next((p["value"] for p in c["properties"] if p["name"] == "git:commit"), ""))' "$SBOM")
 tagcommit=$(git rev-parse -q --verify "refs/tags/$TAG^{commit}") || { echo "no tag $TAG here"; exit 1; }
 [ "$sbomcommit" = "$tagcommit" ] || { echo "the build is from $sbomcommit, the tag $TAG is $tagcommit"; exit 1; }
+# the repo cask, which the tap copies, must name this version and this zip, or brew refuses every install
+caskver=$(sed -n 's/^  version "\(.*\)"$/\1/p' Casks/tokenpanda.rb)
+casksha=$(sed -n 's/^  sha256 "\(.*\)"$/\1/p' Casks/tokenpanda.rb)
+[ "$caskver" = "$V" ] && [ "$casksha" = "$zipsha" ] \
+  || { echo "Casks/tokenpanda.rb names $caskver and $casksha, not $V and the zip's $zipsha: set both and commit"; exit 1; }
 
 # the app as a user gets it: unpacked from the zip that goes up
 CHECK=$(mktemp -d "${TMPDIR:-/tmp}/tokenpanda-upload.XXXXXX")
