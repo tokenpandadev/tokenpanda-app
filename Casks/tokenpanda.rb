@@ -5,7 +5,7 @@
 # tokenpanda-<version>.zip.sha256 in the draft release (the notarised zip scripts/release-upload.sh put there), here and in the tap.
 cask "tokenpanda" do
   version "0.1.20"
-  sha256 "ff2dd49b1286fb00c863505d0b1c7f2efdc3a32b6dd350db32441c62aba5f258"
+  sha256 "4d321633b12f6cd4263a17ab8217caee0388a2ac3d9835b1288930abdc48b4bf"
 
   url "https://github.com/tokenpandadev/tokenpanda-app/releases/download/v#{version}/tokenpanda-#{version}.zip"
   name "tokenpanda"
