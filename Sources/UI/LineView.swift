@@ -452,6 +452,14 @@ public final class LineView: NSView {
 
     public enum FocusKey: Sendable { case up, down, left, right, press }
 
+    /// A key the panel's keyboard handles: true when it was taken. A held Space, Return or Enter presses once: its repeats are
+    /// taken and do nothing, so holding it after a click cannot get past the first press that only shows the ring (CR5-1).
+    public func handleKey(_ code: UInt16, isRepeat: Bool) -> Bool {
+        guard let k = Self.focusKey(forKeyCode: code) else { return false }
+        if k == .press && isRepeat { return focus != nil }
+        return moveFocus(k)
+    }
+
     /// The key codes the panel reads for the focus: arrows, Space, Return and Enter.
     public static func focusKey(forKeyCode code: UInt16) -> FocusKey? {
         switch code {

@@ -633,7 +633,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             return true
         default: break
         }
-        if let k = LineView.focusKey(forKeyCode: e.keyCode), lineView.moveFocus(k) { return true }
+        if lineView.handleKey(e.keyCode, isRepeat: e.isARepeat) { return true }
         if tab == 0, let c = e.charactersIgnoringModifiers, let i = ["m", "p", "s"].firstIndex(of: c) { section = i; render(); return true }
         return false
     }

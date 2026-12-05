@@ -18,7 +18,7 @@
 - After an uninstall with Open at login on, macOS can keep a "tokenpanda" row in Login Items and show "Login Item Added" for it at the next login. It starts nothing; the README and the Homebrew note say the minus button removes it.
 - The window that says the icon is not visible in the menu bar now takes the keyboard without a click first: Return answers it at once, and Esc closes it.
 - A row's tooltip stays open while its session works: the panel's refresh every few seconds no longer closes it while the pointer rests on the row, nor the tooltip of a figure the keyboard is on; once the keyboard moves, the pointer's row and tooltip give way and come back only when the pointer moves or clicks.
-- After a click in the panel, or when the panel opens again, the first Space or Return only brings the keyboard's ring back; the next one presses. Before, it pressed the control the keyboard was on, unseen, so on Settings it could remove the status line entry (0.1.19 did the same).
+- After a click in the panel, or when the panel opens again, the first Space or Return only brings the keyboard's ring back; the next one presses, and a held Space or Return presses only once. Before, it pressed the control the keyboard was on, unseen, so on Settings it could remove the status line entry (0.1.19 did the same).
 
 ## 0.1.19, 2026-11-11
 

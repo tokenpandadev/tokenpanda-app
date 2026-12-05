@@ -242,6 +242,36 @@ struct PanelReviewTwoTests {
         #expect(v.hoverTip == nil && v.hoverLine == nil)
     }
 
+    @Test func aHeldSpaceOrReturnPressesOnceAndNeverPastTheRing() throws {
+        let v = Self.view(Grammar.popover(try PanelSnapshotTests.screen("settings")))
+        var pressed: [Action] = []
+        v.onAction = { pressed.append($0) }
+        let login = try #require(v.controls.firstIndex { $0.label == "Open at login" })
+        let action = try #require(v.controls[login].action)
+        v.setFocus(login, visible: true, announce: false)
+        // a click elsewhere hides the ring; Space held down: the first press shows the ring, the repeats press nothing (CR5-1)
+        let r = v.controlRect(v.controls[0]); let p = NSPoint(x: r.midX, y: r.midY)
+        v.pointerDown(at: p); v.pointerUp(at: p)
+        v.lines = Grammar.popover(try PanelSnapshotTests.screen("settings"))
+        pressed.removeAll()
+        for code: UInt16 in [49, 36, 76] {
+            #expect(v.handleKey(code, isRepeat: false) && v.focusVisible)
+            for _ in 0..<5 { #expect(v.handleKey(code, isRepeat: true)) }
+            #expect(pressed.isEmpty)
+            v.pointerDown(at: p); v.pointerUp(at: p); pressed.removeAll()
+        }
+        // with the ring shown, a held Space presses once, then a fresh Space presses again
+        v.setFocus(login, visible: true, announce: false)
+        #expect(v.handleKey(49, isRepeat: false))
+        for _ in 0..<5 { _ = v.handleKey(49, isRepeat: true) }
+        #expect(pressed == [action])
+        #expect(v.handleKey(49, isRepeat: false) && pressed == [action, action])
+        // arrows still repeat; a held Space with nothing focused is left to the caller
+        #expect(v.handleKey(125, isRepeat: true))
+        let empty = LineView()
+        #expect(!empty.handleKey(49, isRepeat: true))
+    }
+
     @Test func spaceAfterAClickOnATabOrAReopenPressesNothingUnseen() throws {
         let v = Self.view(Grammar.popover(try PanelSnapshotTests.screen("settings")))
         var pressed: [Action] = []
