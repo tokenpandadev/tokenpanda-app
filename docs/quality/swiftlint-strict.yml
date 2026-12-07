@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 tokenpanda
+# SPDX-License-Identifier: MIT
+# SwiftLint default limits plus the rules that find crashes; for the quality baseline only, not the build.
+excluded: [.build]
+disabled_rules: [trailing_comma, opening_brace, trailing_whitespace, comment_spacing, identifier_name, statement_position, switch_case_alignment]
+opt_in_rules: [force_unwrapping, implicitly_unwrapped_optional, discouraged_optional_boolean, empty_count, first_where, contains_over_first_not_nil, unowned_variable_capture, weak_delegate, fatal_error_message, unused_declaration, unused_import, unhandled_throwing_task, discarded_notification_center_observer, legacy_multiple, closure_body_length, cyclomatic_complexity]
