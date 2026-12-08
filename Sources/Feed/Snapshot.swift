@@ -36,51 +36,74 @@ public struct Snapshot: Sendable, Equatable {
 
 public enum SnapshotParser {
     public static func parse(_ data: Data, writtenAt: Date) -> Snapshot? {
-        guard let obj = try? JSONSerialization.jsonObject(with: data), let d = obj as? [String: Any] else { return nil }
-        guard let sid = d["session_id"] as? String else { return nil }
+        guard let d = object(try? JSONSerialization.jsonObject(with: data)),
+              let sid = text(d["session_id"]) else { return nil }
         var s = Snapshot(sessionId: sid, writtenAt: writtenAt)
-        if let w = d["workspace"] as? [String: Any] { s.projectDir = w["project_dir"] as? String }
-        if s.projectDir == nil { s.projectDir = d["cwd"] as? String }
-        s.transcriptPath = d["transcript_path"] as? String
-        if let m = d["model"] as? [String: Any] { s.modelDisplayName = m["display_name"] as? String; s.modelId = m["id"] as? String }
-        if let e = d["effort"] as? [String: Any] { s.effortLevel = e["level"] as? String }
-        if let c = d["context_window"] as? [String: Any] {
-            s.contextWindowSize = count(c["context_window_size"])
-            s.contextUsedPercentage = percent(c["used_percentage"])
-            if let u = c["current_usage"] as? [String: Any] {
-                let keys = ["input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"]
-                s.currentUsageTokens = keys.reduce(0) { $0 + (count(u[$1]) ?? 0) }
-            }
-        }
-        if let c = d["cost"] as? [String: Any] {
-            s.totalCostUSD = number(c["total_cost_usd"]).flatMap { $0 >= 0 && $0 <= maxCost ? $0 : nil }
-            s.linesAdded = count(c["total_lines_added"])
-            s.linesRemoved = count(c["total_lines_removed"])
-        }
-        if let r = d["rate_limits"] as? [String: Any] {
-            var windows: [String: LimitWindow] = [:]
-            for (key, value) in r {
-                guard key != "spend_limit", let w = value as? [String: Any],
-                      let used = percent(w["used_percentage"]), let reset = number(w["resets_at"]), reset >= 0, reset < maxEpoch else { continue }
-                windows[key] = LimitWindow(key: key, usedPercentage: used, resetsAt: Date(timeIntervalSince1970: reset))
-            }
-            s.rateLimitsCarriedWindows = r.contains { $0.key != "spend_limit" && $0.value is [String: Any] }
-            // a renamed field would make every window vanish: say so instead of reading it as an account without limits.
-            // The one known shape that reads as no window is used_percentage a number with resets_at null (no reset yet);
-            // a renamed field, a percentage or reset sent as text, or an entry that is not an object is a format change.
-            // A null entry is a window left out. Numbers outside the ranges keep the known shape: ignored, as spec 3 says.
-            let unknownShape = r.contains { k, v in
-                guard k != "spend_limit", !(v is NSNull) else { return false }
-                guard let w = v as? [String: Any], number(w["used_percentage"]) != nil else { return true }
-                return !(w["resets_at"] is NSNull || number(w["resets_at"]) != nil)
-            }
-            if windows.isEmpty, unknownShape {
-                s.rateLimitsUnreadable = true
-            } else {
-                s.rateLimits = windows
-            }
-        }
+        readSession(d, into: &s)
+        if let c = object(d["context_window"]) { readContext(c, into: &s) }
+        if let c = object(d["cost"]) { readCost(c, into: &s) }
+        if let r = object(d["rate_limits"]) { readLimits(r, into: &s) }
         return s
+    }
+
+    static func object(_ v: Any?) -> [String: Any]? { v as? [String: Any] }
+    static func text(_ v: Any?) -> String? { v as? String }
+
+    /// The folder, the transcript, the model and the effort.
+    static func readSession(_ d: [String: Any], into s: inout Snapshot) {
+        s.projectDir = text(object(d["workspace"])?["project_dir"]) ?? text(d["cwd"])
+        s.transcriptPath = text(d["transcript_path"])
+        let model = object(d["model"])
+        s.modelDisplayName = text(model?["display_name"])
+        s.modelId = text(model?["id"])
+        s.effortLevel = text(object(d["effort"])?["level"])
+    }
+
+    static func readContext(_ c: [String: Any], into s: inout Snapshot) {
+        s.contextWindowSize = count(c["context_window_size"])
+        s.contextUsedPercentage = percent(c["used_percentage"])
+        guard let u = object(c["current_usage"]) else { return }
+        let keys = ["input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"]
+        s.currentUsageTokens = keys.reduce(0) { $0 + (count(u[$1]) ?? 0) }
+    }
+
+    static func readCost(_ c: [String: Any], into s: inout Snapshot) {
+        s.totalCostUSD = number(c["total_cost_usd"]).flatMap { $0 >= 0 && $0 <= maxCost ? $0 : nil }
+        s.linesAdded = count(c["total_lines_added"])
+        s.linesRemoved = count(c["total_lines_removed"])
+    }
+
+    /// rate_limits: the windows it reads, or unreadable. A renamed field would make every window vanish: say so instead
+    /// of reading it as an account without limits.
+    static func readLimits(_ r: [String: Any], into s: inout Snapshot) {
+        let windows = windows(r)
+        s.rateLimitsCarriedWindows = r.contains { $0.key != "spend_limit" && $0.value is [String: Any] }
+        if windows.isEmpty, hasUnknownShape(r) {
+            s.rateLimitsUnreadable = true
+        } else {
+            s.rateLimits = windows
+        }
+    }
+
+    static func windows(_ r: [String: Any]) -> [String: LimitWindow] {
+        var windows: [String: LimitWindow] = [:]
+        for (key, value) in r {
+            guard key != "spend_limit", let w = object(value), let used = percent(w["used_percentage"]),
+                  let reset = number(w["resets_at"]), reset >= 0, reset < maxEpoch else { continue }
+            windows[key] = LimitWindow(key: key, usedPercentage: used, resetsAt: Date(timeIntervalSince1970: reset))
+        }
+        return windows
+    }
+
+    /// The one known shape that reads as no window is used_percentage a number with resets_at null (no reset yet); a
+    /// renamed field, a percentage or reset sent as text, or an entry that is not an object is a format change. A null
+    /// entry is a window left out. Numbers outside the ranges keep the known shape: ignored, as spec 3 says.
+    static func hasUnknownShape(_ r: [String: Any]) -> Bool {
+        r.contains { k, v in
+            guard k != "spend_limit", !(v is NSNull) else { return false }
+            guard let w = object(v), number(w["used_percentage"]) != nil else { return true }
+            return !(w["resets_at"] is NSNull || number(w["resets_at"]) != nil)
+        }
     }
 
     static func number(_ v: Any?) -> Double? {
