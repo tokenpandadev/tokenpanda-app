@@ -200,7 +200,16 @@ public actor FeedReader {
 
     /// What tells a rewrite: the hook moves a new file over the old one, so the file number changes with every write,
     /// and the time and size change with nearly every one.
-    struct Stamp: Equatable { var modified: Date; var size: Int; var fileNumber: Int }
+    struct Stamp: Equatable {
+        var modified: Date; var size: Int; var fileNumber: Int
+        init(modified: Date, size: Int, fileNumber: Int) {
+            self.modified = modified; self.size = size; self.fileNumber = fileNumber
+        }
+        init(_ attrs: [FileAttributeKey: Any], modified: Date) {
+            self.init(modified: modified, size: (attrs[.size] as? NSNumber)?.intValue ?? -1,
+                      fileNumber: (attrs[.systemFileNumber] as? NSNumber)?.intValue ?? -1)
+        }
+    }
     struct Parsed { var stamp: Stamp; var snapshot: Snapshot? }   // nil: the file did not read as a snapshot
 
     public init(dataDir: URL) {
@@ -213,102 +222,60 @@ public actor FeedReader {
     }
 
     public func scan(now: Date = Date()) -> FeedState {
-        let fm = FileManager.default
-        guard let names = try? fm.contentsOfDirectory(atPath: sessionsDir.path) else {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: sessionsDir.path) else {
             return FeedState(limits: limits, sessions: [], lastWriteAt: nil)
         }
-        var sessions: [OpenSession] = []
-        var feeds: [[String: LimitWindow]] = []
-        var replyFeeds: [[String: LimitWindow]] = []   // the feeds of sessions that replied in this scan
-        var dropFeeds: [[String: LimitWindow]] = []    // replies lower than the same session's own figure at the same reset
-        var newReplyFeeds: [[String: LimitWindow]] = []   // replies of sessions whose file carried no windows before
-        var nextWindows: [String: [String: LimitWindow]] = [:]
-        var newestLimits: Date? = nil
-        var lastWrite: Date? = nil
-        var repliedAt: Date? = nil
-        var formatChanged = false
-        var carriedWindows = false
-        var nextFigures: [String: ReplyFigures] = [:]
+        removeCancelledWrites(names, now: now)
+        var pass = ScanPass()
+        for name in names where name.hasSuffix(".json") {
+            guard let (snap, mtime) = read(name, now: now, into: &pass) else { continue }
+            take(snap, writtenAt: mtime, now: now, into: &pass)
+        }
+        figuresSeen = pass.figures
+        windowsSeen = pass.windows
+        repliedSessions.formIntersection(pass.windows.keys)
+        parsed = pass.parsed   // a deleted or vanished file leaves the cache with its scan
+        applyLimits(pass, now: now)
+        pass.sessions.sort { $0.usedPercentage > $1.usedPercentage }
+        return FeedState(limits: limits, sessions: pass.sessions, lastWriteAt: pass.lastWrite,
+                         formatChanged: pass.formatChanged)
+    }
+
+    /// A hook run Claude Code cancelled between the write and the move leaves its .tmp file behind.
+    func removeCancelledWrites(_ names: [String], now: Date) {
+        let fm = FileManager.default
         for name in names where name.hasSuffix(".tmp") {
-            // a hook run Claude Code cancelled between the write and the move leaves its .tmp file behind
             let url = sessionsDir.appendingPathComponent(name)
             if let mtime = (try? fm.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date,
                OpenSessionsRule.shouldDelete(writtenAt: mtime, now: now) { try? fm.removeItem(at: url) }
         }
-        var nextParsed: [String: Parsed] = [:]
-        for name in names where name.hasSuffix(".json") {
-            let url = sessionsDir.appendingPathComponent(name)
-            guard let attrs = try? fm.attributesOfItem(atPath: url.path), let mtime = attrs[.modificationDate] as? Date else { continue }
-            if OpenSessionsRule.shouldDelete(writtenAt: mtime, now: now) {
-                try? fm.removeItem(at: url)
-                continue
-            }
-            // a file is read and parsed again only when it changed since the last scan; an unchanged one gives the same
-            // snapshot, so the reply check, the merge and the open and expiry rules below see what a fresh parse gives
-            let stamp = Stamp(modified: mtime, size: (attrs[.size] as? NSNumber)?.intValue ?? -1,
-                              fileNumber: (attrs[.systemFileNumber] as? NSNumber)?.intValue ?? -1)
-            let entry: Parsed
-            // only a regular file is kept: the stamp of a link says nothing about the file it names
-            if let p = parsed[name], p.stamp == stamp, attrs[.type] as? FileAttributeType == .typeRegular {
-                entry = p
-            } else {
-                parseCount += 1
-                entry = Parsed(stamp: stamp, snapshot: SafeFile.read(url).flatMap { SnapshotParser.parse($0, writtenAt: mtime) })
-            }
-            nextParsed[name] = entry
-            guard let snap = entry.snapshot else { continue }
-            if mtime > (lastWrite ?? .distantPast) { lastWrite = mtime }
-            let figures = ReplyFigures(tokens: snap.currentUsageTokens, cost: snap.totalCostUSD)
-            // a reply: a session seen before whose figures moved; the first sight of a file after launch is not one
-            let replied = snap.currentUsageTokens != nil && figuresSeen[snap.sessionId].map { $0 != figures } == true
-            if snap.rateLimitsUnreadable {
-                formatChanged = true      // windows under keys the parser does not know: never read as "no windows"
-            } else if snap.rateLimits != nil || replied {
-                // a reply without rate_limits (an API key, Bedrock, Vertex) is a feed with no plan windows
-                feeds.append(snap.rateLimits ?? [:])
-                if snap.rateLimitsCarriedWindows { carriedWindows = true }
-                if mtime > (newestLimits ?? .distantPast) { newestLimits = mtime }
-                if replied {
-                    repliedAt = max(repliedAt ?? mtime, mtime)
-                    if let rl = snap.rateLimits {
-                        replyFeeds.append(rl)
-                        // a figure before only counts once the session replied in this run: the first look after a
-                        // launch may already show a reset that came while the app was closed (verifier NF-4)
-                        if let before = windowsSeen[snap.sessionId], repliedSessions.contains(snap.sessionId) {
-                            let dropped = rl.filter { key, w in
-                                before[key].map { $0.resetsAt == w.resetsAt && w.usedPercentage < $0.usedPercentage } ?? false
-                            }
-                            if !dropped.isEmpty { dropFeeds.append(dropped) }
-                        } else {
-                            newReplyFeeds.append(rl)
-                        }
-                        repliedSessions.insert(snap.sessionId)
-                    }
-                }
-            }
-            nextFigures[snap.sessionId] = figures
-            if let rl = snap.rateLimits { nextWindows[snap.sessionId] = rl }
-            if OpenSessionsRule.isOpen(writtenAt: mtime, now: now) { sessions.append(OpenSession(snapshot: snap)) }
+    }
+
+    /// One session file: deleted when too old, else its snapshot and write time. A file is read and parsed again only
+    /// when it changed since the last scan; an unchanged one gives the same snapshot, so the reply check, the merge and
+    /// the open and expiry rules see what a fresh parse gives.
+    func read(_ name: String, now: Date, into pass: inout ScanPass) -> (Snapshot, Date)? {
+        let fm = FileManager.default
+        let url = sessionsDir.appendingPathComponent(name)
+        guard let attrs = try? fm.attributesOfItem(atPath: url.path),
+              let mtime = attrs[.modificationDate] as? Date else { return nil }
+        if OpenSessionsRule.shouldDelete(writtenAt: mtime, now: now) {
+            try? fm.removeItem(at: url)
+            return nil
         }
-        figuresSeen = nextFigures
-        windowsSeen = nextWindows
-        repliedSessions.formIntersection(nextWindows.keys)
-        parsed = nextParsed   // a deleted or vanished file leaves the cache with its scan
-        // a stored time after now was written while the clock was ahead: it would hold back every file until the clock
-        // catches up, so the newest file is taken whatever its time
-        let ahead = limits.map { OpenSessionsRule.isAhead($0.fedAt, now: now) || OpenSessionsRule.isAhead($0.asOf, now: now) } ?? false
-        if let t = newestLimits, ahead || t > (limits?.fedAt ?? .distantPast) {
-            var l = limits ?? Limits(asOf: t)
-            l.apply(Limits.merge(feeds, now: now), at: t, repliedAt: repliedAt, carriedWindows: carriedWindows,
-                    replies: Limits.merge(replyFeeds, now: now), drops: Limits.merge(dropFeeds, now: now),
-                    newReplies: Limits.merge(newReplyFeeds, now: now))
-            if l != limits {
-                limits = l
-                persistIfDue(now: now)
-            }
+        let stamp = Stamp(attrs, modified: mtime)
+        let entry: Parsed
+        // only a regular file is kept: the stamp of a link says nothing about the file it names
+        if let p = parsed[name], p.stamp == stamp, attrs[.type] as? FileAttributeType == .typeRegular {
+            entry = p
+        } else {
+            parseCount += 1
+            let snapshot = SafeFile.read(url).flatMap { SnapshotParser.parse($0, writtenAt: mtime) }
+            entry = Parsed(stamp: stamp, snapshot: snapshot)
         }
-        sessions.sort { $0.usedPercentage > $1.usedPercentage }
-        return FeedState(limits: limits, sessions: sessions, lastWriteAt: lastWrite, formatChanged: formatChanged)
+        pass.parsed[name] = entry
+        guard let snap = entry.snapshot else { return nil }
+        return (snap, mtime)
     }
 
     /// limits.json is written when a figure, a hidden window or the plan changes, and otherwise at most once a minute:
