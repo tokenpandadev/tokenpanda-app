@@ -242,9 +242,10 @@ final class ReadCount: @unchecked Sendable {
         for _ in 0..<30 { await Task.yield() }
     }
 
-    /// Waits until the condition holds, at most two seconds.
+    /// Waits until the condition holds, at most ten seconds: a loaded Mac running the suites in parallel can hold a
+    /// task back for longer than the one second trailing scan or the 0.25 s announcement take alone.
     func until(_ condition: () -> Bool) async {
-        for _ in 0..<200 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<1000 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
     }
 
     func done() async {

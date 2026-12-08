@@ -196,17 +196,22 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         if !popover.isShown { togglePopover() }
         try? await Task.sleep(for: .seconds(5))   // one full sample with the popover open
-        for t in 0..<3 {
-            var i = input; i.tab = t
-            try? SnapshotWriter.writeScreen(ScreenBuilder.screen(i), to: dir.appendingPathComponent("live-tab\(t).png"))
-        }
-        try? SnapshotWriter.writeItem(ScreenBuilder.item(input), to: dir.appendingPathComponent("live-item.png"))
+        writeTabs(to: dir)
         // the open panel itself (scroll view and lines; cacheDisplay draws no blur behind the glass), for the height check
         let before = panelTab   // the copied line too: a snapshot never clears what the user sees
         tab = 2; render()
         try? await Task.sleep(for: .seconds(1))
         defer { panelTab = before; render() }
         writePanelPNG(to: dir)
+    }
+
+    /// The three live tabs and the item, to PNG.
+    func writeTabs(to dir: URL) {
+        for t in 0..<3 {
+            var i = input; i.tab = t
+            try? SnapshotWriter.writeScreen(ScreenBuilder.screen(i), to: dir.appendingPathComponent("live-tab\(t).png"))
+        }
+        try? SnapshotWriter.writeItem(ScreenBuilder.item(input), to: dir.appendingPathComponent("live-item.png"))
     }
 
     func writePanelPNG(to dir: URL) {
