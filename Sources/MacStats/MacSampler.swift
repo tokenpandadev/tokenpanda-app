@@ -229,35 +229,58 @@ public actor MacSampler {
     @Sendable public static func readPower() -> BatterySample? {
         guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let list = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
-        var out: BatterySample? = nil
-        for src in list {
-            guard let d = IOPSGetPowerSourceDescription(blob, src)?.takeUnretainedValue() as? [String: Any],
-                  (d[kIOPSTypeKey] as? String) == kIOPSInternalBatteryType, let pct = d[kIOPSCurrentCapacityKey] as? Int else { continue }
-            let state = d[kIOPSPowerSourceStateKey] as? String
-            var b = BatterySample(percent: pct, charging: d[kIOPSIsChargingKey] as? Bool ?? false,
-                                  charged: d[kIOPSIsChargedKey] as? Bool ?? false, onAC: state == kIOPSACPowerValue,
-                                  minutesToFull: nil, minutesToEmpty: nil, adapterWatts: nil, watts: nil, cycles: nil, health: nil)
-            if let t = d[kIOPSTimeToFullChargeKey] as? Int, t > 0, t != 65535 { b.minutesToFull = t }
-            if let t = d[kIOPSTimeToEmptyKey] as? Int, t > 0, t != 65535 { b.minutesToEmpty = t }
-            out = b
+        let sources = list.compactMap { src in
+            IOPSGetPowerSourceDescription(blob, src)?.takeUnretainedValue() as? [String: Any]
         }
-        guard var b = out else { return nil }
-        if let ad = IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any], let w = ad[kIOPSPowerAdapterWattsKey] as? Int {
-            b.adapterWatts = w
-        }
-        let entry = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
-        if entry != 0 {
-            defer { IOObjectRelease(entry) }
-            var props: Unmanaged<CFMutableDictionary>? = nil
-            if IORegistryEntryCreateCFProperties(entry, &props, kCFAllocatorDefault, 0) == KERN_SUCCESS, let d = props?.takeRetainedValue() as? [String: Any] {
-                b.cycles = d["CycleCount"] as? Int
-                if let v = d["Voltage"] as? Int, let a = d["Amperage"] as? Int {
-                    let amps = Int64(Int32(truncatingIfNeeded: a))   // the registry stores a signed value in an unsigned slot
-                    b.watts = Double(v) / 1000 * Double(amps) / 1000
-                }
-            }
-        }
+        guard var b = battery(sources) else { return nil }
+        b.adapterWatts = adapterWatts(IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any])
+        if let d = smartBattery() { registry(d, into: &b) }
         return b
+    }
+
+    /// The last internal battery among the power sources, as IOKit describes each one; nil when there is none.
+    static func battery(_ sources: [[String: Any]]) -> BatterySample? {
+        sources.compactMap(battery(from:)).last
+    }
+
+    static func battery(from d: [String: Any]) -> BatterySample? {
+        guard (d[kIOPSTypeKey] as? String) == kIOPSInternalBatteryType,
+              let pct = d[kIOPSCurrentCapacityKey] as? Int else { return nil }
+        let onAC = (d[kIOPSPowerSourceStateKey] as? String) == kIOPSACPowerValue
+        return BatterySample(percent: pct, charging: flag(d[kIOPSIsChargingKey]), charged: flag(d[kIOPSIsChargedKey]),
+                             onAC: onAC, minutesToFull: minutes(d[kIOPSTimeToFullChargeKey]),
+                             minutesToEmpty: minutes(d[kIOPSTimeToEmptyKey]),
+                             adapterWatts: nil, watts: nil, cycles: nil, health: nil)
+    }
+
+    static func flag(_ v: Any?) -> Bool { v as? Bool ?? false }
+
+    /// A time IOKit gives in minutes; 0 and 65535 mean unknown.
+    static func minutes(_ v: Any?) -> Int? {
+        guard let t = v as? Int, t > 0, t != 65535 else { return nil }
+        return t
+    }
+
+    static func adapterWatts(_ details: [String: Any]?) -> Int? { details?[kIOPSPowerAdapterWattsKey] as? Int }
+
+    /// The AppleSmartBattery entry of the I/O registry, nil on a Mac without one.
+    static func smartBattery() -> [String: Any]? {
+        let entry = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
+        guard entry != 0 else { return nil }
+        defer { IOObjectRelease(entry) }
+        var props: Unmanaged<CFMutableDictionary>?
+        let read = IORegistryEntryCreateCFProperties(entry, &props, kCFAllocatorDefault, 0)
+        guard read == KERN_SUCCESS else { return nil }
+        return props?.takeRetainedValue() as? [String: Any]
+    }
+
+    /// The cycle count, and the watts from voltage and amperage.
+    static func registry(_ d: [String: Any], into b: inout BatterySample) {
+        b.cycles = d["CycleCount"] as? Int
+        if let v = d["Voltage"] as? Int, let a = d["Amperage"] as? Int {
+            let amps = Int64(Int32(truncatingIfNeeded: a))   // the registry stores a signed value in an unsigned slot
+            b.watts = Double(v) / 1000 * Double(amps) / 1000
+        }
     }
 
     // MARK: processes, libproc rusage deltas between two samples
