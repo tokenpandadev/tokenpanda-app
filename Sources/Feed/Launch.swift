@@ -278,54 +278,6 @@ public enum LaunchOptions {
     public static func withoutInlineJSON(_ options: [String]) -> (options: [String], dropped: [String]) {
         keptNoting(fromArguments: ["claude"] + options) ?? (options.filter { !isInlineJSON($0) }, [])
     }
-
-    /// kept, and the names of the options left out because their value was inline JSON, for the log. An option stays only
-    /// when its value is a path (or any other text that is not JSON); a variadic one keeps its values that are not JSON.
-    public static func keptNoting(fromArguments argv: [String]) -> (options: [String], dropped: [String])? {
-        guard let first = argv.first else { return nil }
-        var i = 1
-        // the npm install runs as node with the CLI script as its first argument
-        if (first as NSString).lastPathComponent == "node", argv.count > 1, argv[1].contains("claude") { i = 2 }
-        else if (first as NSString).lastPathComponent != "claude" { return nil }
-        var out: [String] = []
-        var dropped: [String] = []
-        var optionsEnded = false
-        while i < argv.count {
-            let a = argv[i]
-            i += 1
-            if optionsEnded || !a.hasPrefix("-") || a == "-" { continue }          // a start prompt or a subcommand word
-            if a == "--" { optionsEnded = true; continue }
-            let name = a.hasPrefix("--") ? String(a.split(separator: "=", maxSplits: 1)[0]) : a
-            let inline = a.hasPrefix("--") && a.contains("=")
-            if notResumable.contains(name) { return nil }
-            // the values that follow the option
-            func values(_ kind: Kind) -> [String] {
-                if inline { return [] }
-                var v: [String] = []
-                switch kind {
-                case .flag: break
-                case .value: if i < argv.count { v.append(argv[i]); i += 1 }
-                case .optional: if i < argv.count, !argv[i].hasPrefix("-") { v.append(argv[i]); i += 1 }
-                case .variadic: while i < argv.count, !argv[i].hasPrefix("-") { v.append(argv[i]); i += 1 }
-                }
-                return v
-            }
-            if inline, let eq = a.firstIndex(of: "="), isInlineJSON(String(a[a.index(after: eq)...])) {
-                dropped.append(name)                                                 // --settings={...}, known or not
-                continue
-            }
-            if let k = keep[name] {
-                let v = values(k)
-                let paths = v.filter { !isInlineJSON($0) }
-                if paths.count < v.count { dropped.append(name) }
-                if !v.isEmpty, paths.isEmpty { continue }                            // its only value was JSON: the option goes
-                out.append(a); out += paths
-            }
-            else if let k = drop[name] { _ = values(k) }
-            else if a.hasPrefix("--") { out.append(a) }                             // unknown: kept alone
-        }
-        return (out, dropped)
-    }
 }
 
 extension Reopen {
