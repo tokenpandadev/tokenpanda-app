@@ -527,11 +527,12 @@ public final class LineView: NSView {
         flushGround()
     }
 
-    /// A control under a press that is still inside it: the accent at a quarter, until the button comes up. On a
-    /// control drawn on a ground (the selected tab, the Install button) the accent would vanish into it, so the press is
-    /// its ink at a quarter there (0.1.19).
+    /// A control under a press that is still inside it: the accent at a quarter, until the button comes up.
+    /// On a control drawn on a ground (the selected tab, the Install button) the accent would vanish into it,
+    /// so the press is its ink at a quarter there (0.1.19).
     func drawPress(at li: Int) {
-        guard let pr = pressed, pr.inside, let c = controls.first(where: { $0.key == pr.key }), c.line == li else { return }
+        guard let pr = pressed, pr.inside,
+              let c = controls.first(where: { $0.key == pr.key }), c.line == li else { return }
         pressColor(c).ink(isLight).setFill()
         let r = controlRect(c)
         NSRect(x: snap(r.minX), y: r.minY, width: snap(r.maxX) - snap(r.minX), height: r.height).fill()
