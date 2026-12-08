@@ -22,7 +22,7 @@ let package = Package(
                           path: "Sources/App", swiftSettings: swift6,
                           linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("IOKit"), .linkedFramework("ServiceManagement"),
                                            .linkedFramework("UserNotifications")]),
-        .testTarget(name: "tokenpandaTests", dependencies: ["Text", "Pace", "Prices", "Feed", "Transcripts", "MacStats", "UI"],
+        .testTarget(name: "tokenpandaTests", dependencies: ["Text", "Pace", "Prices", "Feed", "Transcripts", "MacStats", "UI", "tokenpanda"],
                     exclude: ["Snapshots"], resources: [.copy("Fixtures")], swiftSettings: swift6),
     ]
 )
