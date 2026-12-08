@@ -76,7 +76,7 @@ struct PricesTests {
         #expect(PriceTable.family(forModel: "claude-fable-5-1") == "fable")
     }
 
-    @Test func tableIsDated() {
+    @Test func tableHasEightRowsFourUnverified() {
         #expect(PriceTable.rows.count == 8)
         #expect(PriceTable.rows.filter { !$0.idVerified }.count == 4)
     }
