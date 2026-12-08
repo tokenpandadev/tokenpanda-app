@@ -63,45 +63,68 @@ public enum Aggregator {
     /// the table for every record, which on a month of heavy use cost most of a pass. Same results, in the same order
     /// of addition, so the figures do not move by a cent (Tests: AggregatorOnePassTests against the old way).
     public static func summarize(_ records: [UsageRecord], now: Date = Date(), calendar: Calendar = .current) -> TokenSummary {
-        let midnight = calendar.startOfDay(for: now)
-        let d7 = now.addingTimeInterval(-weekLength)
-        let d30 = now.addingTimeInterval(-monthLength)
+        var t = Tally(now: now, midnight: calendar.startOfDay(for: now))
+        for r in records { t.add(r) }
+        return t.summary
+    }
+
+    /// The sums of one pass, record by record.
+    struct Tally {
+        let now: Date, midnight: Date, d7: Date, d30: Date
         var total7 = 0, agent7 = 0, today = 0, month = 0
         var price = 0.0
         var unpriced: Set<String> = []
         var rows: [String: PriceRow?] = [:]
         var byModel: [String: Int] = [:], byProject: [String: Int] = [:], bySession: [String: Int] = [:]
         var oldest7: Date?, oldest30: Date?, ahead: Date?
-        for r in records {
+
+        init(now: Date, midnight: Date) {
+            self.now = now; self.midnight = midnight
+            d7 = now.addingTimeInterval(-Aggregator.weekLength)
+            d30 = now.addingTimeInterval(-Aggregator.monthLength)
+        }
+
+        mutating func add(_ r: UsageRecord) {
             let t = r.timestamp
-            if t > now { ahead = min(ahead ?? t, t); continue }
-            guard t >= d30 else { continue }
+            if t > now { ahead = min(ahead ?? t, t); return }
+            guard t >= d30 else { return }
             let n = r.usage.total
             month = month.saturatingAdd(n)
             oldest30 = min(oldest30 ?? t, t)
-            guard t >= d7 else { continue }
-            total7 = total7.saturatingAdd(n)
-            if r.isAgent { agent7 = agent7.saturatingAdd(n) }
-            oldest7 = min(oldest7 ?? t, t)
-            let row: PriceRow?
-            if let known = rows[r.model] { row = known } else { row = PriceTable.row(forModel: r.model); rows[r.model] = row }
-            if let row { price += row.cost(r.usage) } else { unpriced.insert(r.model) }
-            byModel[r.model, default: 0] = byModel[r.model, default: 0].saturatingAdd(n)
-            byProject[r.project, default: 0] = byProject[r.project, default: 0].saturatingAdd(n)
+            guard t >= d7 else { return }
+            addWeek(r, n)
             if t >= midnight {
                 today = today.saturatingAdd(n)
                 bySession[r.session, default: 0] = bySession[r.session, default: 0].saturatingAdd(n)
             }
         }
-        // the oldest record of each window leaves it at its time plus the window; a record dated after now enters at its time
-        let edges = [oldest7.map { $0.addingTimeInterval(Self.weekLength) }, oldest30.map { $0.addingTimeInterval(Self.monthLength) }, ahead]
-        return TokenSummary(
-            byModel7d: groups(sums: byModel, name: { PriceTable.displayName(forModel: $0) }),
-            byProject7d: groups(sums: byProject, name: { $0 }),
-            bySessionToday: groups(sums: bySession, name: { String($0.prefix(8)) }),
-            agentShare7d: total7 > 0 ? Int((Double(agent7) / Double(total7) * 100).rounded()) : 0,
-            listPrice7d: price, unpricedModels: unpriced.count,
-            tokensToday: today, tokens7d: total7, tokens30d: month,
-            nextEdge: edges.compactMap { $0 }.min())
+
+        /// A record of the last seven days: the week's sums, its group and its list price, the price row looked up once
+        /// per model.
+        mutating func addWeek(_ r: UsageRecord, _ n: Int) {
+            total7 = total7.saturatingAdd(n)
+            if r.isAgent { agent7 = agent7.saturatingAdd(n) }
+            oldest7 = min(oldest7 ?? r.timestamp, r.timestamp)
+            let row: PriceRow?
+            if let known = rows[r.model] { row = known } else { row = PriceTable.row(forModel: r.model); rows[r.model] = row }
+            if let row { price += row.cost(r.usage) } else { unpriced.insert(r.model) }
+            byModel[r.model, default: 0] = byModel[r.model, default: 0].saturatingAdd(n)
+            byProject[r.project, default: 0] = byProject[r.project, default: 0].saturatingAdd(n)
+        }
+
+        var summary: TokenSummary {
+            // the oldest record of each window leaves it at its time plus the window; a record dated after now enters
+            // at its time
+            let edges = [oldest7.map { $0.addingTimeInterval(Aggregator.weekLength) },
+                         oldest30.map { $0.addingTimeInterval(Aggregator.monthLength) }, ahead]
+            return TokenSummary(
+                byModel7d: Aggregator.groups(sums: byModel, name: { PriceTable.displayName(forModel: $0) }),
+                byProject7d: Aggregator.groups(sums: byProject, name: { $0 }),
+                bySessionToday: Aggregator.groups(sums: bySession, name: { String($0.prefix(8)) }),
+                agentShare7d: total7 > 0 ? Int((Double(agent7) / Double(total7) * 100).rounded()) : 0,
+                listPrice7d: price, unpricedModels: unpriced.count,
+                tokensToday: today, tokens7d: total7, tokens30d: month,
+                nextEdge: edges.compactMap { $0 }.min())
+        }
     }
 }
