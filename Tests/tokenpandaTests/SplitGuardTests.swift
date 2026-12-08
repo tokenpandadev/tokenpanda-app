@@ -159,19 +159,22 @@ struct SplitGuardTests {
         #expect(v.accessibilityElement(forControl: box)?.accessibilityParent() as? LineView === v)
     }
 
-    /// An image line is kept under its place and "image", a text line under its place and its words without figures.
+    /// An image line with no control is kept under its place and "image", a text line under its place and its words
+    /// without figures. The memory grid is a key figure, so its image line is made not focusable here: with a control
+    /// it would be keyed by the control and the "image" key would go untested.
     @Test @MainActor func anImageLineIsKeyedAsAnImage() throws {
         let v = LineView()
         let name = try #require(Fixtures.all().first { f in
             Grammar.popover(ScreenBuilder.screen(f.1)).contains { $0.image && !$0.hidden }
         }?.0)
-        v.lines = try lines(name)
-        let li = try #require(v.lines.firstIndex { $0.image && !$0.hidden })
-        let image = try #require(v.elements.first {
-            $0.value.rect.minY == v.lineY(li) && $0.value.accessibilityRole() == .image
-        })
-        #expect(image.key == "t|\(li)|image" || image.key.hasPrefix("c|"))
-        #expect(!v.elements.keys.contains { $0.hasPrefix("t|") && $0.hasSuffix("|image") && $0 != "t|\(li)|image" })
+        var fixture = try lines(name)
+        let li = try #require(fixture.firstIndex { $0.image && !$0.hidden })
+        fixture[li].focusable = false
+        v.lines = fixture
+        #expect(!v.controls.contains { $0.line == li })
+        let image = try #require(v.elements["t|\(li)|image"])
+        #expect(image.accessibilityRole() == .image && image.rect.minY == v.lineY(li))
+        #expect(!v.elements.keys.contains { $0.hasSuffix("|image") && $0 != "t|\(li)|image" })
         let text = try #require(v.lines.indices.first { i in
             let l = v.lines[i]
             let blank = l.plain.trimmingCharacters(in: .whitespaces).isEmpty
