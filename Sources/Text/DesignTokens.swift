@@ -44,7 +44,7 @@ public enum DesignTokens {
         public static let white = RGBA(hex: 0xffffff)
         /// The glass tint over the blurred desktop. Tokens.tint, light Tokens.tintLight.
         public static let tint = RGBA(hex: 0x191d27, alpha: 0.82)
-        /// The ground behind the glass, for snapshots and these pages only. Tokens.stage, light Tokens.stageLight.
+        /// The ground behind the glass, for snapshots and these pages only. Tokens.stage, light via Tokens.light (Tokens.stageLight in tests).
         public static let stage = RGBA(hex: 0x0e1120)
         /// Fable rows, ANSI magenta. Tokens.magenta.
         public static let magenta = RGBA(hex: 0xbd7bcd)
@@ -70,7 +70,7 @@ public enum DesignTokens {
         public static let brightCyan = RGBA(hex: 0x84dde0)
     }
 
-    /// The light palette: the light partner of each dark token (Tokens.light), and tintLight, stageLight.
+    /// The light palette: the light partner of each dark token (Tokens.light), and Tokens.tintLight.
     public enum Light {
         /// Default text, the percent, figures. Tokens.text.
         public static let text = RGBA(hex: 0x1d1d1f)
@@ -108,7 +108,7 @@ public enum DesignTokens {
         public static let white = RGBA(hex: 0x000000)
         /// The glass tint over the blurred desktop. Tokens.tint, light Tokens.tintLight.
         public static let tint = RGBA(hex: 0xfafafc, alpha: 0.82)
-        /// The ground behind the glass, for snapshots and these pages only. Tokens.stage, light Tokens.stageLight.
+        /// The ground behind the glass, for snapshots and these pages only. Tokens.stage, light via Tokens.light (Tokens.stageLight in tests).
         public static let stage = RGBA(hex: 0xe6e8ef)
         /// Fable rows, ANSI magenta. Tokens.magenta.
         public static let magenta = RGBA(hex: 0x8e3fa3)

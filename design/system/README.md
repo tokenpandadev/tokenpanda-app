@@ -4,7 +4,7 @@ The panel's design in code: one token file, a Storybook of the parts and flows, 
 
 ## What is where
 
-- `tokens.json`: every value, in W3C DTCG format, and the one place each is defined. Colour has two modes. Dark is the table in `Sources/Text/Tokens.swift`; light is its partner from `Tokens.light`, plus `tintLight` and `stageLight`. It also holds the panel measures of `LineView`, `PanelSize`, `Grammar` and `ItemImage`.
+- `tokens.json`: every value, in W3C DTCG format, and the one place each is defined. Colour has two modes. Dark is the table in `Sources/Text/Tokens.swift`; light is its partner from `Tokens.light`, plus `tintLight` (the tests also name the light stage `stageLight`). It also holds the panel measures of `LineView`, `PanelSize`, `Grammar` and `ItemImage`.
 - `style-dictionary.config.js`: builds three files from `tokens.json`:
   - `build/css/tokens.css`: CSS variables `--tp-*`, dark and light under `[data-theme]`
   - `build/json/tokens.json`: a flat list for the Storybook pages

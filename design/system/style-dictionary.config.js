@@ -84,7 +84,7 @@ const swiftFormat = ({ dictionary }) => {
 public enum DesignTokens {
 `;
   for (const m of MODES) {
-    s += `    /// The ${m} palette${m === 'light' ? ': the light partner of each dark token (Tokens.light), and tintLight, stageLight' : ': the token table of Tokens.swift'}.\n`;
+    s += `    /// The ${m} palette${m === 'light' ? ': the light partner of each dark token (Tokens.light), and Tokens.tintLight' : ': the token table of Tokens.swift'}.\n`;
     s += `    public enum ${m === 'dark' ? 'Dark' : 'Light'} {\n`;
     for (const [k, v, d] of colors[m]) s += doc(d, '        ') + `        public static let ${k} = ${v}\n`;
     s += '    }\n\n';
