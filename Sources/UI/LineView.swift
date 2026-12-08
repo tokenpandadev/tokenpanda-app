@@ -33,7 +33,7 @@ extension NSAppearance {
 final class PanelElement: NSAccessibilityElement {
     weak var view: LineView?
     var rect: NSRect = .zero          // in the view's flipped coordinates
-    var control: Int? = nil           // index into the view's controls; nil for text and groups
+    var control: Int?                 // index into the view's controls; nil for text and groups
 
     override func accessibilityFrame() -> NSRect {
         guard let v = view else { return .zero }
@@ -240,7 +240,10 @@ public final class LineView: NSView {
         // the focus follows its control through a render; a control that went keeps the place in the order
         if let k = focusKey {
             if let i = controls.firstIndex(where: { $0.key == k }) { focus = i }
-            else if let f = focus, !controls.isEmpty { let i = min(f, controls.count - 1); focus = i; focusKey = controls[i].key }
+            else if let f = focus, !controls.isEmpty {
+                let i = min(f, controls.count - 1)
+                focus = i; focusKey = controls[i].key
+            }
             else { focus = nil; focusKey = nil }
         }
         rebuildAccessibility()
@@ -248,103 +251,6 @@ public final class LineView: NSView {
 
     func controlRect(_ c: Control) -> NSRect {
         NSRect(x: padSide + CGFloat(c.startCell) * cellWidth, y: lineY(c.line), width: CGFloat(c.cells) * cellWidth, height: LineView.lineHeight)
-    }
-
-    /// Elements are kept by key between renders, so VoiceOver's cursor stays where it was while the figures move.
-    func element(_ key: String) -> PanelElement {
-        if let e = elements[key] { return e }
-        let e = PanelElement()
-        e.view = self
-        elements[key] = e
-        return e
-    }
-
-    func rebuildAccessibility() {
-        var used: [String: PanelElement] = [:]
-        var children: [PanelElement] = []
-        var changed: [PanelElement] = []
-        let byLine = Dictionary(grouping: controls.indices, by: { controls[$0].line })
-        for (li, line) in lines.enumerated() {
-            let lineRect = NSRect(x: padSide, y: lineY(li), width: bounds.width - 2 * padSide, height: LineView.lineHeight)
-            let idx = byLine[li] ?? []
-            let actionable = idx.filter { controls[$0].kind != .figure }
-            if actionable.isEmpty {
-                // a line of text; a figure's readout is its help, and the keyboard can focus it. A hidden line is
-                // decoration (the rule, grid cells) or said already by the line that labels its group.
-                if line.hidden { continue }
-                let text = line.label ?? line.plain.trimmingCharacters(in: .whitespaces)
-                guard !text.isEmpty else { continue }
-                // keyed by its place and its visible words without figures, not by the spoken label: the Mac figures
-                // change every 2 s, and a new element each time made VoiceOver lose its place and jump on
-                let stable = line.image ? "image" : String(line.plain.filter { !$0.isNumber }.trimmingCharacters(in: .whitespaces).prefix(24))
-                let key = idx.first.map { "c|" + controls[$0].key } ?? "t|\(li)|\(stable)"
-                let e = element(key)
-                e.setAccessibilityRole(line.image ? .image : .staticText)
-                e.setAccessibilityLabel(text)
-                let help = idx.first.flatMap { controls[$0].help } ?? line.help
-                e.setAccessibilityHelp(help?.isEmpty == true ? nil : help)
-                e.setAccessibilityParent(self)
-                e.rect = lineRect
-                e.control = idx.first
-                used[key] = e; children.append(e)
-                continue
-            }
-            var parent: NSObject = self
-            if actionable.count > 1, actionable.allSatisfy({ controls[$0].kind == .tab }) {
-                // the tab strip and the section switch: a tab group around their tabs
-                let key = "g|" + controls[actionable[0]].key
-                let g = element(key)
-                g.setAccessibilityRole(.tabGroup)
-                if case .section = controls[actionable[0]].action { g.setAccessibilityLabel("Token sections") } else { g.setAccessibilityLabel("Tabs") }
-                g.setAccessibilityParent(self)
-                g.rect = lineRect
-                g.control = nil
-                used[key] = g; children.append(g)
-                parent = g
-            }
-            var kids: [PanelElement] = []
-            for ci in actionable {
-                let c = controls[ci]
-                let key = "c|" + c.key
-                let e = element(key)
-                let before = e.accessibilityValue() as? NSNumber
-                switch c.kind {
-                case .tab:
-                    e.setAccessibilityRole(.radioButton)
-                    e.setAccessibilitySubrole(.tabButtonSubrole)
-                    e.setAccessibilityValue(NSNumber(value: c.checked == true ? 1 : 0))
-                case .checkbox:
-                    e.setAccessibilityRole(.checkBox)
-                    e.setAccessibilitySubrole(nil)
-                    e.setAccessibilityValue(NSNumber(value: c.checked == true ? 1 : 0))
-                case .button, .figure:
-                    e.setAccessibilityRole(.button)
-                    e.setAccessibilitySubrole(nil)
-                    e.setAccessibilityValue(nil)
-                case .popUp:
-                    e.setAccessibilityRole(.popUpButton)
-                    e.setAccessibilitySubrole(nil)
-                    e.setAccessibilityValue(c.value)
-                }
-                e.setAccessibilityLabel(c.label)
-                e.setAccessibilityHelp(c.help?.isEmpty == true ? nil : c.help)
-                e.setAccessibilityParent(parent)
-                e.rect = controlRect(c)
-                e.control = ci
-                if let b = before, let now = e.accessibilityValue() as? NSNumber, b != now { changed.append(e) }
-                used[key] = e
-                if parent === self { children.append(e) } else { kids.append(e) }
-            }
-            if let g = parent as? PanelElement { g.setAccessibilityChildren(kids) }
-        }
-        elements = used
-        focusedElement = focus.flatMap { accessibilityElement(forControl: $0) }
-        hitList = children.flatMap { e -> [PanelElement] in
-            let kids = (e.accessibilityChildren() as? [PanelElement]) ?? []
-            return kids + [e]   // a tab before its group, so the pointer lands on the tab
-        }
-        setAccessibilityChildren(children)
-        for e in changed { NSAccessibility.post(element: e, notification: .valueChanged) }
     }
 
     /// The element of a control, for the tests and the focus notification.
