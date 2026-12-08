@@ -455,10 +455,7 @@ public final class LineView: NSView {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         // the device pixels of this drawing: 2 on a Retina screen and in the snapshots, from the context itself
         pixelScale = max(1, abs(ctx.userSpaceToDeviceSpaceTransform.a).rounded())
-        if drawsStage {
-            (LineView.stageOverride?.ns ?? Tokens.stage.ink(isLight)).setFill(); bounds.fill()
-            Tokens.tint.ink(isLight).setFill(); bounds.fill()
-        }
+        if drawsStage { drawStage() }
         let highlighted = hoverRows
         // the lines are drawn around the tooltip's lines, so none of their pixels stays under it or in its gap
         let tip = openTip
@@ -469,60 +466,83 @@ public final class LineView: NSView {
             ctx.clip(using: .evenOdd)
         }
         for (li, line) in lines.enumerated() {
-            let y = lineY(li)
-            if let h = highlighted, h.contains(li), line.hover {
-                Tokens.selection.ink(isLight).setFill()
-                NSRect(x: padSide, y: y, width: snap(padSide + columnWidth) - padSide, height: LineView.lineHeight).fill()
-            }
-            // grounds first, one rect per run of pieces with the same ground on whole device pixels: the selected tab with
-            // the warning dot is three pieces on one flat block, without seams at their joins (0.1.19)
-            var gx = padSide
-            var run: (start: CGFloat, end: CGFloat, color: RGBA)? = nil
-            func flushGround() {
-                if let r = run {
-                    r.color.ink(isLight).setFill()
-                    let a = snap(r.start), b = snap(r.end)
-                    NSRect(x: a, y: y, width: b - a, height: LineView.lineHeight).fill()
-                }
-                run = nil
-            }
-            for p in line.pieces {
-                let w = CGFloat(p.cells) * cellWidth
-                if let bg = p.style.bg {
-                    if let r = run, r.color == bg, abs(r.end - gx) < 0.01 { run?.end = gx + w } else { flushGround(); run = (gx, gx + w, bg) }
-                } else { flushGround() }
-                gx += w
-            }
-            flushGround()
-            if let pr = pressed, pr.inside, let c = controls.first(where: { $0.key == pr.key }), c.line == li {
-                // a control under a press that is still inside it: the accent at a quarter, until the button comes up. On
-                // a control drawn on a ground (the selected tab, the Install button) the accent would vanish into it, so
-                // the press is its ink at a quarter there (0.1.19)
-                pressColor(c).ink(isLight).setFill()
-                let r = controlRect(c)
-                NSRect(x: snap(r.minX), y: r.minY, width: snap(r.maxX) - snap(r.minX), height: r.height).fill()
-            }
-            var x = padSide
-            for p in line.pieces {
-                let w = CGFloat(p.cells) * cellWidth
-                if let bar = p.bar {
-                    drawBar(bar, x: x, y: y)
-                } else if LineView.isRule(p.text) {
-                    drawRule(x: x, y: y, cells: p.cells, color: p.style.fg)
-                } else {
-                    drawRun(p.text, bold: p.style.bold, color: p.style.fg, x: x, y: y, cells: p.cells, wide: p.wide, ctx: ctx)
-                }
-                x += w
-            }
+            drawLine(line, at: li, highlighted: highlighted, ctx: ctx)
         }
-        if focusVisible, let f = focus, f < controls.count {
-            // the style guide's ring: 1 pt accent outline, 1 pt outside the control
-            let r = controlRect(controls[f]).insetBy(dx: -UITokens.focusRingOutset, dy: -UITokens.focusRingOutset)
-            Tokens.accent.ink(isLight).setStroke()
-            let path = NSBezierPath(rect: r); path.lineWidth = 1; path.stroke()
-        }
+        drawFocusRing()
         ctx.restoreGState()
         if let tip { drawTip(tip, ctx: ctx) }
+    }
+
+    /// The ground behind the glass and the glass tint over it, for the snapshots and the pages.
+    func drawStage() {
+        (LineView.stageOverride?.ns ?? Tokens.stage.ink(isLight)).setFill()
+        bounds.fill()
+        Tokens.tint.ink(isLight).setFill()
+        bounds.fill()
+    }
+
+    /// One line: its hover ground, its pieces' grounds, a press on one of its controls, then its pieces.
+    func drawLine(_ line: Line, at li: Int, highlighted: ClosedRange<Int>?, ctx: CGContext) {
+        let y = lineY(li)
+        if let h = highlighted, h.contains(li), line.hover {
+            Tokens.selection.ink(isLight).setFill()
+            NSRect(x: padSide, y: y, width: snap(padSide + columnWidth) - padSide, height: LineView.lineHeight).fill()
+        }
+        drawGrounds(line, y: y)
+        drawPress(at: li)
+        var x = padSide
+        for p in line.pieces {
+            let w = CGFloat(p.cells) * cellWidth
+            if let bar = p.bar {
+                drawBar(bar, x: x, y: y)
+            } else if LineView.isRule(p.text) {
+                drawRule(x: x, y: y, cells: p.cells, color: p.style.fg)
+            } else {
+                drawRun(p.text, bold: p.style.bold, color: p.style.fg, x: x, y: y, cells: p.cells, wide: p.wide, ctx: ctx)
+            }
+            x += w
+        }
+    }
+
+    /// The grounds of a line, one rect per run of pieces with the same ground on whole device pixels: the selected tab
+    /// with the warning dot is three pieces on one flat block, without seams at their joins (0.1.19).
+    func drawGrounds(_ line: Line, y: CGFloat) {
+        var gx = padSide
+        var run: (start: CGFloat, end: CGFloat, color: RGBA)? = nil
+        func flushGround() {
+            if let r = run {
+                r.color.ink(isLight).setFill()
+                let a = snap(r.start), b = snap(r.end)
+                NSRect(x: a, y: y, width: b - a, height: LineView.lineHeight).fill()
+            }
+            run = nil
+        }
+        for p in line.pieces {
+            let w = CGFloat(p.cells) * cellWidth
+            if let bg = p.style.bg {
+                if let r = run, r.color == bg, abs(r.end - gx) < 0.01 { run?.end = gx + w } else { flushGround(); run = (gx, gx + w, bg) }
+            } else { flushGround() }
+            gx += w
+        }
+        flushGround()
+    }
+
+    /// A control under a press that is still inside it: the accent at a quarter, until the button comes up. On a
+    /// control drawn on a ground (the selected tab, the Install button) the accent would vanish into it, so the press is
+    /// its ink at a quarter there (0.1.19).
+    func drawPress(at li: Int) {
+        guard let pr = pressed, pr.inside, let c = controls.first(where: { $0.key == pr.key }), c.line == li else { return }
+        pressColor(c).ink(isLight).setFill()
+        let r = controlRect(c)
+        NSRect(x: snap(r.minX), y: r.minY, width: snap(r.maxX) - snap(r.minX), height: r.height).fill()
+    }
+
+    /// The style guide's ring: 1 pt accent outline, 1 pt outside the control under the keyboard focus.
+    func drawFocusRing() {
+        guard focusVisible, let f = focus, f < controls.count else { return }
+        let r = controlRect(controls[f]).insetBy(dx: -UITokens.focusRingOutset, dy: -UITokens.focusRingOutset)
+        Tokens.accent.ink(isLight).setStroke()
+        let path = NSBezierPath(rect: r); path.lineWidth = 1; path.stroke()
     }
 
     /// The colour of a press on a control: its ink at a quarter on a control with a ground of its own, else the accent
