@@ -9,7 +9,7 @@ extension Controller {
     func macTabShown() {
         guard BatteryHealthReader.mayRead(tab: tab) else { return }
         Task {
-            guard let read = await sampler.refreshHealth(), BatteryHealthReader.mayShow(panelShown: popover.isShown, tab: tab) else { return }
+            guard let read = await sampler.refreshHealth(), BatteryHealthReader.mayShow(panelShown: panelShown, tab: tab) else { return }
             mac?.battery?.health = read.word
             render()
         }

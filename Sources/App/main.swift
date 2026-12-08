@@ -19,19 +19,9 @@ import Feed
 // tokenpanda --remove-status-line: Remove, as the Settings row does, in every settings folder, then exit. In release
 // builds too. The cask's zap runs remove.sh, the same Remove in sh, which the app writes to its data folder.
 if CommandLine.arguments.contains("--remove-status-line") {
-    MainActor.assumeIsolated {
-        let hook = HookSet(folders: ConfigFolders.find(), dataDir: Paths.dataDir)
-        let had = zip(hook.hooks, hook.targets).filter { h, _ in let st = h.status(); return st.installed || st.scriptMissing }.map(\.1)
-        do {
-            try Controller.removeEverywhere(hook)
-            print(had.isEmpty ? "tokenpanda: no status line entry of tokenpanda's found"
-                              : "tokenpanda: status line entry removed from " + had.joined(separator: ", "))
-        } catch {
-            print("tokenpanda: " + ((error as? HookError)?.description ?? error.localizedDescription))
-            exit(1)
-        }
-    }
-    exit(0)
+    let done = MainActor.assumeIsolated { Controller.removeStatusLine(places: .today) }
+    print(done.text)
+    exit(done.code)
 }
 
 #if DEBUG

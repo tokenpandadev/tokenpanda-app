@@ -35,9 +35,9 @@ How the tests prove it. The file tests run in a throwaway tree under TestTemp.ro
 | `c26f80bc83b9` | temp folder: where Reopen.tempFolder() is decided (TMPDIR first) | `reopenTempFolderFollowsTMPDIR` | LaunchTests.swift |
 | `2b16811a56d2` | temp folder: the system's, when TMPDIR is not set | `reopenTempFolderFollowsTMPDIR` | LaunchTests.swift |
 | `fffc8367ec7f` | temp folder (0.1.18 leftovers, at launch) or data folder reopen/: Reopen.removeLeftovers, deletes only tokenpanda-reopen-* folders directly in the folder it is given | `leftoverReopenFoldersOlderThanTenMinutesAreDeleted` | RestoreTests.swift |
-| `f5f529986d79` | data folder: reopen/, deletes tokenpanda-reopen-* folders older than the age limit, at launch | `reopenCleanupRunsOnlyOnTheReopenFolders`, `reopenFoldersAreMadeUnderTheDataFolderAndCleanedThere` | WritePlacesTests.swift, ReopenFixTests.swift |
-| `0c3a1fe9bd49` | temp folder: deletes the tokenpanda-reopen-* folders 0.1.18 and earlier left there, older than the age limit, at launch | `reopenCleanupRunsOnlyOnTheReopenFolders`, `reopenTempFolderFollowsTMPDIR` | WritePlacesTests.swift, LaunchTests.swift |
-| `eaa2c0c92695` | data folder: restore.json when Reopen is switched off | `restoreJSONIsDeletedOnlyWhenReopenIsSwitchedOff` | WritePlacesTests.swift |
+| `7f6c6123f085` | data folder: reopen/, deletes tokenpanda-reopen-* folders older than the age limit, at launch | `reopenCleanupRunsOnlyOnTheReopenFolders`, `reopenFoldersAreMadeUnderTheDataFolderAndCleanedThere` | WritePlacesTests.swift, ReopenFixTests.swift |
+| `32cb1b137ff3` | temp folder: deletes the tokenpanda-reopen-* folders 0.1.18 and earlier left there, older than the age limit, at launch | `reopenCleanupRunsOnlyOnTheReopenFolders`, `reopenTempFolderFollowsTMPDIR` | WritePlacesTests.swift, LaunchTests.swift |
+| `380704c6fff8` | data folder: restore.json when Reopen is switched off | `restoreJSONIsDeletedOnlyWhenReopenIsSwitchedOff` | WritePlacesTests.swift |
 | `8831552a641f` | data folder: sessions/ at launch, only while an entry is installed | `theSessionsFolderIsMadeOnlyWhileAnEntryIsInstalled` | ReopenFixTests.swift |
 | `6a2bd5a1a8de` | data folder: reopen/, deletes old tokenpanda-reopen-* folders before a Reopen | `reopenFoldersAreMadeUnderTheDataFolderAndCleanedThere` | ReopenFixTests.swift |
 | `f8559668325e` | data folder: reopen/, mode 0700 | `reopenFoldersAreMadeUnderTheDataFolderAndCleanedThere` | ReopenFixTests.swift |

@@ -225,8 +225,8 @@ struct WritePlacesTests {
     /// suite, no CFPreferences, no persistent domain write anywhere in the code.
     @Test func preferencesAreWrittenOnlyToTheAppsOwnDomain() throws {
         let uses = try Self.hits(#"UserDefaults"#)
-        #expect(uses.map(\.file) == ["Sources/App/Settings.swift"])
-        #expect(uses.map(\.line) == ["static let defaults = UserDefaults.standard"])
+        #expect(uses.map(\.file) == ["Sources/App/Settings.swift", "Sources/App/Settings.swift"])
+        #expect(uses.map(\.line) == ["extension UserDefaults: SettingsStore {}", "static var defaults: any SettingsStore = UserDefaults.standard"])
         #expect(try Self.hits(#"suiteName|CFPreferences|setPersistentDomain|removePersistentDomain|NSUserDefaultsController"#).isEmpty)
         let build = try String(contentsOf: Self.repo.appendingPathComponent("scripts/build-app.sh"), encoding: .utf8)
         #expect(build.contains("BUNDLE_ID=\"dev.tokenpanda.app\""))
@@ -246,8 +246,8 @@ struct WritePlacesTests {
     }
 
     /// The login item is the app's own (SMAppService.mainApp, never another item, agent or daemon), registered or
-    /// unregistered by the Open at login switch through LoginSwitch.click(SMAppService.mainApp), and by the debug flag
-    /// --login-item through Controller.setLogin.
+    /// unregistered by the Open at login switch through LoginSwitch.click(seams.login), whose default is
+    /// SMAppService.mainApp, and by the debug flag --login-item through Controller.setLogin.
     @Test func theLoginItemIsChangedOnlyByTheOpenAtLoginSwitch() throws {
         let changes = try Self.hits(#"SMAppService[^\n]*\.(register|unregister)\(\)"#)
         #expect(changes.map(\.file) == ["Sources/App/Controller.swift"])
@@ -259,18 +259,19 @@ struct WritePlacesTests {
         #expect(callers.map(\.file) == ["Sources/App/main.swift"])
         let clicks = try Self.hits(#"LoginSwitch\.click\("#)
         #expect(clicks.map(\.file) == ["Sources/App/Controller.swift"])
-        #expect(clicks.allSatisfy { $0.line.contains("LoginSwitch.click(SMAppService.mainApp)") })
+        #expect(clicks.allSatisfy { $0.line.contains("LoginSwitch.click(seams.login)") })
+        #expect(try Self.hits(#"var login: any LoginService = SMAppService\.mainApp"#).map(\.file) == ["Sources/App/Seams.swift"])
         #expect(try Self.hits(#"clickLogin\(\)"#).map(\.line).contains("case .toggle(let key) where key == Grammar.loginKey: clickLogin()"))
     }
 
     /// restore.json is deleted in one place: when the Reopen switch goes off. The file is the data folder's.
     @Test func restoreJSONIsDeletedOnlyWhenReopenIsSwitchedOff() throws {
-        let deletes = try Self.hits(#"removeItem\(at: Paths\.restoreFile\)"#)
+        let deletes = try Self.hits(#"removeItem\(at: places\.restoreFile\)"#)
         #expect(deletes.count == 1)
-        let settings = try String(contentsOf: Self.repo.appendingPathComponent("Sources/App/Settings.swift"), encoding: .utf8)
-        #expect(settings.contains("static var restoreFile: URL { dataDir.appendingPathComponent(\"restore.json\") }"))
+        let seams = try String(contentsOf: Self.repo.appendingPathComponent("Sources/App/Seams.swift"), encoding: .utf8)
+        #expect(seams.contains("var restoreFile: URL { dataDir.appendingPathComponent(\"restore.json\") }"))
         let controller = try String(contentsOf: Self.repo.appendingPathComponent("Sources/App/Controller.swift"), encoding: .utf8)
-        let at = try #require(controller.range(of: "try? FileManager.default.removeItem(at: Paths.restoreFile)"))
+        let at = try #require(controller.range(of: "try? FileManager.default.removeItem(at: places.restoreFile)"))
         let from: String.Index = controller.index(at.lowerBound, offsetBy: -400, limitedBy: controller.startIndex) ?? controller.startIndex
         let lead = String(controller[from..<at.lowerBound])
         #expect(lead.contains("if key == Settings.restoreSessions {"))
@@ -282,7 +283,7 @@ struct WritePlacesTests {
     @Test func reopenCleanupRunsOnlyOnTheReopenFolders() throws {
         let calls = try Self.hits(#"removeLeftovers\(in:"#).filter { !$0.line.hasPrefix("public static func") }
         let places = calls.map { $0.line.components(separatedBy: "removeLeftovers(in: ")[1].components(separatedBy: ",")[0] }
-        #expect(places.sorted() == ["Paths.reopenDir", "Reopen.tempFolder()", "base"])
-        #expect(try Self.hits(#"static var reopenDir: URL \{ Reopen\.baseFolder\(dataDir: dataDir\) \}"#).count == 1)
+        #expect(places.sorted() == ["Reopen.tempFolder(environment: places.environment)", "base", "places.reopenDir"])
+        #expect(try Self.hits(#"var reopenDir: URL \{ Reopen\.baseFolder\(dataDir: dataDir\) \}"#).count == 1)
     }
 }

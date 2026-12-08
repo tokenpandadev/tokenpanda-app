@@ -32,12 +32,20 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         if !available { return }
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        let reopen = UNNotificationAction(identifier: Self.reopenAction, title: "Reopen", options: [])
-        center.setNotificationCategories([UNNotificationCategory(identifier: Self.reopenCategory, actions: [reopen], intentIdentifiers: []),
-                                          UNNotificationCategory(identifier: Self.endedCategory, actions: [reopen], intentIdentifiers: [])])
+        center.setNotificationCategories(Self.categories)
     }
 
-    var noteForSettings: String? {
+    /// The restart notice and the end notice, each with one button, Reopen.
+    static var categories: Set<UNNotificationCategory> {
+        let reopen = UNNotificationAction(identifier: Self.reopenAction, title: "Reopen", options: [])
+        return [UNNotificationCategory(identifier: Self.reopenCategory, actions: [reopen], intentIdentifiers: []),
+                UNNotificationCategory(identifier: Self.endedCategory, actions: [reopen], intentIdentifiers: [])]
+    }
+
+    var noteForSettings: String? { Self.note(for: state) }
+
+    /// The Settings note for a permission state.
+    static func note(for state: State) -> String? {
         switch state {
         case .denied: return Grammar.notificationsOff
         case .unavailable: return "Notifications need the app bundle"
@@ -104,13 +112,18 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
         let click = NotificationClick.decide(category: response.notification.request.content.categoryIdentifier,
                                              action: response.actionIdentifier, id: response.notification.request.identifier)
+        if click != .nothing { Task { @MainActor in self.route(click) } }
+        completionHandler()
+    }
+
+    /// A click to the handler it names: Reopen, Reopen on an end notice with its id, or the panel.
+    func route(_ click: NotificationClick) {
         switch click {
-        case .reopen: Task { @MainActor in self.onReopen?() }
-        case .reopenEnded(let id): Task { @MainActor in self.onReopenEnded?(id) }
-        case .openPanel: Task { @MainActor in self.onOpenPanel?() }
+        case .reopen: onReopen?()
+        case .reopenEnded(let id): onReopenEnded?(id)
+        case .openPanel: onOpenPanel?()
         case .nothing: break
         }
-        completionHandler()
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,

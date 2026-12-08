@@ -21,13 +21,20 @@ enum ReopenApp {
         ReopenOpener.usable(NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleId))
     }
 
-    static func isInstalled(_ app: TerminalApp) -> Bool { app == .terminal || location(app) != nil }
+    static func isInstalled(_ app: TerminalApp) -> Bool { isInstalled(app, found: found) }
 
-    static var installed: Set<TerminalApp> { Set(TerminalApp.allCases.filter(isInstalled)) }
+    /// Terminal comes with macOS and is never looked up; another app is installed when found says so.
+    static func isInstalled(_ app: TerminalApp, found: (TerminalApp) -> Bool) -> Bool { app == .terminal || found(app) }
+
+    /// Whether Launch Services has the app: the installed check of the app, the Controller's seam default.
+    static func found(_ app: TerminalApp) -> Bool { location(app) != nil }
 
     /// The app to use now: the pick, or Terminal when the picked app is gone.
-    static var current: TerminalApp {
-        TerminalApp.resolve(setting: Settings.defaults.string(forKey: Settings.reopenApp), installed: isInstalled)
+    static var current: TerminalApp { current(found: found) }
+
+    /// The same, with the check given (the Controller's seam).
+    static func current(found: (TerminalApp) -> Bool) -> TerminalApp {
+        TerminalApp.resolve(setting: Settings.defaults.string(forKey: Settings.reopenApp), installed: { isInstalled($0, found: found) })
     }
 
     static let system = WorkspaceReopenSystem()
@@ -49,10 +56,10 @@ enum ReopenApp {
     }
 
     /// The pop-up's menu: the three apps, the current one checked, one that is not installed shown but off.
-    static func menu(target: AnyObject, action: Selector) -> NSMenu {
+    static func menu(target: AnyObject, action: Selector, found: (TerminalApp) -> Bool) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        let now = current, have = installed
+        let now = current(found: found), have = Set(TerminalApp.allCases.filter { isInstalled($0, found: found) })
         for app in TerminalApp.allCases {
             let item = NSMenuItem(title: app.title, action: action, keyEquivalent: "")
             item.target = target
@@ -105,7 +112,7 @@ extension Controller {
     /// The "Open sessions in" pop-up: the menu opens over the row, on the current app, as a pop-up button's does.
     func showReopenAppMenu() {
         guard let r = lineView.rect(of: .pickReopenApp) else { return }
-        let menu = ReopenApp.menu(target: self, action: #selector(pickReopenApp(_:)))
+        let menu = ReopenApp.menu(target: self, action: #selector(pickReopenApp(_:)), found: seams.installed)
         let current = menu.items.first { $0.state == .on }
         menu.popUp(positioning: current, at: NSPoint(x: r.minX, y: r.maxY), in: lineView)
     }

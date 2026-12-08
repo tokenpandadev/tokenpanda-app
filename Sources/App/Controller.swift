@@ -37,8 +37,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     var folders: [URL]
     let store: TranscriptStore
     var transcriptRoots: [URL]   // the store's roots as last given, for the panel's folder names (the store's own copy is actor isolated)
-    let sampler = MacSampler()
-    let notifier = Notifier()
+    let places: AppPlaces        // the home, the environment and the data folder: today's in the app (Seams.swift)
+    let seams: AppSeams          // every system reach, today's in the app
+    let sampler: MacSampler
+    let notifier: any AppNotifier
     let nudges = NudgeLedger(mark: { Settings.nudged($0) }, setMark: { Settings.setNudged($0, $1) })   // the rule: NudgeRules
 
     var feedState = FeedState()
@@ -97,22 +99,36 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     var transcriptGate = PassGate()             // one transcript pass at a time; one asked for meanwhile runs after it
     var transcriptOrder = RefreshOrder()        // an older pass's summary never replaces a newer one
 
-    override init() {
-        feed = FeedReader(dataDir: Paths.dataDir)
-        let found = ConfigFolders.scan()   // one listing of the home folder for both lists
+    init(places: AppPlaces = .today, seams: AppSeams = AppSeams()) {
+        self.places = places; self.seams = seams
+        sampler = seams.sampler; notifier = seams.notifier
+        feed = FeedReader(dataDir: places.dataDir)
+        let found = ConfigFolders.scan(home: places.home, environment: places.environment)   // one listing of the home folder for both lists
         folders = found.install
-        hook = HookSet(folders: folders, dataDir: Paths.dataDir)
+        hook = HookSet(folders: folders, dataDir: places.dataDir, home: places.home)
         // the transcripts of every settings folder found, besides the usual places
-        transcriptRoots = ConfigFolders.transcriptRoots(usual: TranscriptLocator.roots(), folders: found.transcripts)
+        transcriptRoots = ConfigFolders.transcriptRoots(usual: TranscriptLocator.roots(home: places.home, environment: places.environment),
+                                                        folders: found.transcripts)
         store = TranscriptStore(roots: transcriptRoots)
         super.init()
         _ = folderClock.due(now: Date())   // the look just made counts: the next one a minute on
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        Settings.register()
-        weeks = WeekRecords.load(from: Paths.weeksFile)
+        launch(ui: makeItemAndPanel)
+        Task { await refreshFeed(); await refreshTranscripts(); await sampleMac(full: false) }
+        // macOS 26 can keep a new item switched off under System Settings, Menu Bar, and a full bar hides items behind
+        // the notch: then nothing says the app runs. Checked once, a few seconds after the first launch in a bundle.
+        if Bundle.main.bundleIdentifier != nil, !Settings.defaults.bool(forKey: Self.hiddenHintKey) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.checkItemShows(tries: 10) }
+        }
+        #if DEBUG
+        liveSnapshot()
+        #endif
+    }
 
+    /// The AppKit part of launch: the status item, the popover and its scroll view.
+    func makeItemAndPanel() {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
@@ -161,31 +177,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let vc = NSViewController(); vc.view = root
         popover.contentViewController = vc
         lineView.onAction = { [weak self] a in self?.perform(a) }
+    }
 
-        readHookStatus()
-        // only while an entry is installed: after Remove deleted the folder, a launch leaves it deleted (0.1.19)
-        hook.prepareSessionsFolder()
-        // an entry installed by an earlier version gets its remove script now, so brew's zap needs no click first
-        noteRemoveScript(hook.writeRemoveScriptError())
-        hook.refreshScripts()   // an entry installed by an earlier version gets the current script, its chained command kept
-        notifier.onReopen = { [weak self] in self?.reopen() }
-        notifier.onReopenEnded = { [weak self] id in self?.reopenEnded(id) }
-        notifier.onOpenPanel = { [weak self] in self?.openPanelFromNotification() }
-        Reopen.removeLeftovers(in: Paths.reopenDir, now: Date())        // scripts a cancelled prompt left
-        Reopen.removeLeftovers(in: Reopen.tempFolder(), now: Date())    // and those of 0.1.18 and earlier, in the temporary folder
-        offerRestore(now: Date())   // before the first scan, which writes this boot's record over the last one
-        notifier.refreshState()   // no prompt at launch: the first nudge that is due asks
-        startFeedWatch()
-        startTimers(open: false)
-        Task { await refreshFeed(); await refreshTranscripts(); await sampleMac(full: false) }
-        // macOS 26 can keep a new item switched off under System Settings, Menu Bar, and a full bar hides items behind
-        // the notch: then nothing says the app runs. Checked once, a few seconds after the first launch in a bundle.
-        if Bundle.main.bundleIdentifier != nil, !Settings.defaults.bool(forKey: Self.hiddenHintKey) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.checkItemShows(tries: 10) }
-        }
-
-        #if DEBUG
-        // debug flag: after 45 s, open the popover and write the three live tabs to PNG (for the CPU measurement)
+    #if DEBUG
+    /// Debug flag: after 45 s, open the popover and write the three live tabs to PNG (for the CPU measurement).
+    func liveSnapshot() {
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--live-snapshot"), i + 1 < args.count {
             let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)
@@ -211,8 +207,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 }
             }
         }
-        #endif
     }
+    #endif
 
     func applicationWillTerminate(_ notification: Notification) {
         feedTimer?.cancel(); macTimer?.cancel(); transcriptTimer?.cancel(); feedWatch?.stop()
@@ -230,10 +226,12 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func startTimers(open: Bool) {
+        if let fake = seams.timers { fake(open); return }
+        let every = Rules.timers(open: open)
         macTimer?.cancel(); transcriptTimer?.cancel(); feedTimer?.cancel()
-        feedTimer = timer(5) { Task { @MainActor in await self.refreshFeed() } }
-        macTimer = timer(open ? 2 : 10) { Task { @MainActor in await self.sampleMac(full: open) } }
-        transcriptTimer = timer(open ? 10 : 300) { Task { @MainActor in await self.refreshTranscripts() } }
+        feedTimer = timer(every.feed) { Task { @MainActor in await self.refreshFeed() } }
+        macTimer = timer(every.mac) { Task { @MainActor in await self.sampleMac(full: open) } }
+        transcriptTimer = timer(every.transcripts) { Task { @MainActor in await self.refreshTranscripts() } }
     }
 
     func startFeedWatch() {
@@ -254,7 +252,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         pacer.scanned(at: now, trailing: trailing)
         feedState = await feed.scan(now: now)
         working.apply(feedState.sessions)
-        let live = liveSessions.read(settingsFolders: folders)
+        let live = liveSessions.read(settingsFolders: folders, running: seams.sessionRuns)
         sessionNames = Dictionary(live.compactMap { s in s.name.map { (s.sessionId, $0) } }, uniquingKeysWith: { a, _ in a })
         updateAwake(now: now)
         recordSessions(now: now, live: live)
@@ -263,7 +261,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if let l = feedState.limits, let w = l.windows["seven_day"] {
             var ws = weeks
             ws.apply(LimitWindow(key: "seven_day", usedPercentage: w.used, resetsAt: w.resetsAt), at: l.asOf)
-            if ws != weeks { weeks = ws; weeks.save(to: Paths.weeksFile) }
+            if ws != weeks { weeks = ws; weeks.save(to: places.weeksFile) }
         }
         checkNudges(now: now)
         render()
@@ -301,13 +299,14 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     /// A settings folder made since launch (a second account with CLAUDE_CONFIG_DIR) joins the set; Install then offers it,
     /// and its transcripts are counted from the next pass on (0.1.19). Looked for at most once a minute and at each open.
     func refreshFolders() {
-        let found = ConfigFolders.scan()
-        let roots = ConfigFolders.transcriptRoots(usual: TranscriptLocator.roots(), folders: found.transcripts)
+        let found = ConfigFolders.scan(home: places.home, environment: places.environment)
+        let roots = ConfigFolders.transcriptRoots(usual: TranscriptLocator.roots(home: places.home, environment: places.environment),
+                                                  folders: found.transcripts)
         transcriptRoots = roots
         Task { if await store.setRoots(roots) { await refreshTranscripts() } }
         guard found.install != folders else { return }
         folders = found.install
-        hook = HookSet(folders: found.install, dataDir: Paths.dataDir)
+        hook = HookSet(folders: found.install, dataDir: places.dataDir, home: places.home)
         readHookStatus()
     }
 
@@ -321,20 +320,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func sampleMac(full: Bool) async {
         let s = await sampler.sample(full: full, readHealth: BatteryHealthReader.mayRead(tab: tab))
         mac = s
-        // the hog is timed by the clock, so the rule holds at the 2 s and the 10 s cadence alike
-        if let h = s.hogPid {
-            if h != hogPid { hogPid = h; hogSince = Date() }
-        } else {
-            hogPid = nil; hogSince = nil
-        }
+        (hogPid, hogSince) = Self.hogStep(pid: hogPid, since: hogSince, hog: s.hogPid, now: Date())
         render()
     }
 
-    var warning: Bool {
-        guard let m = mac else { return false }
-        let hog = hogSince.map { Date().timeIntervalSince($0) >= Rules.hogSustained } ?? false
-        return m.pressureLevel >= Rules.pressureWarn || hog
-    }
+    var warning: Bool { Self.warns(mac: mac, hogSince: hogSince, now: Date()) }
 
     // MARK: keep awake
 
@@ -348,10 +338,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let held = awake.map { Self.assertionName($0) }
         if awakeAssertion != nil, held == Self.assertionName(next) { awake = next; return }
         releaseAwake()
-        var id = IOPMAssertionID(0)
-        let r = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                            Self.assertionName(next) as CFString, &id)
-        if r == kIOReturnSuccess { awakeAssertion = id; awake = next }
+        if let id = seams.awake.make(Self.assertionName(next)) { awakeAssertion = id; awake = next }
     }
 
     static func assertionName(_ a: KeepAwake) -> String {
@@ -362,7 +349,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func releaseAwake() {
-        if let id = awakeAssertion { IOPMAssertionRelease(id); awakeAssertion = nil }
+        if let id = awakeAssertion { seams.awake.release(id); awakeAssertion = nil }
         awake = nil
     }
 
@@ -370,7 +357,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     /// The truth is the system: the user can remove the item in System Settings, General, Login Items at any time,
     /// so nothing of it is stored and the status is read again whenever the row is shown.
-    static func loginStatus() -> LoginItem { ScreenBuilder.loginItem(SMAppService.mainApp.status) }
+    static func loginStatus(_ service: any LoginService = SMAppService.mainApp) -> LoginItem { ScreenBuilder.loginItem(service.status) }
 
     /// register() on, unregister() off, through the system's login item service. Returns the error as the row says it.
     static func setLogin(on: Bool) -> (message: String, fault: Fault)? {
@@ -384,10 +371,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     /// The row's click: while the system waits for the user's OK, it opens Login Items; otherwise it flips the system's state.
     func clickLogin() {
-        let failed = LoginSwitch.click(SMAppService.mainApp) { SMAppService.openSystemSettingsLoginItems() }
+        let failed = LoginSwitch.click(seams.login) { seams.openLoginItems() }
         loginError = failed.map { "Could not turn it \($0.on ? "on" : "off"): " + $0.error.localizedDescription }
         faults.login = failed.map { ReportFaults.login(on: $0.on, $0.error) }
-        login = Self.loginStatus()
+        login = Self.loginStatus(seams.login)
     }
 
     // MARK: nudges
@@ -422,14 +409,14 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         i.sessionNames = sessionNames
         i.removeScriptError = removeScriptError
         i.reportCopied = reportCopied
-        i.transcriptFolders = ScreenBuilder.folderNames(TranscriptLocator.unique(transcriptRoots))
+        i.transcriptFolders = ScreenBuilder.folderNames(TranscriptLocator.unique(transcriptRoots), home: places.home)
         // looked up in Launch Services only while Settings shows, where the row is
-        if i.restoreSessions, tab == 2 { i.reopenApp = ReopenApp.current }
+        if i.restoreSessions, tab == 2 { i.reopenApp = ReopenApp.current(found: seams.installed) }
         return i
     }
 
     func render() {
-        if popover.isShown, tab == 2 { login = Self.loginStatus() }
+        if panelShown, tab == 2 { login = Self.loginStatus(seams.login) }
         let i = input
         let st = ScreenBuilder.item(i)
         if st != lastItem {
@@ -437,12 +424,14 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             // VoiceOver names the app first, then the figures; on macOS 27 it read the image and not the button's label,
             // so the image, the button's title and its label all say the same (0.1.19, his VoiceOver check)
             let said = "tokenpanda, " + st.label
-            let image = ItemImage.make(st)
-            image.accessibilityDescription = said
-            item.button?.image = image
-            item.button?.alphaValue = st.stale ? 0.5 : 1
-            item.button?.setAccessibilityLabel(said)
-            item.button?.setAccessibilityTitle(said)
+            if let button = item?.button {   // the item is made at launch before any render; a test has none
+                let image = ItemImage.make(st)
+                image.accessibilityDescription = said
+                button.image = image
+                button.alphaValue = st.stale ? 0.5 : 1
+                button.setAccessibilityLabel(said)
+                button.setAccessibilityTitle(said)
+            }
         }
         if popover.isShown {
             let screen = ScreenBuilder.screen(i)
@@ -525,7 +514,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 if Settings.bool(key) { notifier.requestIfNeeded(); recordSessions(now: Date()) }
                 else {
                     restore = nil; restoreSaved = []; restoreSavedAt = nil; launches = [:]; sessionWatch = SessionWatch()
-                    try? FileManager.default.removeItem(at: Paths.restoreFile)
+                    try? FileManager.default.removeItem(at: places.restoreFile)
                 }
             }
         case .install:
@@ -552,16 +541,16 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             }
             noteRemoveScript(hook.writeRemoveScriptError())
             readHookStatus()
-        case .quit: NSApp.terminate(nil)
+        case .quit: seams.terminate()
         case .pickReopenApp:
             showReopenAppMenu()
         case .copyReport:
             copyProblemReport()
         case .openNotificationSettings:
-            popover.performClose(nil)
+            closePanel()
             let id = Paths.bundleId
             if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") {
-                NSWorkspace.shared.open(url)
+                seams.openURL(url)
             }
         }
         render()
@@ -589,21 +578,15 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     @objc func togglePopover() {
         if popover.isShown { popover.performClose(nil); return }
         guard let button = item.button else { return }
-        login = Self.loginStatus()
-        if folderClock.due(now: Date(), force: true) { refreshFolders() }   // a settings folder made since the last look
-        // a settings.json made or changed since the last feed tick (every 5 s, slower when macOS naps the app) shows at
-        // this open, not one tick later (VM test 01.12.2026, A5: the line stayed old after the file was made)
-        if hook.stamp() != hookStamp { readHookStatus() }
-        repeatOfferIfDue()
-        notifier.refreshState { [weak self] in self?.render() }   // a change in System Settings shows at once
-        let screen = ScreenBuilder.screen(input)
-        lastScreen = screen
-        lineView.lines = Grammar.popover(screen)
-        popover.contentSize = fitPanel()
-        lineView.scroll(.zero)   // every open starts at the top, with the header and the tabs in view
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeFirstResponder(lineView)
-        startTimers(open: true)
+        panelOpens {
+            let screen = ScreenBuilder.screen(input)
+            lastScreen = screen
+            lineView.lines = Grammar.popover(screen)
+            popover.contentSize = fitPanel()
+            lineView.scroll(.zero)   // every open starts at the top, with the header and the tabs in view
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            popover.contentViewController?.view.window?.makeFirstResponder(lineView)
+        }
         Task { await sampleMac(full: true); await refreshTranscripts() }; macTabShown()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             guard let self else { return e }
@@ -612,20 +595,16 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func popoverDidClose(_ notification: Notification) {
-        lastScreen = nil
-        reportCopied = nil
-        lineView.panelClosed()
-        if let m = keyMonitor { NSEvent.removeMonitor(m); keyMonitor = nil }
-        startTimers(open: false)
+        panelCloses { if let m = keyMonitor { NSEvent.removeMonitor(m); keyMonitor = nil } }
     }
 
     func handleKey(_ e: NSEvent) -> Bool {
         if e.modifierFlags.contains(.command) {
-            if e.charactersIgnoringModifiers == "q" { NSApp.terminate(nil); return true }
+            if e.charactersIgnoringModifiers == "q" { seams.terminate(); return true }
             return false
         }
         switch e.keyCode {
-        case KeyCode.escape: popover.performClose(nil); return true
+        case KeyCode.escape: closePanel(); return true
         case KeyCode.tab:
             // Tab switches the tab and puts the focus on it, so the arrows go on from there
             panelTab.step(back: e.modifierFlags.contains(.shift)); render(); macTabShown()

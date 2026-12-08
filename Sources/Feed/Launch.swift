@@ -89,8 +89,10 @@ public struct LiveSession: Sendable, Equatable {
         return abs(a.timeIntervalSince(w)) < 2
     }
 
-    /// The sessions whose process is still running, from the sessions folder of each settings folder.
-    public static func read(settingsFolders: [URL]) -> [LiveSession] {
+    /// The sessions whose process is still running, from the sessions folder of each settings folder. running says
+    /// whether a session's process runs, given the file's time; the tests give a fixture's own answer (0.1.21).
+    public static func read(settingsFolders: [URL],
+                            running: (LiveSession, Date?) -> Bool = { $0.isRunning(fileWritten: $1) }) -> [LiveSession] {
         let fm = FileManager.default
         var out: [LiveSession] = []
         var seen = Set<Int32>()
@@ -102,7 +104,7 @@ public struct LiveSession: Sendable, Equatable {
                 let url = dir.appendingPathComponent(n)
                 let modified = (try? fm.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
                 guard let d = SafeFile.read(url, maxBytes: 64 * 1024 - 1),
-                      var s = parse(d), !seen.contains(s.pid), s.isRunning(fileWritten: modified) else { continue }
+                      var s = parse(d), !seen.contains(s.pid), running(s, modified) else { continue }
                 seen.insert(s.pid)
                 s.settingsFolder = f.path
                 out.append(s)
@@ -121,7 +123,8 @@ public struct LiveSessionCache: Sendable {
 
     public init() {}
 
-    public mutating func read(settingsFolders: [URL]) -> [LiveSession] {
+    public mutating func read(settingsFolders: [URL],
+                              running: (LiveSession, Date?) -> Bool = { $0.isRunning(fileWritten: $1) }) -> [LiveSession] {
         let fm = FileManager.default
         var out: [LiveSession] = []
         var seen = Set<Int32>()
@@ -149,7 +152,7 @@ public struct LiveSessionCache: Sendable {
                     session = SafeFile.read(url, maxBytes: 64 * 1024 - 1).flatMap(LiveSession.parse)
                 }
                 let modified = attrs?[.modificationDate] as? Date
-                guard var s = session, !seen.contains(s.pid), s.isRunning(fileWritten: modified) else { continue }
+                guard var s = session, !seen.contains(s.pid), running(s, modified) else { continue }
                 seen.insert(s.pid)
                 s.settingsFolder = f.path
                 out.append(s)

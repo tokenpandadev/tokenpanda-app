@@ -5,11 +5,27 @@ import Feed
 import Text
 import UI
 
+/// The store the settings live in: the app's own defaults domain in the app, a store in memory in the tests (0.1.21).
+/// The calls the app makes, as UserDefaults has them.
+@MainActor
+protocol SettingsStore: AnyObject {
+    func bool(forKey defaultName: String) -> Bool
+    func string(forKey defaultName: String) -> String?
+    func object(forKey defaultName: String) -> Any?
+    func double(forKey defaultName: String) -> Double
+    func set(_ value: Any?, forKey defaultName: String)
+    func removeObject(forKey defaultName: String)
+    func register(defaults registrationDictionary: [String: Any])
+}
+
+extension UserDefaults: SettingsStore {}
+
 /// The UserDefaults keys of the spec, section 10. Nothing else is stored in preferences.
 /// Open at login is not among them: its state is the system's, SMAppService.mainApp.status, read each time it is shown.
 @MainActor
 enum Settings {
-    static let defaults = UserDefaults.standard
+    /// The app keeps the standard domain; a test swaps in its own store and puts this one back.
+    static var defaults: any SettingsStore = UserDefaults.standard
     static let macFiguresInBar = "macFiguresInBar"
     static let nudges = "nudges"
     static let listPriceEquivalent = "listPriceEquivalent"
@@ -49,8 +65,4 @@ enum Paths {
     static var dataDir: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(bundleId, isDirectory: true)
     }
-    static var weeksFile: URL { dataDir.appendingPathComponent("weeks.json") }
-    static var restoreFile: URL { dataDir.appendingPathComponent("restore.json") }
-    /// The Reopen folders, under the data folder so the zap's trash takes a leftover with it (0.1.19, audit F-54).
-    static var reopenDir: URL { Reopen.baseFolder(dataDir: dataDir) }
 }

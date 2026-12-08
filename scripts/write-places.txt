@@ -32,9 +32,9 @@ c6d87d58e02e data folder: weeks.json
 c26f80bc83b9 temp folder: where Reopen.tempFolder() is decided (TMPDIR first)
 2b16811a56d2 temp folder: the system's, when TMPDIR is not set
 fffc8367ec7f temp folder (0.1.18 leftovers, at launch) or data folder reopen/: Reopen.removeLeftovers, deletes only tokenpanda-reopen-* folders directly in the folder it is given
-f5f529986d79 data folder: reopen/, deletes tokenpanda-reopen-* folders older than the age limit, at launch
-0c3a1fe9bd49 temp folder: deletes the tokenpanda-reopen-* folders 0.1.18 and earlier left there, older than the age limit, at launch
-eaa2c0c92695 data folder: restore.json when Reopen is switched off
+7f6c6123f085 data folder: reopen/, deletes tokenpanda-reopen-* folders older than the age limit, at launch
+32cb1b137ff3 temp folder: deletes the tokenpanda-reopen-* folders 0.1.18 and earlier left there, older than the age limit, at launch
+380704c6fff8 data folder: restore.json when Reopen is switched off
 8831552a641f data folder: sessions/ at launch, only while an entry is installed
 6a2bd5a1a8de data folder: reopen/, deletes old tokenpanda-reopen-* folders before a Reopen
 f8559668325e data folder: reopen/, mode 0700

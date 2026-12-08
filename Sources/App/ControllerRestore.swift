@@ -13,14 +13,11 @@ import UI
 extension Controller {
     // MARK: session restore
 
-    /// The time this Mac booted, from kern.boottime.
-    static func bootTime() -> Date? { ProcessTable.bootTime() }
-
     /// At launch: when the record was written before this boot, one notification offers the sessions that were open then.
     func offerRestore(now: Date) {
         guard Settings.bool(Settings.restoreSessions) else { return }
-        let record = RestoreRecord.load(from: Paths.restoreFile)
-        guard let boot = Self.bootTime(), let lost = record?.lost(bootTime: boot, now: now), !lost.isEmpty else { return }
+        let record = RestoreRecord.load(from: places.restoreFile)
+        guard let boot = seams.bootTime(), let lost = record?.lost(bootTime: boot, now: now), !lost.isEmpty else { return }
         pendingReopen = lost
         restoreOfferedAt = now
         restoreLog.info("restore: \(lost.count, privacy: .public) sessions were open before this boot")
@@ -29,11 +26,11 @@ extension Controller {
         Task { @MainActor in
             // right after login the notification centre may not show anything yet: wait a little, and for the network,
             // which Remote Control needs when the sessions start
-            try? await Task.sleep(for: .seconds(Rules.restoreSettle))
-            await Self.waitForNetwork(timeout: Rules.restoreNetworkWait)
+            try? await Task.sleep(for: .seconds(seams.waits.restoreSettle))
+            await Self.waitForNetwork(timeout: seams.waits.restoreNetwork, check: seams.hasNetwork)
             await notifier.authorize()
             restoreLog.info("restore: posting the offer")
-            let app = ReopenApp.current.title
+            let app = ReopenApp.current(found: seams.installed).title
             let o = (title: "\(n) Claude Code session\(n == 1 ? " was" : "s were") open before the restart",
                      body: "\(names). Reopen opens \(n == 1 ? "it" : "each") in \(app) as \(n == 1 ? "it was" : "they were") started."
                         + (ReopenNotice.offerNote(lost).map { " " + $0 } ?? ""),
@@ -54,9 +51,9 @@ extension Controller {
 
     /// A click on the restore or end notification itself: the panel opens, nothing starts (only Reopen starts sessions).
     func openPanelFromNotification() {
-        NSApp.activate()
+        seams.activate()
         _ = offerRepeat.panelOpened(pending: true)   // the notice was just seen and clicked: no repeat of it now
-        if !popover.isShown { togglePopover() }
+        if !panelShown { openPanel() }
     }
 
     /// Whether an interface other than loopback is up, running and has an address, read with getifaddrs.
@@ -68,32 +65,50 @@ extension Controller {
         for p in sequence(first: first, next: { $0.pointee.ifa_next }) {
             let flags = Int32(p.pointee.ifa_flags)
             guard flags & IFF_UP != 0, flags & IFF_RUNNING != 0, flags & IFF_LOOPBACK == 0, let addr = p.pointee.ifa_addr else { continue }
-            let family = Int32(addr.pointee.sa_family)
-            if family == AF_INET {
-                // a self assigned address (169.254.x.x) means no network answered
-                let v4 = addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) }
-                if v4 >> 16 != 0xA9FE { return true }
-                continue
-            }
-            if family == AF_INET6 {
-                // a link local address (fe80::) alone does not reach anything
-                let v6 = addr.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee.sin6_addr }
-                if !(v6.__u6_addr.__u6_addr8.0 == 0xfe && v6.__u6_addr.__u6_addr8.1 & 0xc0 == 0x80) { return true }
-            }
+            if isNetwork(flags: flags, address: address(addr)) { return true }
         }
         return false
     }
 
+    /// One interface's address as the network rule reads it.
+    enum InterfaceAddress: Equatable {
+        case v4(UInt32)          // the address, host order
+        case v6(UInt8, UInt8)    // its first two bytes
+        case other
+    }
+
+    static func address(_ addr: UnsafeMutablePointer<sockaddr>) -> InterfaceAddress {
+        switch Int32(addr.pointee.sa_family) {
+        case AF_INET:
+            return .v4(addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) })
+        case AF_INET6:
+            let v6 = addr.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee.sin6_addr }
+            return .v6(v6.__u6_addr.__u6_addr8.0, v6.__u6_addr.__u6_addr8.1)
+        default:
+            return .other
+        }
+    }
+
+    /// Whether one interface reaches a network: up, running and not loopback, with an address that is not self assigned.
+    nonisolated static func isNetwork(flags: Int32, address: InterfaceAddress?) -> Bool {
+        guard flags & IFF_UP != 0, flags & IFF_RUNNING != 0, flags & IFF_LOOPBACK == 0, let address else { return false }
+        switch address {
+        case .v4(let a): return a >> 16 != 0xA9FE   // a self assigned address (169.254.x.x) means no network answered
+        case .v6(let b0, let b1): return !(b0 == 0xfe && b1 & 0xc0 == 0x80)   // a link local address (fe80::) alone reaches nothing
+        case .other: return false
+        }
+    }
+
     /// Returns once the Mac has a network address, checked every 2 s, or after the timeout.
-    static func waitForNetwork(timeout: TimeInterval) async {
+    static func waitForNetwork(timeout: TimeInterval, check: () -> Bool) async {
         let end = Date().addingTimeInterval(timeout)
-        while !hasNetworkAddress(), Date() < end { try? await Task.sleep(for: .seconds(2)) }
+        while !check(), Date() < end { try? await Task.sleep(for: .seconds(2)) }
     }
 
     /// Each scan while the setting is on: the open sessions go into the record, written only when the set of ids changes.
     func recordSessions(now: Date, live given: [LiveSession]? = nil) {
         guard Settings.bool(Settings.restoreSessions) else { return }
-        let live = given ?? liveSessions.read(settingsFolders: folders)
+        let live = given ?? liveSessions.read(settingsFolders: folders, running: seams.sessionRuns)
         // the launches of the last scan: a session that is gone now drops out of readLaunches, its options stay here for watchEnds
         let before = launches
         readLaunches(live)
@@ -107,7 +122,7 @@ extension Controller {
         let key = r.saveKey
         if !RestoreRecord.holdForOffer(pending: !pendingReopen.isEmpty, offeredAt: restoreOfferedAt, now: now),
            RestoreRecord.shouldSave(key: key, savedKey: restoreSaved, lastScan: r.lastScan, savedScan: restoreSavedAt) {
-            restoreSaved = key; restoreSavedAt = r.lastScan; r.save(to: Paths.restoreFile)
+            restoreSaved = key; restoreSavedAt = r.lastScan; r.save(to: places.restoreFile)
         }
         watchEnds(live, now: now, launchesBefore: before)
     }
@@ -119,7 +134,7 @@ extension Controller {
         for s in live {
             var options = launches[s.pid]?.launch.options
             if launches[s.pid]?.id != s.sessionId || options == nil {
-                let read = ProcessTable.arguments(of: s.pid).flatMap { LaunchOptions.keptNoting(fromArguments: $0) }
+                let read = seams.arguments(s.pid).flatMap { LaunchOptions.keptNoting(fromArguments: $0) }
                 options = read?.options
                 // an inline JSON value can hold a key or a token: never kept, only its option's name is logged
                 if let d = read?.dropped, !d.isEmpty {
@@ -133,7 +148,7 @@ extension Controller {
 
     /// A session that ended while its window stays open gets one notification with its name and a Reopen button.
     func watchEnds(_ live: [LiveSession], now: Date, launchesBefore: [Int32: (id: String, launch: RestoreRecord.Launch)] = [:]) {
-        let gone = sessionWatch.apply(live) { ProcessTable.parent(of: $0) }
+        let gone = sessionWatch.apply(live) { seams.parent($0) }
         for w in gone {
             guard let parent = w.parent else { continue }
             let entry = restore?.entries.first { $0.id == w.sessionId }
@@ -148,15 +163,14 @@ extension Controller {
             if let n = w.name { e.name = n }
             Task { @MainActor in
                 // a closed window takes its shell with it a moment later; a shutdown closes them all
-                try? await Task.sleep(for: .seconds(Rules.endedSettle))
-                guard ProcessTable.isRunning(parent),
-                      !LiveSession.read(settingsFolders: folders).contains(where: { $0.sessionId == e.id }) else { return }
+                try? await Task.sleep(for: .seconds(seams.waits.endedSettle))
+                guard seams.isRunning(parent), !liveNow().contains(where: { $0.sessionId == e.id }) else { return }
                 let id = "ended-\(e.id)-\(Int(now.timeIntervalSince1970))"
                 endedEntries[id] = e
                 restoreLog.info("restore: a session ended while its window stays open")
                 let at = now.formatted(date: .omitted, time: .shortened)
                 // the app the window is in, found from the shell's parents: it need not be the one Reopen opens in
-                let window = ReopenApp.windowApp(of: parent).map { "Its \($0.title) window" } ?? "Its window"
+                let window = seams.windowApp(parent).map { "Its \($0.title) window" } ?? "Its window"
                 notifier.postAsking(title: "\(e.label) ended", body: ReopenNotice.endedBody(at: at, window: window, options: e.options),
                                     id: id, category: Notifier.endedCategory)
             }
@@ -166,7 +180,7 @@ extension Controller {
     /// Reopen on an end notification: that one session, as it was started.
     func reopenEnded(_ notificationId: String) {
         guard let e = endedEntries.removeValue(forKey: notificationId) else { return }
-        guard !LiveSession.read(settingsFolders: folders).contains(where: { $0.sessionId == e.id }) else { return }
+        guard !liveNow().contains(where: { $0.sessionId == e.id }) else { return }
         openSessions([e])
     }
 
@@ -176,7 +190,7 @@ extension Controller {
     /// go after ten minutes and stubs after 30 days, at the next Reopen or launch, and all by the zap with the data folder.
     func reopen() {
         // a session already open again, from a terminal window or an earlier click, is not opened a second time
-        let pick = RestoreRecord.toReopen(pendingReopen, live: LiveSession.read(settingsFolders: folders),
+        let pick = RestoreRecord.toReopen(pendingReopen, live: liveNow(),
                                           feeding: feedState.sessions.map(\.snapshot.sessionId))
         let entries = pick.entries
         pendingReopen = []
@@ -190,7 +204,7 @@ extension Controller {
     /// A session it cannot write a script for is logged with its code, and one notification says how many were skipped
     /// and why, also when others opened.
     func openSessions(_ entries: [RestoreRecord.Entry]) {
-        let done = ReopenWrite.write(entries, into: Paths.reopenDir, now: Date())
+        let done = ReopenWrite.write(entries, into: places.reopenDir, now: Date(), home: places.home)
         for s in done.skipped { restoreLog.error("reopen: skipped a session: \(s.code.rawValue, privacy: .public)") }
         if !done.skipped.isEmpty {
             restoreLog.error("reopen: \(done.skipped.count, privacy: .public) of \(entries.count, privacy: .public) sessions skipped (\(done.counts, privacy: .public))")
@@ -203,8 +217,8 @@ extension Controller {
         restoreLog.info("reopen: \(files.count, privacy: .public) start scripts written")
         Task { @MainActor in
             // Remote Control connects once, when a session starts, so the sessions wait for the network; without one they still open
-            await Self.waitForNetwork(timeout: Rules.restoreNetworkWait)
-            await ReopenApp.open(files)
+            await Self.waitForNetwork(timeout: seams.waits.restoreNetwork, check: seams.hasNetwork)
+            await seams.openReopen(files)
         }
     }
 }

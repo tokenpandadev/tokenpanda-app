@@ -25,7 +25,7 @@ extension Controller {
     /// write the report: clearContents then writeObjects, the standard AppKit pattern. If the write is refused after the
     /// clear, the old clipboard is gone; that failure is very rare, and it is said as "could not copy".
     func copyProblemReport() {
-        let ok = ReportClipboard.write(problemReport().text, to: .general)
+        let ok = seams.copyReport(problemReport().text)
         reportCopied = ok
         // After the render that follows the click: the rebuilt lines make VoiceOver read the button again, which cut an
         // announcement posted at once (heard on a real Mac, 09.11.2026). Posted on the panel's window, which outlives the lines.
@@ -33,8 +33,7 @@ extension Controller {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             guard let self else { return }
             let element: Any = self.lineView.window ?? self.lineView
-            NSAccessibility.post(element: element, notification: .announcementRequested,
-                                 userInfo: [.announcement: said, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+            self.seams.announce(element, said)
         }
     }
 
@@ -56,7 +55,7 @@ extension Controller {
                              openAtLogin: login, macInBar: Settings.bool(Settings.macFiguresInBar), nudges: Settings.bool(Settings.nudges),
                              listPrice: Settings.bool(Settings.listPriceEquivalent), keepAwake: Settings.bool(Settings.keepAwake),
                              keepAwakeWhileOpen: Settings.bool(Settings.keepAwakeWhileOpen), restoreSessions: Settings.bool(Settings.restoreSessions),
-                             reopenApp: ReopenApp.current, folders: folders, lastData: feedState.lastWriteAt ?? feedState.limits?.asOf,
+                             reopenApp: ReopenApp.current(found: seams.installed), folders: folders, lastData: feedState.lastWriteAt ?? feedState.limits?.asOf,
                              sessions: feedState.sessions.count, faults: shownFaults(),
                              userNames: [NSUserName(), NSFullUserName()])
     }
