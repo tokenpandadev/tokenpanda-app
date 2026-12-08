@@ -20,8 +20,8 @@ struct QualityFixTests {
     }
 
     static func record(_ offset: TimeInterval) -> UsageRecord {
-        UsageRecord(timestamp: now.addingTimeInterval(offset), model: "claude-fable-5-1", project: "p", session: "s", isAgent: false,
-                    usage: Usage(input: 1, output: 0, cacheRead: 0, cacheWrite: 0))
+        UsageRecord(timestamp: now.addingTimeInterval(offset), model: "claude-fable-5-1", project: "p", session: "s",
+                    isAgent: false, usage: Usage(input: 1, output: 0, cacheRead: 0, cacheWrite: 0))
     }
 
     /// 25.42 (a): the window edges come from the earliest record whatever the order, the first record of a window
@@ -51,8 +51,9 @@ struct QualityFixTests {
 
     /// 25.42 (c): a folder name met three times is numbered from its second sight, each kind on its own count.
     @Test func aFolderNameMetAgainIsNumbered() {
-        #expect(ProblemReport.folderNames(["~/.claude", "~/.claude/", "~/.claude-a", "~/.claude", "/x", "~/.claude-b", "/y"])
-                == ["~/.claude", "~/.claude 2", "~/.claude-(name)", "~/.claude 3", "other folder", "~/.claude-(name) 2", "other folder 2"])
+        let names = ["~/.claude", "~/.claude/", "~/.claude-a", "~/.claude", "/x", "~/.claude-b", "/y"]
+        #expect(ProblemReport.folderNames(names) == ["~/.claude", "~/.claude 2", "~/.claude-(name)", "~/.claude 3",
+                                                     "other folder", "~/.claude-(name) 2", "other folder 2"])
         #expect(ProblemReport.folderNames([]) == [])
     }
 

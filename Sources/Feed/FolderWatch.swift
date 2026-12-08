@@ -41,7 +41,8 @@ public final class FolderWatch: @unchecked Sendable {
 
     public func stop() { queue.async { self.active = false; self.generation += 1; self.source?.cancel(); self.source = nil } }
 
-    // periphery:ignore - the app never reads it; the tests prove with it that the watch comes back after the folder is deleted
+    // periphery:ignore - the app never reads it; the tests prove with it that the watch comes back after the folder is
+    // deleted
     /// Whether a watch is on, and how many times it was made again, read on the queue (for the tests).
     public var state: (watching: Bool, restarts: Int) { queue.sync { (source != nil, restarts) } }
 

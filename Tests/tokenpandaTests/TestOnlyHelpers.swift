@@ -10,12 +10,14 @@ import AppKit
 
 extension LaunchOptions {
     /// The options to start the reopened session with, from the process arguments (argv[0] first). Nil when the session
-    /// cannot be reopened from them, or when argv[0] is not claude. The app calls keptNoting, which also names what it left out.
+    /// cannot be reopened from them, or when argv[0] is not claude. The app calls keptNoting, which also names what it
+    /// left out.
     static func kept(fromArguments argv: [String]) -> [String]? { keptNoting(fromArguments: argv)?.options }
 }
 
 extension ConfigFolders {
-    /// Every folder with transcripts to count: the install targets and ~/.config/claude or the CLAUDE_CONFIG_DIR folder when
+    /// Every folder with transcripts to count: the install targets and ~/.config/claude or the CLAUDE_CONFIG_DIR folder
+    /// when
     /// it holds only a projects folder. The app takes both lists from one listing (scan).
     static func transcriptFolders(home: URL, environment: [String: String]) -> [URL] {
         folders(home: home, environment: environment, projectsCount: true)

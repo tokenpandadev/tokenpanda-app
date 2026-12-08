@@ -43,7 +43,8 @@ struct RawCacheCreation: Decodable {
 }
 
 public enum TranscriptParser {
-    // nonisolated(unsafe): ISO8601DateFormatter is not marked Sendable; both are set up once here and then only read by date(from:)
+    // nonisolated(unsafe): ISO8601DateFormatter is not marked Sendable; both are set up once here and then only read by
+    // date(from:)
     nonisolated(unsafe) static let iso: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
     }()
