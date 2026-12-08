@@ -53,9 +53,8 @@ public struct PriceRow: Sendable, Equatable {
     }
 }
 
+/// The list prices, read on 2026-10-13 from platform.claude.com/docs/en/about-claude/pricing.
 public enum PriceTable {
-    public static let readDate = "2026-10-13"
-    public static let source = "platform.claude.com/docs/en/about-claude/pricing"
 
     public static let rows: [PriceRow] = [
         PriceRow(name: "Fable 5.1", idPrefix: "claude-fable-5-1", input: 10, cacheWrite5m: 12.5, cacheWrite1h: 20, cacheRead: 0.25, output: 50, idVerified: true),

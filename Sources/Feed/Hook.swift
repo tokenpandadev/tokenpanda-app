@@ -759,13 +759,6 @@ public enum ConfigFolders {
         folders(home: home, environment: environment, projectsCount: false)
     }
 
-    /// Every folder with transcripts to count: the install targets and ~/.config/claude or the CLAUDE_CONFIG_DIR folder when
-    /// it holds only a projects folder. For the tests; the app takes both lists from one listing (scan).
-    static func transcriptFolders(home: URL = FileManager.default.homeDirectoryForCurrentUser,
-                                  environment: [String: String] = ProcessInfo.processInfo.environment) -> [URL] {
-        folders(home: home, environment: environment, projectsCount: true)
-    }
-
     /// CLAUDE_CONFIG_DIR as one path, as Claude Code reads it, a leading ~ expanded: a comma is part of the name (until
     /// 0.1.18 the value was split at commas, audit F-66). nil when unset or blank.
     public static func environmentFolder(_ environment: [String: String]) -> URL? {

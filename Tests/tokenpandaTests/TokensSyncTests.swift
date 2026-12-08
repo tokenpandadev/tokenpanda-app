@@ -33,7 +33,6 @@ struct TokensSyncTests {
         #expect(Set(DesignTokens.lightByName.keys) == Set(Self.app.keys))
         for (name, value) in Self.app { #expect(DesignTokens.lightByName[name] == Tokens.light(value), "light \(name)") }
         #expect(DesignTokens.Light.tint == Tokens.tintLight)
-        #expect(DesignTokens.Light.stage == Tokens.stageLight)
         // every entry of the light table is the partner of a token in the system, and every token but the tint has one
         let darkHexes = Set(DesignTokens.darkByName.values.map(Self.hex))
         for key in Tokens.lightTable.keys { #expect(darkHexes.contains(key), "light table entry \(String(key, radix: 16)) has no token") }
@@ -51,7 +50,7 @@ struct TokensSyncTests {
         let names = rx.matches(in: src, range: NSRange(src.startIndex..., in: src)).compactMap { Range($0.range(at: 1), in: src).map { String(src[$0]) } }
         #expect(names.count >= Self.app.count)
         for n in names {
-            // tintLight and stageLight are the light mode of tint and stage
+            // tintLight is the light mode of tint
             let base = n.hasSuffix("Light") ? String(n.dropLast(5)) : n
             #expect(DesignTokens.darkByName[base] != nil, "Tokens.\(n) is not in design/system/tokens.json")
         }

@@ -5,10 +5,7 @@
 import AppKit
 import os
 import Text
-import Pace
 import Feed
-import Transcripts
-import UI
 
 extension Controller {
     // MARK: session restore

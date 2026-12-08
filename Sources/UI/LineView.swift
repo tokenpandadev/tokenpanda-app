@@ -482,9 +482,6 @@ public final class LineView: NSView {
         return super.accessibilityHitTest(point)
     }
 
-    /// The element under a point in the view's own coordinates, for the tests.
-    func element(atViewPoint p: NSPoint) -> PanelElement? { hitList.first { $0.rect.contains(p) } }
-
     public override var accessibilityFocusedUIElement: Any? {
         focusedElement ?? super.accessibilityFocusedUIElement
     }
@@ -603,7 +600,7 @@ public final class LineView: NSView {
             for p in line.pieces {
                 let w = CGFloat(p.cells) * cellWidth
                 if let bar = p.bar {
-                    drawBar(bar, x: x, y: y, ctx: ctx)
+                    drawBar(bar, x: x, y: y)
                 } else if LineView.isRule(p.text) {
                     drawRule(x: x, y: y, cells: p.cells, color: p.style.fg)
                 } else {
@@ -665,7 +662,7 @@ public final class LineView: NSView {
     /// eighth blocks and the notch halves are drawn as the parts of the cell their glyphs cover, at the full block's top
     /// and bottom, so the last cell of a fill has no step and the joins inside a fill no hairline (0.1.19; the glyphs of
     /// the last cell sat one device pixel short, and a coral run met the accent on a fractional point).
-    func drawBar(_ bar: BarRender, x: CGFloat, y: CGFloat, ctx: CGContext) {
+    func drawBar(_ bar: BarRender, x: CGFloat, y: CGFloat) {
         let top = snap(y + barTop), bottom = snap(y + barTop + barHeight)
         func fill(_ a: CGFloat, _ b: CGFloat) {
             let l = snap(a), r = snap(b)

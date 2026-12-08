@@ -77,7 +77,6 @@ struct PricesTests {
     }
 
     @Test func tableIsDated() {
-        #expect(PriceTable.readDate == "2026-10-13")
         #expect(PriceTable.rows.count == 8)
         #expect(PriceTable.rows.filter { !$0.idVerified }.count == 4)
     }

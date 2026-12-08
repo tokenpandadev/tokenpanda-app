@@ -28,26 +28,26 @@ extension AppSuite {
                 await rig.until { rig.notifier.posts.count == 1 }
                 #expect(rig.notifier.posts == [FakeNotifier.Post(title: offer.title, body: offer.body, id: offer.id, category: nil)])
                 #expect(offer.title == "Weekly at 85%")
-                #expect(Settings.nudged(Settings.nudgedWeeklyWindow) == offer.window)
+                #expect(Settings.nudged(NudgeRules.weeklyKey) == offer.window)
                 c.checkNudges(now: now)   // a second check posts nothing
                 await rig.settle()
                 #expect(rig.notifier.posts.count == 1)
                 // Nudges off, or a notifier that may not read now: nothing posted, nothing marked
-                Settings.setNudged(Settings.nudgedWeeklyWindow, nil)
+                Settings.setNudged(NudgeRules.weeklyKey, nil)
                 rig.store.values[Settings.nudges] = false
                 c.checkNudges(now: now)
                 rig.store.values[Settings.nudges] = true
                 rig.notifier.mayReadNow = false
                 c.checkNudges(now: now)
                 await rig.settle()
-                #expect(rig.notifier.posts.count == 1 && Settings.nudged(Settings.nudgedWeeklyWindow) == nil)
+                #expect(rig.notifier.posts.count == 1 && Settings.nudged(NudgeRules.weeklyKey) == nil)
                 // a refused delivery takes the mark back
                 rig.notifier.mayReadNow = true
                 rig.notifier.delivers = false
                 c.checkNudges(now: now)
                 await rig.until { rig.notifier.calls.contains("deliver") }
                 await rig.settle()
-                #expect(Settings.nudged(Settings.nudgedWeeklyWindow) == nil)
+                #expect(Settings.nudged(NudgeRules.weeklyKey) == nil)
                 // Nudges turned off while the permission prompt is up
                 rig.notifier.delivers = true
                 rig.notifier.calls = []
@@ -56,7 +56,7 @@ extension AppSuite {
                 await rig.until { rig.notifier.calls.contains("authorize") }
                 await rig.settle()
                 #expect(!rig.notifier.calls.contains("deliver"))
-                #expect(rig.notifier.posts.count == 1 && Settings.nudged(Settings.nudgedWeeklyWindow) == nil)
+                #expect(rig.notifier.posts.count == 1 && Settings.nudged(NudgeRules.weeklyKey) == nil)
             }
         }
 

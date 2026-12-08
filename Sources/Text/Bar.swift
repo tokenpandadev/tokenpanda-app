@@ -25,7 +25,6 @@ public enum Bar {
         public var fullCells: Int
         public var eighths: Int   // 0 to 8; 8 means the last cell is a full block too
         public init(fullCells: Int, eighths: Int) { self.fullCells = fullCells; self.eighths = eighths }
-        public var cellsDrawn: Int { fullCells + (eighths > 0 ? 1 : 0) }
     }
 
     /// f = U / 100 * N, full cells floor(f), then round((f - floor(f)) * 8) eighths.

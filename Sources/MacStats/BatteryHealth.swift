@@ -98,6 +98,7 @@ final class RunningTools: @unchecked Sendable {
     private let lock = NSLock()
     private var processes: [ObjectIdentifier: Process] = [:]
     private var quitting = false
+    // periphery:ignore - the app never reads it; the tests prove with it that no tool is left running after a read
     var count: Int { lock.withLock { processes.count } }
     var stopping: Bool { lock.withLock { quitting } }
     /// false once a quit has begun: the caller stops its tool itself.

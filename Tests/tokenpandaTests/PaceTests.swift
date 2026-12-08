@@ -180,7 +180,7 @@ struct PaceTests {
 
     @Test func nudgeBody() throws {
         let r = try #require(PaceModel.reading(used: 80, start: d(2026, 10, 11, 18, 0), reset: d(2026, 10, 18, 18, 0), now: d(2026, 10, 16, 14, 0), timeZone: tz))
-        #expect(PaceModel.nudgeBody(r, timeZone: tz).hasPrefix("2 days 4 h to the reset. At this pace the limit lands "))
+        #expect(PaceModel.nudgeBody(r).hasPrefix("2 days 4 h to the reset. At this pace the limit lands "))
     }
 
     @Test func countdownForms() {

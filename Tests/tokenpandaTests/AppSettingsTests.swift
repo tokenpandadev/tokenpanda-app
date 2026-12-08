@@ -91,7 +91,7 @@ extension AppSuite {
         @Test func theSettingsKeysKeepTheirNames() {
             let keys = [Settings.macFiguresInBar, Settings.nudges, Settings.listPriceEquivalent, Settings.keepAwake, Settings.keepAwakeWhileOpen,
                         Settings.restoreSessions, Settings.reopenApp, Settings.hookPreviousCommand, Settings.hookPreviousRefresh,
-                        Settings.nudgedWeeklyWindow, Settings.nudgedFiveHourWindow, Controller.hiddenHintKey]
+                        NudgeRules.weeklyKey, NudgeRules.fiveHourKey, Controller.hiddenHintKey]
             #expect(keys == ["macFiguresInBar", "nudges", "listPriceEquivalent", "keepAwake", "keepAwakeWhileOpen", "restoreSessions", "reopenApp",
                              "hookPreviousCommand", "hookPreviousRefresh", "nudgedWeeklyWindow", "nudgedFiveHourWindow", "hiddenItemHintShown"])
         }
@@ -123,7 +123,7 @@ extension AppSuite {
 
         @Test func aNudgeMarkReadsNilUntilSetAndGoesWhenTakenBack() async throws {
             try await Rig.with { rig in
-                let key = Settings.nudgedWeeklyWindow
+                let key = NudgeRules.weeklyKey
                 #expect(Settings.nudged(key) == nil)
                 Settings.setNudged(key, 0)
                 #expect(Settings.nudged(key) == 0)

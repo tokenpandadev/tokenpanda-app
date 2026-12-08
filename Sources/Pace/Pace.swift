@@ -133,7 +133,7 @@ public enum PaceModel {
     }
 
     /// The body of the weekly nudge: the countdown as days and hours, then the projection sentence.
-    public static func nudgeBody(_ r: PaceReading, timeZone: TimeZone = .current) -> String {
+    public static func nudgeBody(_ r: PaceReading) -> String {
         let d = Int((r.remainingHours / 24).rounded(.down))
         let h = Int(r.remainingHours.truncatingRemainder(dividingBy: 24).rounded(.down))
         let lead = d > 0 ? "\(d) day\(d == 1 ? "" : "s") \(h) h to the reset." : "\(h) h to the reset."

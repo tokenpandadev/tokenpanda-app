@@ -1,9 +1,7 @@
 // SPDX-FileCopyrightText: 2026 tokenpanda
 // SPDX-License-Identifier: MIT
 import Foundation
-import Feed
 import Text
-import UI
 
 /// The store the settings live in: the app's own defaults domain in the app, a store in memory in the tests (0.1.21).
 /// The calls the app makes, as UserDefaults has them.
@@ -35,8 +33,6 @@ enum Settings {
     static let reopenApp = TerminalApp.settingKey               // "reopenApp": terminal, iterm or ghostty
     static let hookPreviousCommand = "hookPreviousCommand"
     static let hookPreviousRefresh = "hookPreviousRefresh"   // the user's refreshInterval Install lowered, for Remove without the backup
-    static let nudgedWeeklyWindow = NudgeRules.weeklyKey       // "nudgedWeeklyWindow", as every version wrote it
-    static let nudgedFiveHourWindow = NudgeRules.fiveHourKey   // "nudgedFiveHourWindow"
 
     /// The fallback keys per settings folder: the old names for ~/.claude, a suffix for every other folder.
     static func previousCommandKey(_ id: String?) -> String { id.map { hookPreviousCommand + "." + $0 } ?? hookPreviousCommand }

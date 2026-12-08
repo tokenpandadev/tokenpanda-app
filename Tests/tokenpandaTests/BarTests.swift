@@ -13,7 +13,6 @@ struct BarTests {
         let f = Bar.fill(width: 36, used: 61)
         #expect(f.fullCells == 21)
         #expect(f.eighths == 8)          // 0.96 of a cell rounds to a full block
-        #expect(f.cellsDrawn == 22)
         let g = Bar.glyphs(width: 36, used: 61)
         #expect(g.count == 36)
         #expect(String(g.prefix(22)) == String(repeating: "\u{2588}", count: 22))

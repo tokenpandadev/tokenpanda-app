@@ -116,7 +116,6 @@ public enum Tokens {
 /// each one is swapped for its light partner here, so one table holds the whole light palette. Alpha is kept.
 extension Tokens {
     public static let tintLight = DesignTokens.Light.tint
-    public static let stageLight = DesignTokens.Light.stage // the light draft's ground behind the glass, for snapshots only
 
     /// Each dark token's hex to its light partner's hex, from the two palettes of DesignTokens. The tint is left out:
     /// it shares its hex with inkOnBold, so light() swaps it by itself.

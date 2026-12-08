@@ -267,11 +267,6 @@ public enum LaunchOptions {
     static let notResumable: Set<String> = ["-p", "--print", "--no-session-persistence", "--cloud", "--teleport", "--environment",
                                             "-h", "--help", "-v", "--version"]
 
-    /// The options to start the reopened session with, from the process arguments (argv[0] first). Nil when the session
-    /// cannot be reopened from them, or when argv[0] is not claude. An option whose value is inline JSON is left out. For
-    /// the tests; the app calls keptNoting, which also names what it left out.
-    static func kept(fromArguments argv: [String]) -> [String]? { keptNoting(fromArguments: argv)?.options }
-
     /// A value given as JSON text rather than as a path: --settings '{"apiKeyHelper": ...}' or --mcp-config '{"mcpServers":
     /// ...}' can carry a key or a token, and restore.json and the Reopen scripts would keep it in plain text (audit F-51).
     public static func isInlineJSON(_ value: String) -> Bool {

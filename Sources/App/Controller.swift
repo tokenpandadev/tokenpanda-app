@@ -5,7 +5,6 @@ import IOKit.pwr_mgt
 import os
 import ServiceManagement
 import Text
-import Pace
 import Feed
 import Transcripts
 import MacStats
