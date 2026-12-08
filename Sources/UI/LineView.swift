@@ -240,7 +240,7 @@ public final class LineView: NSView {
         // the focus follows its control through a render; a control that went keeps the place in the order
         if let k = focusKey {
             if let i = controls.firstIndex(where: { $0.key == k }) { focus = i }
-            else if let f = focus, !controls.isEmpty { focus = min(f, controls.count - 1); focusKey = controls[focus!].key }
+            else if let f = focus, !controls.isEmpty { let i = min(f, controls.count - 1); focus = i; focusKey = controls[i].key }
             else { focus = nil; focusKey = nil }
         }
         rebuildAccessibility()

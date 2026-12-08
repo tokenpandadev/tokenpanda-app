@@ -74,15 +74,15 @@ public enum Aggregator {
         var oldest7: Date?, oldest30: Date?, ahead: Date?
         for r in records {
             let t = r.timestamp
-            if t > now { if ahead == nil || t < ahead! { ahead = t }; continue }
+            if t > now { ahead = min(ahead ?? t, t); continue }
             guard t >= d30 else { continue }
             let n = r.usage.total
             month = month.saturatingAdd(n)
-            if oldest30 == nil || t < oldest30! { oldest30 = t }
+            oldest30 = min(oldest30 ?? t, t)
             guard t >= d7 else { continue }
             total7 = total7.saturatingAdd(n)
             if r.isAgent { agent7 = agent7.saturatingAdd(n) }
-            if oldest7 == nil || t < oldest7! { oldest7 = t }
+            oldest7 = min(oldest7 ?? t, t)
             let row: PriceRow?
             if let known = rows[r.model] { row = known } else { row = PriceTable.row(forModel: r.model); rows[r.model] = row }
             if let row { price += row.cost(r.usage) } else { unpriced.insert(r.model) }

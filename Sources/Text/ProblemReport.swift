@@ -196,8 +196,9 @@ public struct ProblemReport: Sendable, Equatable {
             let base = n == "~/.claude" || n == "~/.claude/" ? "~/.claude"
                 : n == "~/.config/claude" || n == "~/.config/claude/" ? "~/.config/claude"
                 : n.range(of: #"^~/\.claude[^/\n]+/?$"#, options: .regularExpression) != nil ? "~/.claude-(name)" : "other folder"
-            seen[base, default: 0] += 1
-            return seen[base]! == 1 ? base : "\(base) \(seen[base]!)"
+            let count = seen[base, default: 0] + 1
+            seen[base] = count
+            return count == 1 ? base : "\(base) \(count)"
         }
     }
 
