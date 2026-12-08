@@ -80,7 +80,8 @@ struct Waits: Sendable, Equatable {
 struct AppSeams {
     var notifier: any AppNotifier = Notifier()
     var awake = AwakeHolder.iokit
-    var login: any LoginService = SMAppService.mainApp
+    /// The login item service, fetched at each use as before.
+    var login: () -> any LoginService = { SMAppService.mainApp }
     var openLoginItems: () -> Void = { SMAppService.openSystemSettingsLoginItems() }
     var bootTime: () -> Date? = { ProcessTable.bootTime() }
     var isRunning: (Int32) -> Bool = { ProcessTable.isRunning($0) }

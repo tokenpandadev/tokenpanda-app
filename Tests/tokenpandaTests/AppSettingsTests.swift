@@ -12,7 +12,7 @@ extension AppSuite {
     /// The seams' defaults, the fixed values and keys, the settings store and the places (spec 25.1 to 25.9), the network
     /// rule (25.38) and the Notifier outside a bundle (25.40).
     @Suite @MainActor struct AppSettingsTests {
-        @Test func theDefaultSeamsAreTodaysValues() {
+        @Test func theDefaultSeamsAreTodaysValues() throws {
             #expect(AppSuite.holding == 0)   // no rig holds the store: the app's own is in place
             let today = AppPlaces.today
             #expect(today.home == FileManager.default.homeDirectoryForCurrentUser)
@@ -20,6 +20,15 @@ extension AppSuite {
             #expect(today.dataDir == Paths.dataDir)
             #expect(Settings.defaults === UserDefaults.standard)   // by identity: nothing is read
             #expect(Waits() == Waits(restoreSettle: 30, restoreNetwork: 120, endedSettle: 3))
+            // the popover, togglePopover and the real timers stay the app's: nil hands them back
+            let s = AppSeams(notifier: FakeNotifier(), login: { FakeLogin(.notRegistered) })
+            #expect(s.timers == nil && s.panelShown == nil && s.closePanel == nil && s.openPanel == nil)
+            #expect(s.waits == Waits())
+            // the session file check is the library's own, by its source
+            let source = try String(contentsOf: WritePlacesTests.repo.appendingPathComponent("Sources/App/Seams.swift"), encoding: .utf8)
+            #expect(source.contains("var sessionRuns: (LiveSession, Date?) -> Bool = { $0.isRunning(fileWritten: $1) }"))
+            let launch = try String(contentsOf: WritePlacesTests.repo.appendingPathComponent("Sources/Feed/Launch.swift"), encoding: .utf8)
+            #expect(launch.components(separatedBy: "running: (LiveSession, Date?) -> Bool = { $0.isRunning(fileWritten: $1) }").count == 3)
         }
 
         /// Each system reach in Sources/App, outside Seams.swift, as a seam's default or inside the seam itself; the
@@ -87,22 +96,22 @@ extension AppSuite {
                              "hookPreviousCommand", "hookPreviousRefresh", "nudgedWeeklyWindow", "nudgedFiveHourWindow", "hiddenItemHintShown"])
         }
 
-        @Test func registerGivesTheDefaultsOfSectionTen() async {
-            let rig = Rig()
-            Settings.register()
-            #expect(!Settings.bool(Settings.macFiguresInBar))
-            #expect(Settings.bool(Settings.nudges))
-            #expect(Settings.bool(Settings.listPriceEquivalent))
-            #expect(!Settings.bool(Settings.keepAwake))
-            #expect(!Settings.bool(Settings.keepAwakeWhileOpen))
-            #expect(!Settings.bool(Settings.restoreSessions))
-            #expect(Settings.defaults.string(forKey: Settings.reopenApp) == "terminal")
-            #expect(rig.store.values.isEmpty)   // registered, nothing stored
-            Settings.toggle(Settings.nudges)
-            #expect(rig.store.values[Settings.nudges] as? Bool == false)
-            Settings.set(Settings.keepAwake, true)
-            #expect(rig.store.values[Settings.keepAwake] as? Bool == true)
-            await rig.done()
+        @Test func registerGivesTheDefaultsOfSectionTen() async throws {
+            try await Rig.with { rig in
+                Settings.register()
+                #expect(!Settings.bool(Settings.macFiguresInBar))
+                #expect(Settings.bool(Settings.nudges))
+                #expect(Settings.bool(Settings.listPriceEquivalent))
+                #expect(!Settings.bool(Settings.keepAwake))
+                #expect(!Settings.bool(Settings.keepAwakeWhileOpen))
+                #expect(!Settings.bool(Settings.restoreSessions))
+                #expect(Settings.defaults.string(forKey: Settings.reopenApp) == "terminal")
+                #expect(rig.store.values.isEmpty)   // registered, nothing stored
+                Settings.toggle(Settings.nudges)
+                #expect(rig.store.values[Settings.nudges] as? Bool == false)
+                Settings.set(Settings.keepAwake, true)
+                #expect(rig.store.values[Settings.keepAwake] as? Bool == true)
+            }
         }
 
         @Test func theFallbackKeysAreTheOldNamesForDotClaudeAndASuffixElsewhere() {
@@ -112,18 +121,18 @@ extension AppSuite {
             #expect(Settings.previousRefreshKey("x") == "hookPreviousRefresh.x")
         }
 
-        @Test func aNudgeMarkReadsNilUntilSetAndGoesWhenTakenBack() async {
-            let rig = Rig()
-            let key = Settings.nudgedWeeklyWindow
-            #expect(Settings.nudged(key) == nil)
-            Settings.setNudged(key, 0)
-            #expect(Settings.nudged(key) == 0)
-            Settings.setNudged(key, 1_800_000_000)
-            #expect(Settings.nudged(key) == 1_800_000_000)
-            Settings.setNudged(key, nil)
-            #expect(Settings.nudged(key) == nil)
-            #expect(rig.store.values[key] == nil)
-            await rig.done()
+        @Test func aNudgeMarkReadsNilUntilSetAndGoesWhenTakenBack() async throws {
+            try await Rig.with { rig in
+                let key = Settings.nudgedWeeklyWindow
+                #expect(Settings.nudged(key) == nil)
+                Settings.setNudged(key, 0)
+                #expect(Settings.nudged(key) == 0)
+                Settings.setNudged(key, 1_800_000_000)
+                #expect(Settings.nudged(key) == 1_800_000_000)
+                Settings.setNudged(key, nil)
+                #expect(Settings.nudged(key) == nil)
+                #expect(rig.store.values[key] == nil)
+            }
         }
 
         @Test func everyFileLiesUnderTheDataFolderGiven() {

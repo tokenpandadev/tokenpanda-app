@@ -246,7 +246,7 @@ struct WritePlacesTests {
     }
 
     /// The login item is the app's own (SMAppService.mainApp, never another item, agent or daemon), registered or
-    /// unregistered by the Open at login switch through LoginSwitch.click(seams.login), whose default is
+    /// unregistered by the Open at login switch through LoginSwitch.click(seams.login()), whose default is
     /// SMAppService.mainApp, and by the debug flag --login-item through Controller.setLogin.
     @Test func theLoginItemIsChangedOnlyByTheOpenAtLoginSwitch() throws {
         let changes = try Self.hits(#"SMAppService[^\n]*\.(register|unregister)\(\)"#)
@@ -259,8 +259,8 @@ struct WritePlacesTests {
         #expect(callers.map(\.file) == ["Sources/App/main.swift"])
         let clicks = try Self.hits(#"LoginSwitch\.click\("#)
         #expect(clicks.map(\.file) == ["Sources/App/Controller.swift"])
-        #expect(clicks.allSatisfy { $0.line.contains("LoginSwitch.click(seams.login)") })
-        #expect(try Self.hits(#"var login: any LoginService = SMAppService\.mainApp"#).map(\.file) == ["Sources/App/Seams.swift"])
+        #expect(clicks.allSatisfy { $0.line.contains("LoginSwitch.click(seams.login())") })
+        #expect(try Self.hits(#"var login: \(\) -> any LoginService = \{ SMAppService\.mainApp \}"#).map(\.file) == ["Sources/App/Seams.swift"])
         #expect(try Self.hits(#"clickLogin\(\)"#).map(\.line).contains("case .toggle(let key) where key == Grammar.loginKey: clickLogin()"))
     }
 

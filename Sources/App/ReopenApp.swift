@@ -21,18 +21,13 @@ enum ReopenApp {
         ReopenOpener.usable(NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleId))
     }
 
-    static func isInstalled(_ app: TerminalApp) -> Bool { isInstalled(app, found: found) }
-
     /// Terminal comes with macOS and is never looked up; another app is installed when found says so.
     static func isInstalled(_ app: TerminalApp, found: (TerminalApp) -> Bool) -> Bool { app == .terminal || found(app) }
 
     /// Whether Launch Services has the app: the installed check of the app, the Controller's seam default.
     static func found(_ app: TerminalApp) -> Bool { location(app) != nil }
 
-    /// The app to use now: the pick, or Terminal when the picked app is gone.
-    static var current: TerminalApp { current(found: found) }
-
-    /// The same, with the check given (the Controller's seam).
+    /// The app to use now: the pick, or Terminal when the picked app is gone, with the check given (the Controller's seam).
     static func current(found: (TerminalApp) -> Bool) -> TerminalApp {
         TerminalApp.resolve(setting: Settings.defaults.string(forKey: Settings.reopenApp), installed: { isInstalled($0, found: found) })
     }
@@ -41,7 +36,7 @@ enum ReopenApp {
 
     /// Opens the files in the current app.
     static func open(_ files: [URL]) async {
-        let app = current
+        let app = current(found: found)
         let url = location(app) ?? terminalPath
         await ReopenOpener.open(files, app: app, at: url, system: system)
     }

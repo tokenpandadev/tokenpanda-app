@@ -39,7 +39,7 @@ extension Controller {
 
     /// The panel opens: the bookkeeping around show, which draws and shows the popover.
     func panelOpens(show: () -> Void) {
-        login = Self.loginStatus(seams.login)
+        login = Self.loginStatus(seams.login())
         if folderClock.due(now: Date(), force: true) { refreshFolders() }   // a settings folder made since the last look
         // a settings.json made or changed since the last feed tick (every 5 s, slower when macOS naps the app) shows at
         // this open, not one tick later (VM test 01.12.2026, A5: the line stayed old after the file was made)

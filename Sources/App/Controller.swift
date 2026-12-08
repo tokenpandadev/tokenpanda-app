@@ -186,26 +186,33 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if let i = args.firstIndex(of: "--live-snapshot"), i + 1 < args.count {
             let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)
             if args.contains("--snapshot-light") { LineView.lightOverride = true }
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(45))
-                try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                if !popover.isShown { togglePopover() }
-                try? await Task.sleep(for: .seconds(5))   // one full sample with the popover open
-                for t in 0..<3 {
-                    var i = input; i.tab = t
-                    try? SnapshotWriter.writeScreen(ScreenBuilder.screen(i), to: dir.appendingPathComponent("live-tab\(t).png"))
-                }
-                try? SnapshotWriter.writeItem(ScreenBuilder.item(input), to: dir.appendingPathComponent("live-item.png"))
-                // the open panel itself (scroll view and lines; cacheDisplay draws no blur behind the glass), for the height check
-                let before = panelTab   // the copied line too: a snapshot never clears what the user sees
-                tab = 2; render()
-                try? await Task.sleep(for: .seconds(1))
-                defer { panelTab = before; render() }
-                if let v = popover.contentViewController?.view, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
-                    v.cacheDisplay(in: v.bounds, to: rep)
-                    try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("live-panel.png"))
-                }
-            }
+            Task { @MainActor in await writeLiveSnapshot(to: dir) }
+        }
+    }
+
+    /// The three live tabs and the item to PNG, then the open panel itself.
+    func writeLiveSnapshot(to dir: URL) async {
+        try? await Task.sleep(for: .seconds(45))
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if !popover.isShown { togglePopover() }
+        try? await Task.sleep(for: .seconds(5))   // one full sample with the popover open
+        for t in 0..<3 {
+            var i = input; i.tab = t
+            try? SnapshotWriter.writeScreen(ScreenBuilder.screen(i), to: dir.appendingPathComponent("live-tab\(t).png"))
+        }
+        try? SnapshotWriter.writeItem(ScreenBuilder.item(input), to: dir.appendingPathComponent("live-item.png"))
+        // the open panel itself (scroll view and lines; cacheDisplay draws no blur behind the glass), for the height check
+        let before = panelTab   // the copied line too: a snapshot never clears what the user sees
+        tab = 2; render()
+        try? await Task.sleep(for: .seconds(1))
+        defer { panelTab = before; render() }
+        writePanelPNG(to: dir)
+    }
+
+    func writePanelPNG(to dir: URL) {
+        if let v = popover.contentViewController?.view, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+            v.cacheDisplay(in: v.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("live-panel.png"))
         }
     }
     #endif
@@ -371,10 +378,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     /// The row's click: while the system waits for the user's OK, it opens Login Items; otherwise it flips the system's state.
     func clickLogin() {
-        let failed = LoginSwitch.click(seams.login) { seams.openLoginItems() }
+        let failed = LoginSwitch.click(seams.login()) { seams.openLoginItems() }
         loginError = failed.map { "Could not turn it \($0.on ? "on" : "off"): " + $0.error.localizedDescription }
         faults.login = failed.map { ReportFaults.login(on: $0.on, $0.error) }
-        login = Self.loginStatus(seams.login)
+        login = Self.loginStatus(seams.login())
     }
 
     // MARK: nudges
@@ -416,7 +423,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func render() {
-        if panelShown, tab == 2 { login = Self.loginStatus(seams.login) }
+        if panelShown, tab == 2 { login = Self.loginStatus(seams.login()) }
         let i = input
         let st = ScreenBuilder.item(i)
         if st != lastItem {

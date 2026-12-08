@@ -18,13 +18,13 @@ import UI
     static var holding = 0
     static var overlapped = false
 
-    @Test func theAppSuiteRunsSerially() async {
-        let rig = Rig()
-        #expect(Self.holding == 1)
-        try? await Task.sleep(for: .milliseconds(50))   // another test of the suite would start while this one waits
-        #expect(Self.holding == 1)
-        #expect(!Self.overlapped)
-        await rig.done()
+    @Test func theAppSuiteRunsSerially() async throws {
+        try await Rig.with { _ in
+            #expect(Self.holding == 1)
+            try? await Task.sleep(for: .milliseconds(50))   // another test of the suite would start while this one waits
+            #expect(Self.holding == 1)
+            #expect(!Self.overlapped)
+        }
     }
 }
 
@@ -139,6 +139,8 @@ final class ReadCount: @unchecked Sendable {
     var announced: [String] = []
     var reopened: [[URL]] = []
     var timers: [Bool] = []
+    var refuseCopy = false            // the clipboard refuses the report
+    var onStep: ((String) -> Void)?   // called with each fake's name as it is called, after it is logged
     var controllers: [Controller] = []
     private let previous: any SettingsStore
 
@@ -148,18 +150,34 @@ final class ReadCount: @unchecked Sendable {
         if AppSuite.holding != 0 { AppSuite.overlapped = true }
         AppSuite.holding += 1
         for d in [home, data, temp] { try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
-        store.log = { [self] in log.append($0) }
-        notifier.log = { [self] in log.append($0) }
+        store.log = { [self] in step($0) }
+        notifier.log = { [self] in step($0) }
         Settings.defaults = store
+    }
+
+    /// A test's body with a rig, cleaned up whatever happens in it: a failed try or #require too, so the store is put
+    /// back and the folder watches stop. A defer cannot await the tasks still running, so the cleanup follows a catch.
+    static func with(_ body: (Rig) async throws -> Void) async throws {
+        let rig = Rig()
+        var failure: (any Error)?
+        do { try await body(rig) } catch { failure = error }
+        await rig.done()
+        if let failure { throw failure }
+    }
+
+    /// One fake was called: logged, then the test's look at the state.
+    func step(_ name: String) {
+        log.append(name)
+        onStep?(name)
     }
 
     var places: AppPlaces { AppPlaces(home: home, environment: environment, dataDir: data) }
 
     var seams: AppSeams {
-        var s = AppSeams(notifier: notifier, login: login, sampler: sampler())
+        var s = AppSeams(notifier: notifier, login: { [self] in login }, sampler: sampler())
         s.awake = AwakeHolder(make: { [self] name in makeAwake(name) }, release: { [self] id in releaseAwake(id) })
         s.openLoginItems = { [self] in loginItemsOpened += 1 }
-        s.bootTime = { [self] in log.append("bootTime"); return boot }
+        s.bootTime = { [self] in step("bootTime"); return boot }
         s.isRunning = { [self] in running.contains($0) }
         s.parent = { [self] in parents[$0] }
         s.arguments = { [self] in argumentReads.append($0); return arguments[$0] }
@@ -170,14 +188,14 @@ final class ReadCount: @unchecked Sendable {
         s.terminate = { [self] in terminates += 1 }
         s.openURL = { [self] in urls.append($0) }
         s.activate = { [self] in activates += 1 }
-        s.copyReport = { [self] in ReportClipboard.write($0, to: pasteboard) }
+        s.copyReport = { [self] in refuseCopy ? false : ReportClipboard.write($0, to: pasteboard) }
         s.openReopen = { [self] in reopened.append($0) }
         s.announce = { [self] _, said in announced.append(said) }
         s.installed = { [self] in installedApps.contains($0) }
         s.panelShown = { [self] in shown }
         s.closePanel = { [self] in closes += 1 }
         s.openPanel = { [self] in opens += 1 }
-        s.timers = { [self] open in timers.append(open); log.append("timers \(open)") }
+        s.timers = { [self] open in timers.append(open); step("timers \(open)") }
         return s
     }
 
