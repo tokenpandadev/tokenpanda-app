@@ -31,9 +31,9 @@ extension NSAppearance {
 /// from the view each time it is asked, so it stays right while the popover moves or grows.
 /// AppKit calls these on the main thread, as it does every accessibility method of a view.
 final class PanelElement: NSAccessibilityElement {
-    nonisolated(unsafe) weak var view: LineView?
-    nonisolated(unsafe) var rect: NSRect = .zero          // in the view's flipped coordinates
-    nonisolated(unsafe) var control: Int? = nil           // index into the view's controls; nil for text and groups
+    weak var view: LineView?
+    var rect: NSRect = .zero          // in the view's flipped coordinates
+    var control: Int? = nil           // index into the view's controls; nil for text and groups
 
     override func accessibilityFrame() -> NSRect {
         guard let v = view else { return .zero }
