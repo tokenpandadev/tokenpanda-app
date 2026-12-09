@@ -83,7 +83,7 @@ def _git(d, *args):
 
 
 def upload(view, good_sum=True, inside="9.9.9", sbom_hash=None, sbom_commit=None, cask_ver="9.9.9", cask_sha=None,
-           **stubs):
+           cask=None, **stubs):
     # a copy of the script in a throwaway repo, so its cd lands in the temp folder and never in build/ here
     d = _tmp()
     _stub(d)
@@ -104,8 +104,11 @@ def upload(view, good_sum=True, inside="9.9.9", sbom_hash=None, sbom_commit=None
                                        "properties": [{"name": "git:commit", "value": sbom_commit or commit}]}}}
     (d / "build" / "tokenpanda-9.9.9.cdx.json").write_text(json.dumps(sbom))
     (d / "Casks").mkdir()
-    (d / "Casks" / "tokenpanda.rb").write_text('cask "tokenpanda" do\n  version "%s"\n  sha256 "%s"\nend\n'
-                                             % (cask_ver, cask_sha or digest.split()[0]))
+    # cask: None writes the usual two space cask; "missing" writes none; any other text is the cask, with {ver} and
+    # {sha} filled in
+    text = cask if cask is not None else 'cask "tokenpanda" do\n  version "{ver}"\n  sha256 "{sha}"\nend\n'
+    if text != "missing":
+        (d / "Casks" / "tokenpanda.rb").write_text(text.format(ver=cask_ver, sha=cask_sha or digest.split()[0]))
     env = dict(os.environ, PATH=str(d / "bin") + ":" + os.environ["PATH"], GH_LOG=str(d / "gh.log"), STUB_VIEW=view,
                **stubs)
     res = subprocess.run(["sh", str(d / "scripts" / "release-upload.sh"), "9.9.9"], cwd=d, env=env,
@@ -147,6 +150,33 @@ def test_upload_refuses_a_build_from_another_commit_than_the_tag():
 def test_upload_refuses_a_cask_of_another_zip_or_version():
     for kw in ({"cask_sha": "3" * 64}, {"cask_ver": "9.9.8"}):
         res, log = upload("draft", **kw)
+        assert res.returncode == 1 and "Casks/tokenpanda.rb names" in res.stdout
+        assert "release " not in log
+
+
+def test_upload_refuses_a_missing_cask():
+    res, log = upload("draft", cask="missing")
+    assert res.returncode == 1 and "Casks/tokenpanda.rb is missing" in res.stdout
+    assert "release " not in log
+
+
+def test_upload_reads_a_reindented_cask():
+    # four spaces and a tab: the right values pass, a wrong sha256 at the same indent is refused
+    for indent in ("    ", "\t"):
+        cask = 'cask "tokenpanda" do\n' + indent + 'version "{ver}"\n' + indent + 'sha256 "{sha}"\nend\n'
+        res, log = upload("draft", cask=cask)
+        assert res.returncode == 0, res.stdout + res.stderr
+        assert "release upload v9.9.9 --clobber" in log
+        res, log = upload("draft", cask=cask, cask_sha="3" * 64)
+        assert res.returncode == 1 and "Casks/tokenpanda.rb names" in res.stdout
+        assert "release " not in log
+
+
+def test_upload_refuses_a_cask_with_two_versions():
+    twice = 'cask "tokenpanda" do\n  version "{ver}"\n  version "{ver}"\n  sha256 "{sha}"\nend\n'
+    shas = 'cask "tokenpanda" do\n  version "{ver}"\n  sha256 "{sha}"\n  sha256 "{sha}"\nend\n'
+    for cask in (twice, shas):
+        res, log = upload("draft", cask=cask)
         assert res.returncode == 1 and "Casks/tokenpanda.rb names" in res.stdout
         assert "release " not in log
 
