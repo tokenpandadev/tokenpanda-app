@@ -476,21 +476,15 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func checkItemShows(tries: Int) {
         // a locked screen, a session switched away (Fast User Switching) or a sleeping display hides the menu bar too:
         // no verdict until the user is back at an awake, unlocked screen
-        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-        let locked = session?["CGSSessionScreenIsLocked"] as? Bool ?? false
-        let onConsole = session?[kCGSessionOnConsoleKey as String] as? Bool ?? false
-        let asleep = CGDisplayIsAsleep(CGMainDisplayID()) != 0
-        guard NSMenu.menuBarVisible(), !locked, onConsole, !asleep else {
-            if tries > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in self?.checkItemShows(tries: tries - 1) } }
+        guard Self.menuBarInView() else {
+            guard tries > 0 else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+                self?.checkItemShows(tries: tries - 1)
+            }
             return
         }
-        let shows: Bool = {
-            guard let w = item.button?.window, w.occlusionState.contains(.visible) else { return false }
-            let mid = NSPoint(x: w.frame.midX, y: w.frame.midY)
-            return NSScreen.screens.contains { $0.frame.contains(mid) }
-        }()
         Settings.defaults.set(true, forKey: Self.hiddenHintKey)   // once: shown now, or seen and never needed
-        guard !shows else { log.info("status item visible, no menu bar hint needed"); return }
+        guard !itemShows() else { log.info("status item visible, no menu bar hint needed"); return }
         log.info("status item not visible, showing the menu bar hint")
         var switchInSettings = false
         if #available(macOS 26, *) { switchInSettings = true }
@@ -499,17 +493,41 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let notch = Grammar.notch(itemScreen: item.button?.window?.screen.map { $0.safeAreaInsets.top > 0 },
                                   anyScreen: NSScreen.screens.contains { $0.safeAreaInsets.top > 0 })
         let hint = Grammar.hiddenIconHint(switchInSettings: switchInSettings, notch: notch)
-        let alert = NSAlert()
-        alert.messageText = hint.title
-        alert.informativeText = hint.text
-        if let button = hint.button { alert.addButton(withTitle: button) }
-        alert.addButton(withTitle: "OK")
-        NSApp.activate()
-        let answer = KeyAlert.run(alert)   // takes the keyboard although the activation is not granted (H32)
-        if hint.button != nil, answer == .alertFirstButtonReturn,
-           let url = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension") {
-            NSWorkspace.shared.open(url)
-        }
+        showHiddenIconHint(title: hint.title, text: hint.text, button: hint.button)
+    }
+
+    /// The menu bar is there to be seen: shown, the screen awake and unlocked, the session on the console.
+    static func menuBarInView() -> Bool {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        let locked = session?["CGSSessionScreenIsLocked"] as? Bool ?? false
+        let onConsole = session?[kCGSessionOnConsoleKey as String] as? Bool ?? false
+        let asleep = CGDisplayIsAsleep(CGMainDisplayID()) != 0
+        return NSMenu.menuBarVisible() && !locked && onConsole && !asleep
+    }
+
+    /// The status item's window is visible and its middle lies on a screen.
+    func itemShows() -> Bool {
+        guard let w = item.button?.window, w.occlusionState.contains(.visible) else { return false }
+        let mid = NSPoint(x: w.frame.midX, y: w.frame.midY)
+        return NSScreen.screens.contains { $0.frame.contains(mid) }
+    }
+
+    /// The hidden icon window. The panel closes and its key monitor goes first, so a Return meant for the window never
+    /// presses a control of the panel (0.1.21, spec 25.54); the window takes the keyboard without a click (H32).
+    func showHiddenIconHint(title: String, text: String, button: String?) {
+        if panelShown { closePanel() }
+        dropKeyMonitor()
+        let alert = KeyAlert.make(title: title, text: text, button: button)
+        seams.activate()
+        let answer = KeyAlert.run(alert, present: seams.presentAlert)
+        let menuBar = "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension"
+        guard button != nil, answer == .alertFirstButtonReturn, let url = URL(string: menuBar) else { return }
+        seams.openURL(url)
+    }
+
+    /// The panel's key monitor goes: when the panel closes, and before the hidden icon window.
+    func dropKeyMonitor() {
+        if let m = keyMonitor { NSEvent.removeMonitor(m); keyMonitor = nil }
     }
 
     func perform(_ a: Action) {
@@ -606,7 +624,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func popoverDidClose(_ notification: Notification) {
-        panelCloses { if let m = keyMonitor { NSEvent.removeMonitor(m); keyMonitor = nil } }
+        panelCloses { dropKeyMonitor() }
     }
 
     func handleKey(_ e: NSEvent) -> Bool {

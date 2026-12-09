@@ -15,18 +15,38 @@ import AppKit
         if let panel = alert.window as? NSPanel { panel.styleMask.insert(.nonactivatingPanel) }
     }
 
+    /// An alert with its title, text and buttons: the named button first when there is one, then OK.
+    public static func make(title: String, text: String, button: String?) -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        if let button { alert.addButton(withTitle: button) }
+        alert.addButton(withTitle: "OK")
+        return alert
+    }
+
     /// Shows the alert modal with the keyboard on it. With one button (macOS 14 and 15 show OK alone) Esc has no button of
     /// its own, so while the alert is up Esc closes it as that button does (0.1.20, F-119; Return only before).
-    public static func run(_ alert: NSAlert) -> NSApplication.ModalResponse {
+    /// present makes the window key and runs it modal, KeyAlert.present when nil; the tests pass their own (0.1.21,
+    /// spec 25.54).
+    public static func run(_ alert: NSAlert, present: ((NSAlert) -> NSApplication.ModalResponse)? = nil)
+        -> NSApplication.ModalResponse {
         prepare(alert)
-        alert.window.makeKeyAndOrderFront(nil)
-        let window = alert.window.windowNumber
+        let window = alert.window
         let monitor = needsEscape(alert) ? NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard let answer = escapeAnswer(event, window) else { return event }
+            // the window's number is read when a key comes: it has one only once the window is shown
+            let number = MainActor.assumeIsolated { window.windowNumber }
+            guard let answer = escapeAnswer(event, number) else { return event }
             MainActor.assumeIsolated { NSApp.stopModal(withCode: answer) }
             return nil
         } : nil
         defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+        return present?(alert) ?? Self.present(alert)
+    }
+
+    /// What run does last: the window key and in front, then modal until a button or Esc answers.
+    public static func present(_ alert: NSAlert) -> NSApplication.ModalResponse {
+        alert.window.makeKeyAndOrderFront(nil)
         return alert.runModal()
     }
 

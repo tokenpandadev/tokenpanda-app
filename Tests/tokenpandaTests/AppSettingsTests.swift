@@ -47,8 +47,6 @@ extension AppSuite {
                 ("Sources/App/Controller.swift", "popover.animates = !NSWorkspace.shared"),                    // AppKit part of launch
                 ("Sources/App/Controller.swift", "static func loginStatus(_ service: any LoginService = SMAppService.mainApp)"),
                 ("Sources/App/Controller.swift", "if on { try SMAppService.mainApp.register() }"),             // --login-item only
-                ("Sources/App/Controller.swift", "NSApp.activate()"),                                          // the hidden icon window
-                ("Sources/App/Controller.swift", "NSWorkspace.shared.open(url)"),                              // the hidden icon window
                 ("Sources/App/main.swift", "print(\"before \\(Controller.loginStatus())"),                     // --login-item only
                 ("Sources/App/main.swift", "print(\"after \\(Controller.loginStatus())"),                      // --login-item only
                 ("Sources/App/ReopenApp.swift", "NSWorkspace.shared.urlForApplication"),                       // the installed check

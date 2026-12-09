@@ -1033,11 +1033,8 @@ extension AccessTests {
 extension AccessTests {
     @Test @MainActor func theHiddenIconAlertTakesTheKeyboardWithoutAClick() throws {
         let hint = Grammar.hiddenIconHint(switchInSettings: true, notch: false)
-        let alert = NSAlert()
-        alert.messageText = hint.title
-        alert.informativeText = hint.text
-        if let button = hint.button { alert.addButton(withTitle: button) }
-        alert.addButton(withTitle: "OK")
+        // as the Controller makes it
+        let alert = KeyAlert.make(title: hint.title, text: hint.text, button: hint.button)
         KeyAlert.prepare(alert)
         #expect(alert.window.styleMask.contains(.nonactivatingPanel))
         #expect(alert.window.canBecomeKey)

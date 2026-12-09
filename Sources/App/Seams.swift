@@ -95,6 +95,8 @@ struct AppSeams {
     var terminate: () -> Void = { NSApp.terminate(nil) }
     var openURL: (URL) -> Void = { _ = NSWorkspace.shared.open($0) }
     var activate: () -> Void = { NSApp.activate() }
+    /// An alert's last step: its window key and in front, then modal (KeyAlert.present).
+    var presentAlert: (NSAlert) -> NSApplication.ModalResponse = { KeyAlert.present($0) }
     /// The problem report onto the clipboard, true when the write took.
     var copyReport: (String) -> Bool = { ReportClipboard.write($0, to: NSPasteboard.general) }
     var openReopen: ([URL]) async -> Void = { await ReopenApp.open($0) }
