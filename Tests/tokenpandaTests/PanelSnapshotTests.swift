@@ -13,6 +13,8 @@ import Feed
 /// and the test fails once, so a new part is looked at before it counts. On CI (another Mac, another font build) the
 /// parts are still drawn and measured, the pixels are not compared. The same holds on a Mac whose macOS major version
 /// is not the one the references were recorded on (Snapshots/macos.txt): text is drawn a little differently there.
+/// macos.txt holds the version of the set on its first line and a line "name version" for each reference recorded on
+/// another (spec 25.56).
 @MainActor
 struct PanelSnapshotTests {
     static let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Snapshots")
@@ -21,11 +23,27 @@ struct PanelSnapshotTests {
     static var onCI: Bool { env["CI"] != nil }
     static let macOSFile = dir.appendingPathComponent("macos.txt")
     static var thisMacOS: Int { ProcessInfo.processInfo.operatingSystemVersion.majorVersion }
-    /// The references come from another macOS major version than this Mac's.
-    static var otherMacOS: Bool {
-        guard let s = try? String(contentsOf: macOSFile, encoding: .utf8), let v = Int(s.trimmingCharacters(in: .whitespacesAndNewlines))
-        else { return false }
-        return v != thisMacOS
+    /// The reference comes from another macOS major version than this Mac's.
+    static func otherMacOS(_ name: String) -> Bool {
+        let text = try? String(contentsOf: macOSFile, encoding: .utf8)
+        return recordedOn(name, in: text).map { $0 != thisMacOS } ?? false
+    }
+
+    /// The macOS major version a reference was recorded on: its own line in macos.txt, else the file's first line.
+    nonisolated static func recordedOn(_ name: String, in text: String?) -> Int? {
+        let rows = (text ?? "").split(separator: "\n").map { $0.split(separator: " ").map(String.init) }
+        if let own = rows.dropFirst().first(where: { $0.count == 2 && $0[0] == name }) { return Int(own[1]) }
+        return rows.first.flatMap { $0.count == 1 ? Int($0[0]) : nil }
+    }
+
+    /// macos.txt once a reference is written on this version: the set's version first (this one when there is no file),
+    /// the reference's own line only when it differs from the set's.
+    nonisolated static func noting(_ name: String, _ version: Int, in text: String?) -> String {
+        let rows = (text ?? "").split(separator: "\n").map(String.init)
+        guard let set = rows.first.flatMap({ Int($0) }) else { return "\(version)\n" }
+        var own = rows.dropFirst().filter { $0.split(separator: " ").first.map(String.init) != name }
+        if version != set { own.append("\(name) \(version)") }
+        return ([String(set)] + own).joined(separator: "\n") + "\n"
     }
 
     /// A pixel differs when one channel moves by more than this; a snapshot fails when more than `allowed` pixels differ.
@@ -165,12 +183,14 @@ struct PanelSnapshotTests {
         if write {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try png.write(to: url)
-            if record { try "\(thisMacOS)\n".write(to: macOSFile, atomically: true, encoding: .utf8) }
+            // every reference written notes the version it was drawn on, a new part alone too (review 03.12, item 3)
+            let text = try? String(contentsOf: macOSFile, encoding: .utf8)
+            try noting(name, thisMacOS, in: text).write(to: macOSFile, atomically: true, encoding: .utf8)
             if !record { Issue.record("Recorded the new reference \(name).png; look at it, then run the tests again") }
             return
         }
         if onCI { return }
-        if otherMacOS {
+        if otherMacOS(name) {
             print("\(name): references are from another macOS major version than \(thisMacOS) (Snapshots/macos.txt); pixels not compared")
             return
         }
@@ -186,6 +206,18 @@ struct PanelSnapshotTests {
         }
         #expect(differing <= allowed, "\(name): \(differing) pixels differ from the reference")
         if differing > allowed { keep(png, name) }
+    }
+
+    @Test func aReferenceKeepsTheMacOSItWasRecordedOn() {
+        #expect(Self.noting("a", 27, in: nil) == "27\n")
+        #expect(Self.noting("a", 27, in: "27\n") == "27\n")
+        #expect(Self.noting("a", 28, in: "27\n") == "27\na 28\n")
+        #expect(Self.noting("a", 29, in: "27\na 28\nb 28\n") == "27\nb 28\na 29\n")
+        #expect(Self.noting("a", 27, in: "27\na 28\n") == "27\n")
+        #expect(Self.recordedOn("a", in: "27\na 28\n") == 28)
+        #expect(Self.recordedOn("b", in: "27\na 28\n") == 27)
+        #expect(Self.recordedOn("a", in: nil) == nil)
+        #expect(Self.recordedOn("a", in: "27") == 27)
     }
 
     /// A failing render is kept in the temporary folder for a look.
