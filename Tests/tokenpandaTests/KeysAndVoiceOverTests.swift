@@ -125,11 +125,14 @@ struct KeysAndVoiceOverTests {
             #expect(v.moveFocus(first))
             #expect(v.focus == login + then)
         }
-        // Right and Left the same, along the line the focus is on
-        let at = try #require(v.focus)
+        // Right and Left the same, along the line the focus is on: the ring on the Claude tab, the panel closed and
+        // opened, the first Right shows it there, the next Right moves on to the Mac tab
+        let claude = try #require(v.controls.firstIndex { $0.label == "Claude" })
+        v.setFocus(claude, visible: true, announce: false)
         v.panelClosed()
         v.lines = try Self.settings()
-        #expect(v.moveFocus(.right) && v.focusVisible && v.focus == at)
+        #expect(v.moveFocus(.right) && v.focusVisible && v.focus == claude)
+        #expect(v.moveFocus(.right) && v.focus == claude + 1 && v.controls[claude + 1].label.hasPrefix("Mac"))
         // after a click the arrows step as before
         v.setFocus(login, visible: true, announce: false)
         let r = v.controlRect(v.controls[login])
