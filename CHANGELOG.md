@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.21, unreleased
+
+- VoiceOver keeps its place on the Mac tab while the process rows reorder by CPU: each row stays where it is and says the process now there.
+- VoiceOver reads the grey line under Remove the status line entry as the button's help, not as a stop of its own.
+- A click in the panel brings back the row under the pointer and its tooltip at once, also when the pointer did not move first.
+- When the panel opens again, the first arrow key shows the keyboard's ring where it was, and the next one moves from there.
+- The weekly and 5h nudges come once per window also when the reset time Claude Code reports moves by a few seconds or an hour.
+- The window that says the icon is not visible in the menu bar closes the panel first, so Return there answers only the window.
+
 ## 0.1.20, 2026-12-05
 
 - Signed with an Apple Developer ID and notarised by Apple. macOS opens the download with one question (tested on macOS 26); Open Anyway in System Settings and the password are no longer needed. An update from 0.1.19 keeps Open at login, notifications and your settings.
