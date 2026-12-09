@@ -123,7 +123,7 @@ public enum NudgeRules {
     /// How far two resets of one mark may lie apart and still be one window: 2 hours, for both marks. A feed whose
     /// resets_at moves by seconds or an hour keeps its nudge spent (0.1.21, F-122). Kept small: FeedReader takes a new
     /// window less than a full length on (the old one passed, or another account took over), and that one gets its own.
-    public static let sameWindowTolerance: TimeInterval = 2 * 3600
+    static let sameWindowTolerance: TimeInterval = 2 * 3600
 
     public static func sameWindow(_ a: Double, _ b: Double) -> Bool {
         abs(a - b) < sameWindowTolerance
