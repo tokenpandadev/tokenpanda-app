@@ -902,8 +902,10 @@ extension AccessTests {
         let second = ledger.offer(offer(key, window: 1), ask: {}, stillDue: { _ in true }, post: { calls += 1; return true })
         #expect(second == nil)
         #expect(!ledger.isDue(key, window: 1) && marks.stored[key] == 1)
-        // the next window is not blocked by the pending one (20.6.5)
-        #expect(ledger.isDue(key, window: 2))
+        // a reset moved by seconds while it is on its way is the same window (25.51); the next window, 5 hours on, is
+        // not blocked by the pending one (20.6.5)
+        #expect(!ledger.isDue(key, window: 4))
+        #expect(ledger.isDue(key, window: 1 + 5 * 3600))
         try #require(answer).resume(returning: false)   // the centre refused it: the mark is taken back
         #expect(await first.value == false)
         #expect(calls == 1 && marks.stored[key] == nil && ledger.isDue(key, window: 1))

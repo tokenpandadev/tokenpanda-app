@@ -120,6 +120,15 @@ public enum NudgeRules {
     public static let weeklyKey = "nudgedWeeklyWindow"
     public static let fiveHourKey = "nudgedFiveHourWindow"
 
+    /// How far two resets of one mark may lie apart and still be one window: half the window's length, 3.5 days for
+    /// the weekly and 2.5 hours for the 5h. A feed whose resets_at moves by seconds or an hour keeps its nudge spent,
+    /// and the next window, a full length on, gets its own (0.1.21, F-122).
+    public static func sameWindow(_ key: String, _ a: Double, _ b: Double) -> Bool {
+        let window = key == fiveHourKey ? "five_hour" : "seven_day"
+        let half = (WindowKind.length(forKey: window) ?? 0) / 2
+        return abs(a - b) < half
+    }
+
     public static func due(limits: Limits?, now: Date, enabled: Bool) -> [NudgeOffer] {
         guard enabled, let l = limits, !OpenSessionsRule.isStale(asOf: l.asOf, now: now) else { return [] }
         var out: [NudgeOffer] = []
@@ -148,17 +157,24 @@ public final class NudgeLedger {
     private let setMark: (String, Double?) -> Void
     /// Windows whose post is on its way, by key and window: a second check of the same window waits for it, the next
     /// window does not.
-    private var inFlight: Set<String> = []
+    private var inFlight: [(key: String, window: Double)] = []
 
     public init(mark: @escaping (String) -> Double?, setMark: @escaping (String, Double?) -> Void) {
         self.mark = mark
         self.setMark = setMark
     }
 
-    func slot(_ key: String, _ window: Double) -> String { key + "@" + String(window) }
+    /// Whether the mark of this key already names this window, within NudgeRules.sameWindow.
+    func given(_ key: String, _ window: Double) -> Bool {
+        mark(key).map { NudgeRules.sameWindow(key, $0, window) } ?? false
+    }
+
+    func onItsWay(_ key: String, _ window: Double) -> Bool {
+        inFlight.contains { $0.key == key && NudgeRules.sameWindow(key, $0.window, window) }
+    }
 
     /// Whether the window still has its nudge to give: not marked, and no post of it on its way.
-    public func isDue(_ key: String, window: Double) -> Bool { mark(key) != window && !inFlight.contains(slot(key, window)) }
+    public func isDue(_ key: String, window: Double) -> Bool { !given(key, window) && !onItsWay(key, window) }
 
     /// Gives the offer's window its nudge unless it was given or is on its way. ask settles the permission (it may
     /// prompt), stillDue checks the rule again after it, post says whether the centre took the notification.
@@ -167,12 +183,11 @@ public final class NudgeLedger {
     public func offer(_ o: NudgeOffer, ask: @escaping @MainActor () async -> Void, stillDue: @escaping @MainActor (NudgeOffer) -> Bool,
                       post: @escaping @MainActor () async -> Bool) -> Task<Bool, Never>? {
         guard isDue(o.key, window: o.window) else { return nil }
-        let s = slot(o.key, o.window)
-        inFlight.insert(s)
+        inFlight.append((o.key, o.window))
         return Task { @MainActor in
-            defer { inFlight.remove(s) }
+            defer { inFlight.removeAll { $0.key == o.key && $0.window == o.window } }
             await ask()
-            guard stillDue(o), mark(o.key) != o.window else { return false }
+            guard stillDue(o), !given(o.key, o.window) else { return false }
             let before = mark(o.key)
             setMark(o.key, o.window)
             let posted = await post()
