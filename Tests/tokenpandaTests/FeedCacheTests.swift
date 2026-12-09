@@ -174,24 +174,32 @@ struct FeedCacheTests {
         defer { try? fm.removeItem(at: dir) }
         let count = Counter()
         let w = FolderWatch(path: dir.path, queue: DispatchQueue(label: "test.watch"), retry: 0.05) { count.add() }
-        w.start()
-        defer { w.stop() }
-        func until(_ ok: () -> Bool) async -> Bool {
-            for _ in 0..<100 where !ok() { try? await Task.sleep(for: .milliseconds(20)) }
+        // each wait is by the clock, against what the first start and the first event took on this machine in this run:
+        // a busy CI runner missed a wait of 100 tries of 20 ms (run 47795610174), spec 25.58
+        func until(_ limit: TimeInterval, _ ok: () -> Bool) async -> Bool {
+            let end = Date().addingTimeInterval(limit)
+            while !ok(), Date() < end { try? await Task.sleep(for: .milliseconds(10)) }
             return ok()
         }
-        #expect(await until { w.state.watching })
+        let t0 = Date()
+        w.start()
+        defer { w.stop() }
+        #expect(await until(60) { w.state.watching })
+        let started = Date().timeIntervalSince(t0)
+        let t1 = Date()
         try Data("1".utf8).write(to: dir.appendingPathComponent("a.json"))
-        #expect(await until { count.value > 0 })
+        #expect(await until(60) { count.value > 0 })
+        let limit = max(5, 50 * max(started, Date().timeIntervalSince(t1)))
         try fm.removeItem(at: dir)
-        try? await Task.sleep(for: .milliseconds(200))
+        #expect(await until(limit) { !w.state.watching })
+        try? await Task.sleep(for: .milliseconds(200))   // four retries of the watch
         #expect(!fm.fileExists(atPath: dir.path))     // not made by the watch
         #expect(!w.state.watching)
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        #expect(await until { w.state.watching && w.state.restarts == 1 })
+        #expect(await until(limit) { w.state.watching && w.state.restarts == 1 })
         let before = count.value
         try Data("2".utf8).write(to: dir.appendingPathComponent("b.json"))
-        #expect(await until { count.value > before })
+        #expect(await until(limit) { count.value > before })
         // a rename takes the folder away as well
         #expect(FolderWatch.restarts(on: .rename) && FolderWatch.restarts(on: [.write, .delete]) && !FolderWatch.restarts(on: .write))
     }
