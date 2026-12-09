@@ -490,17 +490,7 @@ public enum Grammar {
                            L(sp(" "), sp(b.line1, .dim))] + (b.line2.isEmpty ? [] : Format.wrap(b.line2, popCells - 1).map { L(sp(" "), sp($0, .dim)) }),
                            label: "Battery \(b.percent)%, " + c(b.line1) + (b.line2.isEmpty ? "" : ", " + c(b.line2)), focusable: true)
         }
-        // no title over nothing while the first sample is pending (0.1.19)
-        if m.sampling && m.processes.isEmpty && m.processError == nil { return out }
-        out.append(blank)
-        out.append(L(sp(" "), sp("Processes by CPU", .bold)))
-        if let e = m.processError {
-            out.append(L(sp(" "), sp("Cannot read the process list", .dim)))
-            out += dimLines(e, indent: 1)
-        }
-        let fw = figureCells(m.processes)
-        for r in m.processes { out.append(row(r, figureCells: fw)) }
-        return out
+        return out + processRows(m)
     }
 
     public static func settingsTab(_ s: SettingsTab) -> [Line] {
@@ -598,9 +588,10 @@ public enum Grammar {
             if slowerRefresh { out.append(L(sp("     "), sp(refreshLine, .dim))) }
         }
         if installed || someInstalled {
-            let label = "Remove the status line entry"
-            out.append(Line([sp(" "), Piece(label, .text, action: .uninstall)], hover: true, label: label))
-            out.append(L(sp("     "), sp("puts back what statusLine held before", .dim)))
+            let label = "Remove the status line entry", help = "puts back what statusLine held before"
+            // the dim line is the button's help, said with it, and no VoiceOver stop of its own (F-125)
+            out.append(Line([sp(" "), Piece(label, .text, action: .uninstall)], hover: true, label: label, help: help))
+            out.append(L(sp("     "), sp(help, .dim)).silent)
         }
         if let error { out += dimLines(error, indent: 5) }
         if let e = removeScriptError { out += dimLines(removeScriptNote + e, indent: 5) }

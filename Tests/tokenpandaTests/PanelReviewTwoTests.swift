@@ -185,7 +185,9 @@ struct PanelReviewTwoTests {
         v.setFocus(plain, visible: true, announce: false)
         v.lines = Self.claude
         #expect(v.hoverTip == nil)
-        v.pointerDown(at: NSPoint(x: v.padSide - 1, y: v.lineY(name) + 8)); v.pointerUp(at: NSPoint(x: v.padSide - 1, y: v.lineY(name) + 8))
+        // where the pointer rests: the row and its tooltip at once (CR5-2, 0.1.21), and through the next feed
+        v.pointerDown(at: rowPoint); v.pointerUp(at: rowPoint)
+        #expect(v.hoverTip?.line == tip.line && v.hoverTip?.piece == tip.piece)
         v.lines = Self.claude
         #expect(v.hoverTip?.line == tip.line && v.hoverTip?.piece == tip.piece)
     }

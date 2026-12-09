@@ -56,7 +56,7 @@ extension LineView {
         // every 2 s, and a new element each time made VoiceOver lose its place and jump on
         let words = line.plain.filter { !$0.isNumber }.trimmingCharacters(in: .whitespaces)
         let stable = line.image ? "image" : String(words.prefix(24))
-        let key = idx.first.map { "c|" + controls[$0].key } ?? "t|\(li)|\(stable)"
+        let key = idx.first.map { "c|" + controls[$0].elementKey } ?? "t|\(li)|\(stable)"
         let e = element(key)
         e.setAccessibilityRole(line.image ? .image : .staticText)
         e.setAccessibilityLabel(text)
@@ -101,7 +101,7 @@ extension LineView {
 
     func controlElement(_ ci: Int, parent: NSObject, into build: inout AccessBuild) -> PanelElement {
         let c = controls[ci]
-        let key = "c|" + c.key
+        let key = "c|" + c.elementKey
         let e = element(key)
         let before = e.accessibilityValue() as? NSNumber
         setRole(of: c, on: e)

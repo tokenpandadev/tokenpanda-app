@@ -107,12 +107,21 @@ public final class LineView: NSView {
     /// The keyboard moved the focus after the pointer last moved: a render does not give the pointer's row back.
     var keyboardMovedLast = false
 
-    /// The panel closed: no pointer is over it any more, so the next open shows no row or tooltip until the pointer moves.
-    /// The ring goes too: the next open starts at the top, so the first Space or Return there only brings it back into view
-    /// and presses nothing unseen (H25).
+    /// The panel closed: no pointer is over it any more, so the next open shows no row or tooltip until the pointer
+    /// moves. The ring goes too, the focus is kept, hidden: the next open starts at the top, so the first Space or
+    /// Return there only brings the ring back into view and presses nothing unseen (H25), and the first arrow only
+    /// shows it where it is, so the next one moves from a place the user sees (CR5-3).
     public func panelClosed() {
         pointer = nil; hoverLine = nil; hoverTip = nil; tipByKeyboard = false; keyboardMovedLast = false
         focusVisible = false
+        ringFirst = focus != nil
+    }
+    /// The panel opened again with the focus hidden: the first arrow only shows the ring (CR5-3). A click or a shown
+    /// ring ends it.
+    var ringFirst = false
+    /// Tells VoiceOver the keyboard focus moved to an element; the tests read it (25.48).
+    var postFocus: (PanelElement) -> Void = {
+        NSAccessibility.post(element: $0, notification: .focusedUIElementChanged)
     }
     /// The controls of the lines in reading order; the keyboard focus is an index into these.
     public private(set) var controls: [Control] = []
@@ -254,7 +263,7 @@ public final class LineView: NSView {
     }
 
     /// The element of a control, for the tests and the focus notification.
-    func accessibilityElement(forControl i: Int) -> PanelElement? { elements["c|" + controls[i].key] }
+    func accessibilityElement(forControl i: Int) -> PanelElement? { elements["c|" + controls[i].elementKey] }
 
     // MARK: keyboard
 
@@ -270,7 +279,7 @@ public final class LineView: NSView {
         focus = i
         focusKey = i.map { controls[$0].key }
         focusVisible = visible && i != nil
-        if focusVisible { keyboardMovedLast = true }
+        if focusVisible { keyboardMovedLast = true; ringFirst = false }
         focusedElement = i.flatMap { accessibilityElement(forControl: $0) }
         if let i, controls[i].kind == .figure {
             hoverTip = tipPiece(of: controls[i]); tipByKeyboard = hoverTip != nil
@@ -280,9 +289,7 @@ public final class LineView: NSView {
         // in a panel shorter than its lines, the focused control is scrolled into view, with a line of room around it
         if focusVisible, let i { reveal(controlRect(controls[i])) }
         needsDisplay = true
-        if announce, let i, let e = accessibilityElement(forControl: i) {
-            NSAccessibility.post(element: e, notification: .focusedUIElementChanged)
-        }
+        if announce, let i, let e = accessibilityElement(forControl: i) { postFocus(e) }
     }
 
     /// Scrolls a rect of the lines into view with a line of room around it, in a panel shorter than its lines; a rect
@@ -327,33 +334,54 @@ public final class LineView: NSView {
     public func moveFocus(_ key: FocusKey) -> Bool {
         guard !controls.isEmpty else { return false }
         switch key {
-        case .down, .up:
-            // past the last control Down scrolls the panel on a line at a time, and before the first Up scrolls back to
-            // the top, so in a panel shorter than its lines the keyboard reaches every line (0.1.19)
-            if let f = focus, focusVisible {
-                if key == .down, f == controls.count - 1 { scrollLine(down: true); return true }
-                if key == .up, f == 0 { scrollLine(down: false); return true }
-            }
-            let next: Int
-            if let f = focus { next = key == .down ? min(f + 1, controls.count - 1) : max(f - 1, 0) }
-            else { next = key == .down ? 0 : controls.count - 1 }
-            setFocus(next, visible: true)
-            return true
-        case .left, .right:
-            guard let f = focus else { return false }
-            let line = controls[f].line
-            let n = key == .right ? f + 1 : f - 1
-            guard n >= 0, n < controls.count, controls[n].line == line else { return true }
-            setFocus(n, visible: true)
-            return true
-        case .press:
-            guard let f = focus else { return false }
-            // after a click the first Space or Return only brings the ring back, as a keyboard move: the pointer's row and
-            // tooltip give way (CR4-1), and nothing the user did not see focused is pressed (H25). The next one presses.
-            if !focusVisible { setFocus(f, visible: true); return true }
-            press(f)
-            return true
+        case .down, .up: return moveInOrder(down: key == .down)
+        case .left, .right: return moveAlongLine(right: key == .right)
+        case .press: return pressFocused()
         }
+    }
+
+    /// The panel opened again with the ring hidden: the first arrow shows it where the focus is, scrolled into view,
+    /// and moves nothing (CR5-3). True when it did that.
+    func showRingFirst() -> Bool {
+        guard ringFirst, let f = focus, !focusVisible else { return false }
+        setFocus(f, visible: true)
+        return true
+    }
+
+    /// Up and Down through the tab's controls.
+    func moveInOrder(down: Bool) -> Bool {
+        if showRingFirst() { return true }
+        // past the last control Down scrolls the panel on a line at a time, and before the first Up scrolls back to
+        // the top, so in a panel shorter than its lines the keyboard reaches every line (0.1.19)
+        if let f = focus, focusVisible {
+            if down, f == controls.count - 1 { scrollLine(down: true); return true }
+            if !down, f == 0 { scrollLine(down: false); return true }
+        }
+        let next: Int
+        if let f = focus { next = down ? min(f + 1, controls.count - 1) : max(f - 1, 0) }
+        else { next = down ? 0 : controls.count - 1 }
+        setFocus(next, visible: true)
+        return true
+    }
+
+    /// Left and Right along the line the focus is on (the tab strip, the section switch).
+    func moveAlongLine(right: Bool) -> Bool {
+        guard let f = focus else { return false }
+        if showRingFirst() { return true }
+        let n = right ? f + 1 : f - 1
+        guard n >= 0, n < controls.count, controls[n].line == controls[f].line else { return true }
+        setFocus(n, visible: true)
+        return true
+    }
+
+    /// Space, Return or Enter on the focused control.
+    func pressFocused() -> Bool {
+        guard let f = focus else { return false }
+        // after a click the first Space or Return only brings the ring back, as a keyboard move: the pointer's row and
+        // tooltip give way (CR4-1), and nothing the user did not see focused is pressed (H25). The next one presses.
+        if !focusVisible { setFocus(f, visible: true); return true }
+        press(f)
+        return true
     }
 
     public enum FocusKey: Sendable { case up, down, left, right, press }
@@ -739,7 +767,9 @@ public final class LineView: NSView {
     /// they acted on the press before).
     func pointerDown(at p: NSPoint) {
         if focusVisible { focusVisible = false }
-        keyboardMovedLast = false   // a click hands the panel back to the pointer
+        ringFirst = false
+        // a click hands the panel back to the pointer: the row under it and its tooltip at once, moved or not (CR5-2)
+        pointerMoved(to: p)
         pressed = controlKey(at: p).map { ($0, true) }
         needsDisplay = true
     }
