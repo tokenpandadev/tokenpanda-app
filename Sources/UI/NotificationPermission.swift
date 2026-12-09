@@ -120,13 +120,13 @@ public enum NudgeRules {
     public static let weeklyKey = "nudgedWeeklyWindow"
     public static let fiveHourKey = "nudgedFiveHourWindow"
 
-    /// How far two resets of one mark may lie apart and still be one window: half the window's length, 3.5 days for
-    /// the weekly and 2.5 hours for the 5h. A feed whose resets_at moves by seconds or an hour keeps its nudge spent,
-    /// and the next window, a full length on, gets its own (0.1.21, F-122).
-    public static func sameWindow(_ key: String, _ a: Double, _ b: Double) -> Bool {
-        let window = key == fiveHourKey ? "five_hour" : "seven_day"
-        let half = (WindowKind.length(forKey: window) ?? 0) / 2
-        return abs(a - b) < half
+    /// How far two resets of one mark may lie apart and still be one window: 2 hours, for both marks. A feed whose
+    /// resets_at moves by seconds or an hour keeps its nudge spent (0.1.21, F-122). Kept small: FeedReader takes a new
+    /// window less than a full length on (the old one passed, or another account took over), and that one gets its own.
+    public static let sameWindowTolerance: TimeInterval = 2 * 3600
+
+    public static func sameWindow(_ a: Double, _ b: Double) -> Bool {
+        abs(a - b) < sameWindowTolerance
     }
 
     public static func due(limits: Limits?, now: Date, enabled: Bool) -> [NudgeOffer] {
@@ -166,11 +166,11 @@ public final class NudgeLedger {
 
     /// Whether the mark of this key already names this window, within NudgeRules.sameWindow.
     func given(_ key: String, _ window: Double) -> Bool {
-        mark(key).map { NudgeRules.sameWindow(key, $0, window) } ?? false
+        mark(key).map { NudgeRules.sameWindow($0, window) } ?? false
     }
 
     func onItsWay(_ key: String, _ window: Double) -> Bool {
-        inFlight.contains { $0.key == key && NudgeRules.sameWindow(key, $0.window, window) }
+        inFlight.contains { $0.key == key && NudgeRules.sameWindow($0.window, window) }
     }
 
     /// Whether the window still has its nudge to give: not marked, and no post of it on its way.
