@@ -1,0 +1,463 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:a1ba6abc-18b2-5cb6-8d01-aae5267a30ea",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-05T16:17:20+01:00",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "author": "anchore",
+          "name": "syft",
+          "version": "1.57.1"
+        }
+      ]
+    },
+    "component": {
+      "bom-ref": "4aaa0c7a4d4efc72",
+      "type": "file",
+      "name": "tokenpanda",
+      "version": "0.1.16",
+      "properties": [
+        {
+          "name": "git:commit",
+          "value": "dd686a96a4d48194e5a7352abfd877cd0e657b10"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "bom-ref": "pkg:github/actions/checkout@v4.4.0?package-id=00ecd6c26e2d41be",
+      "type": "library",
+      "name": "actions/checkout",
+      "version": "v4.4.0",
+      "purl": "pkg:github/actions/checkout@v4.4.0",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "github-actions-usage-cataloger"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "github-action"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "github-actions-use-statement"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/.github/workflows/build.yml"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:github/actions/checkout@v7.0.1?package-id=0bfb2cb36c25ed9f",
+      "type": "library",
+      "name": "actions/checkout",
+      "version": "v7.0.1",
+      "purl": "pkg:github/actions/checkout@v7.0.1",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "github-actions-usage-cataloger"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "github-action"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "github-actions-use-statement"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/.github/workflows/codeql.yml"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:github/actions/checkout@v7.0.1?package-id=ae6fd725c63fbcb6",
+      "type": "library",
+      "name": "actions/checkout",
+      "version": "v7.0.1",
+      "purl": "pkg:github/actions/checkout@v7.0.1",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "github-actions-usage-cataloger"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "github-action"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "github-actions-use-statement"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/.github/workflows/release.yml"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:github/actions/checkout@v7.0.1?package-id=28cb93222728331c",
+      "type": "library",
+      "name": "actions/checkout",
+      "version": "v7.0.1",
+      "purl": "pkg:github/actions/checkout@v7.0.1",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "github-actions-usage-cataloger"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "github-action"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "github-actions-use-statement"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/.github/workflows/scorecard.yml"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:github/actions/download-artifact@v8.0.2?package-id=16b35195c19c162d",
+      "type": "library",
+      "name": "actions/download-artifact",
+      "version": "v8.0.2",
+      "purl": "pkg:github/actions/download-artifact@v8.0.2",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "github-actions-usage-cataloger"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "github-action"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "github-actions-use-statement"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/.github/workflows/release.yml"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:github/actions/upload-artifact@v7.0.2?package-id=e80ff9ad60a97379",
+      "type": "library",
+      "name": "actions/upload-artifact",
+      "version": "v7.0.2",
+      "purl": "pkg:github/actions/upload-artifact@v7.0.2",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "github-actions-usage-cataloger"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "github-action"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "github-actions-use-statement"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/.github/workflows/release.yml"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:github/github/codeql-action@v4.39.3?package-id=a9bb89161c012511#analyze",
+      "type": "library",
+      "name": "github/codeql-action/analyze",
+      "version": "v4.39.3",
+      "purl": "pkg:github/github/codeql-action@v4.39.3#analyze",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "github-actions-usage-cataloger"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "github-action"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "github-actions-use-statement"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/.github/workflows/codeql.yml"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:github/github/codeql-action@v4.39.3?package-id=9d8c387413bf37f6#init",
+      "type": "library",
+      "name": "github/codeql-action/init",
+      "version": "v4.39.3",
+      "purl": "pkg:github/github/codeql-action@v4.39.3#init",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "github-actions-usage-cataloger"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "github-action"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "github-actions-use-statement"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/.github/workflows/codeql.yml"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:github/github/codeql-action@v4.39.2?package-id=4d127783665aa399#upload-sarif",
+      "type": "library",
+      "name": "github/codeql-action/upload-sarif",
+      "version": "v4.39.2",
+      "purl": "pkg:github/github/codeql-action@v4.39.2#upload-sarif",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "github-actions-usage-cataloger"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "github-action"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "github-actions-use-statement"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/.github/workflows/scorecard.yml"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:github/ossf/scorecard-action@v2.5.0?package-id=4fe78546da5c0427",
+      "type": "library",
+      "name": "ossf/scorecard-action",
+      "version": "v2.5.0",
+      "purl": "pkg:github/ossf/scorecard-action@v2.5.0",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "github-actions-usage-cataloger"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "github-action"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "github-actions-use-statement"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/.github/workflows/scorecard.yml"
+        }
+      ]
+    },
+    {
+      "bom-ref": "b0ee61db524d4bf0",
+      "type": "library",
+      "name": "tokenpanda",
+      "version": "0.1.20",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "apple-app-bundle-cataloger"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "apple-app-bundle"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "apple-app-bundle-entry"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/build/tokenpanda.app/Contents/Info.plist"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/tokenpanda-design?package-id=944aa2ccf7579139",
+      "type": "library",
+      "name": "tokenpanda-design",
+      "version": "UNKNOWN",
+      "purl": "pkg:npm/tokenpanda-design",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "javascript-lock-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "javascript"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "npm"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "javascript-npm-package-lock-entry"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/design/system/package-lock.json"
+        }
+      ]
+    },
+    {
+      "bom-ref": "ebff2c81fbaf921b",
+      "type": "file",
+      "name": "/.github/workflows/build.yml",
+      "hashes": [
+        {
+          "alg": "SHA-1",
+          "content": "d5d3339cbe6cae6867e278670e81956589cd6fb4"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "cb616f9d3ccf07617afd87641f7a455e3a046633b6abb9a0579618e5248f23f3"
+        }
+      ]
+    },
+    {
+      "bom-ref": "f4fe0eee66e1ba99",
+      "type": "file",
+      "name": "/.github/workflows/codeql.yml",
+      "hashes": [
+        {
+          "alg": "SHA-1",
+          "content": "125c14a9f084bf9a7d0e4353ea865b40df824bac"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "6a92703be64155cd8fae8ac9bf9ac5b86fac178567630275ed49c88b25cb8278"
+        }
+      ]
+    },
+    {
+      "bom-ref": "cc210d8a1a5f5704",
+      "type": "file",
+      "name": "/.github/workflows/release.yml",
+      "hashes": [
+        {
+          "alg": "SHA-1",
+          "content": "3e8832c15a4711ade758ce22c851d5308f8f1a14"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "17374698a4bc42b5103597c3146837573a68f789fcc511d2e78c082835afc5c1"
+        }
+      ]
+    },
+    {
+      "bom-ref": "f175f3b2ff568407",
+      "type": "file",
+      "name": "/.github/workflows/scorecard.yml",
+      "hashes": [
+        {
+          "alg": "SHA-1",
+          "content": "2af81cfbe08228ac224e88dd2d1f462c7bdd7bc0"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "e1c60c2560f3370ba4444493a27f687158bef5926b47e203a74d4da807f6881f"
+        }
+      ]
+    },
+    {
+      "bom-ref": "ecd4b7025833989d",
+      "type": "file",
+      "name": "/build/tokenpanda.app/Contents/Info.plist",
+      "hashes": [
+        {
+          "alg": "SHA-1",
+          "content": "d80f19566c8addbc0ae529743f6e0516f39b3709"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "8a18d18038c168b09227d904ea66a3f14db2ea53d105c6e7be1c72a2015b92d9"
+        }
+      ]
+    },
+    {
+      "bom-ref": "cd1822f8c7a52c4e",
+      "type": "file",
+      "name": "/design/system/package-lock.json",
+      "hashes": [
+        {
+          "alg": "SHA-1",
+          "content": "301532dd6c60777e90a58d51019a944bfac4b4b1"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "c863d6ef0929ee51e3e07563c76d9f6428557ac682a91a5416c1482ee25cb585"
+        }
+      ]
+    },
+    {
+      "type": "framework",
+      "bom-ref": "macos:AppKit",
+      "name": "AppKit",
+      "supplier": {
+        "name": "Apple Inc."
+      },
+      "description": "Part of macOS, linked at run time, not shipped"
+    },
+    {
+      "type": "framework",
+      "bom-ref": "macos:IOKit",
+      "name": "IOKit",
+      "supplier": {
+        "name": "Apple Inc."
+      },
+      "description": "Part of macOS, linked at run time, not shipped"
+    },
+    {
+      "type": "framework",
+      "bom-ref": "macos:ServiceManagement",
+      "name": "ServiceManagement",
+      "supplier": {
+        "name": "Apple Inc."
+      },
+      "description": "Part of macOS, linked at run time, not shipped"
+    },
+    {
+      "type": "framework",
+      "bom-ref": "macos:UserNotifications",
+      "name": "UserNotifications",
+      "supplier": {
+        "name": "Apple Inc."
+      },
+      "description": "Part of macOS, linked at run time, not shipped"
+    }
+  ]
+}
