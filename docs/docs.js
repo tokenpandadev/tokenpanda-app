@@ -303,11 +303,21 @@ return {PANDA_X, PANDA_DASH, EIGHTHS, NOW, WIN, STATES, L, BL, sp, col, rcol, wr
 /* documentation chrome: a box wider than its column scrolls inside itself and shows its edge (.xs in docs.css) */
 (() => {
 const SEL = '.dk .main table,.dk .main .spec,.dk .main .stage,.dk .main .state,.dk .nav .toc';
+/* a box marked .xs is measured on a hidden copy without the mark: taking the mark off the box itself and putting it
+   back rebuilt the scroll box on every call, which Chrome counted as a layout shift of the whole box (CLS 1.86 on
+   /audit at 412 px); the class changes only when the answer does */
+const wideAt = (e, room) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().width > room + 1;
 const fit = () => document.querySelectorAll(SEL).forEach(e => {
-  e.classList.remove('xs');
   const p = e.parentElement, cs = getComputedStyle(p);
   const room = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  if (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().width > room + 1) e.classList.add('xs');
+  let wide;
+  if (e.classList.contains('xs')) {
+    const c = e.cloneNode(true);
+    c.classList.remove('xs'); c.removeAttribute('id'); c.setAttribute('aria-hidden', 'true');
+    c.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;width:' + room + 'px';
+    p.appendChild(c); wide = wideAt(c, room); c.remove();
+  } else wide = wideAt(e, room);
+  if (wide !== e.classList.contains('xs')) e.classList.toggle('xs', wide);
 });
 let raf = 0;
 const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };

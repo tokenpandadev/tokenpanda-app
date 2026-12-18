@@ -44,7 +44,7 @@
 <h2 id="short">1  The short version</h2>
 <p>This is our own audit, run with AI agents against OWASP ASVS 5.0.0 Level 2. It is not an outside audit, and no outside firm has reviewed tokenpanda.</p>
 <p>The newest audit is a full audit of version 0.1.19 (commit <code>42bddc3</code>), finished on 11 November 2026. It has 3 open findings and 11 fixed or accepted. Each requirement below shows its result from the newest audit that checked it.</p>
-<table class="xs"><tr><th>Checked against</th><th class="n">pass</th><th class="n">fail</th><th class="n">does not apply</th></tr>
+<table class="xs" tabindex="0" aria-label="Results by standard"><tr><th>Checked against</th><th class="n">pass</th><th class="n">fail</th><th class="n">does not apply</th></tr>
 <tr><td>OWASP ASVS 5.0.0</td><td class="n">56</td><td class="n">4</td><td class="n">193</td></tr>
 <tr><td>Our checks, ISO/IEC 25010:2023 characteristics</td><td class="n">16</td><td class="n">7</td><td class="n">3</td></tr>
 <tr><td>Our platform checks</td><td class="n">3</td><td class="n">5</td><td class="n">1</td></tr>
@@ -148,7 +148,7 @@
 <p>The fix: Move the texts into a string catalog with EN as source, then add DE once he decides.</p>
 <p>Accepted in writing by the maintainer on 2026-11-11.</p>
 <p>Findings of earlier audits, with their state at the end of that audit:</p>
-<table class="xs"><tr><th>Audit</th><th>Finding</th><th>Severity</th><th>State</th></tr>
+<table class="xs" tabindex="0" aria-label="Findings of earlier audits"><tr><th>Audit</th><th>Finding</th><th>Severity</th><th>State</th></tr>
 <tr><td>2026-11-03, 0.1.10</td><td>F-1  Mac tab lists Claude Code sessions by their version number instead of a name</td><td>medium</td><td>fixed</td></tr>
 <tr><td>2026-11-03, 0.1.10</td><td>F-2  Install and Remove replace a symlinked settings.json with a regular file of mode 0755</td><td>medium</td><td>fixed</td></tr>
 <tr><td>2026-11-03, 0.1.10</td><td>F-3  The app is ad hoc signed, not notarised and without the hardened runtime: Gatekeeper blocks the first launch on every install</td><td>medium</td><td>accepted, a written decision</td></tr>
@@ -623,7 +623,7 @@
 <p>Next to ASVS it checks our own list, grouped by the ISO/IEC 25010 quality characteristics (stability, reliability, maintainability and the rest), and platform checks for a Mac app: signing, notarisation, the hardened runtime, entitlements, Apple's interface guidelines, accessibility and the privacy manifest. Those checks are ours and are named as ours; ISO's own text is not quoted.</p>
 <p>What this does not give: AI agents can miss things a person would find, and nobody outside the project has checked this work. If you find something, the <a href="https://github.com/tokenpandadev/tokenpanda-app/security/advisories/new">security advisory form</a> reaches me privately.</p>
 <h2 id="rounds">7  Every audit so far</h2>
-<table class="xs"><tr><th>Finished</th><th>Kind</th><th>Version</th><th>Commit</th><th class="n">checked</th><th class="n">findings</th></tr>
+<table class="xs" tabindex="0" aria-label="Every audit so far"><tr><th>Finished</th><th>Kind</th><th>Version</th><th>Commit</th><th class="n">checked</th><th class="n">findings</th></tr>
 <tr><td>2026-11-03</td><td>full audit</td><td>0.1.10</td><td><code>22b059f</code></td><td class="n">285</td><td class="n">15</td></tr>
 <tr><td>2026-11-04</td><td>release audit</td><td>0.1.13</td><td><code>1237d84</code></td><td class="n">56</td><td class="n">7</td></tr>
 <tr><td>2026-11-04</td><td>release audit</td><td>0.1.14</td><td><code>2bc3011</code></td><td class="n">56</td><td class="n">12</td></tr>
