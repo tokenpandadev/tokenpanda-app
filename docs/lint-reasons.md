@@ -2,13 +2,13 @@
 
 The apple-native lint (`lint.py Sources`) warns on UI timed by a delay. These three delays wait for something outside
 the app, so no state or task can drive them. The release gate reads this file: every kept warning is named here by
-file and line.
+file and function, as line numbers move with every edit.
 
-- Sources/App/Controller.swift:184: the first launch checks once, 5 s after start, whether macOS shows the menu bar
+- Sources/App/Controller.swift, applicationDidFinishLaunching: the first launch checks once, 5 s after start, whether macOS shows the menu bar
   item (macOS 26 can keep a new item switched off, a full bar hides it behind the notch). The menu bar sends no event
   when an item is placed, so a later look is the only way.
-- Sources/App/Controller.swift:484: the same check tries again every 30 s, at most 10 times, while the screen is
+- Sources/App/ControllerHiddenIcon.swift, checkItemShows: the same check tries again every 30 s, at most 10 times, while the screen is
   locked or asleep or the menu bar hidden. macOS sends no event when the item becomes visible.
-- Sources/App/ProblemReportSource.swift:33: the VoiceOver announcement after "Copy a problem report" is posted
+- Sources/App/ProblemReportSource.swift, copyProblemReport: the VoiceOver announcement after "Copy a problem report" is posted
   0.25 s after the click, after the redraw. Posted at once, the rebuilt lines made VoiceOver read the button again and
   cut the announcement (heard on a real Mac, 09.11.2026).
