@@ -11,7 +11,7 @@
 #   TOKENPANDA_SIGN_ID="Developer ID Application: <name> (<team>)" scripts/build-app.sh <version>
 set -eu
 cd "$(dirname "$0")/.."
-VERSION="${1:-0.1.20}"
+VERSION="${1:-0.1.21}"
 NAME="tokenpanda"
 BUNDLE_ID="dev.tokenpanda.app"
 BUILD="build"
