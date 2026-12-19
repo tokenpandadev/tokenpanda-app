@@ -63,6 +63,17 @@ def test_a_developer_id_build_needs_a_committed_tree():
     assert not (r / "log").exists()
 
 
+def test_the_shipped_binary_is_stripped_before_signing_and_the_dsym_stays_out():
+    """app_bundle.py symbols: no local symbols in the app; the dSYM is made first and kept in build/, outside the app."""
+    s = SCRIPT.read_text()
+    dsym = s.index('xcrun dsymutil "$BIN" -o "$DSYM"')
+    strip = s.index('xcrun strip -S -x "$APP/Contents/MacOS/$NAME"')
+    sign = s.index("codesign --force")
+    assert dsym < strip < sign
+    assert 'DSYM="$BUILD/$NAME-$VERSION.dSYM"' in s and "-debug-info-format dwarf" in s
+    assert "ditto -c -k --keepParent \"$APP\" \"$ZIP\"" in s
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):

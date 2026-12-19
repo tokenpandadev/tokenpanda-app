@@ -17,9 +17,11 @@ BUNDLE_ID="dev.tokenpanda.app"
 BUILD="build"
 APP="$BUILD/$NAME.app"
 
-# No debug information at all: with it the binary's debug map lists every object file with the folder it was built in
-# (audit F-18). Until 0.1.18 the linker's -S left the map out, and dsymutil then warned "no debug symbols in executable"
-# at every release build (audit F-64); with -debug-info-format none there is nothing to map, so neither appears.
+# Debug information goes into a dSYM that stays on the build Mac and never ships: the binary is built with DWARF,
+# dsymutil writes build/tokenpanda-<version>.dSYM (build/ is gitignored; the zip, the upload and the SBOM leave it
+# out), then the copy in the bundle is stripped of its debug map and its local symbols (strip -S -x) before it is
+# signed. So the shipped binary names no object file or build folder (audit F-18) and no internal function, and a crash
+# report is read with the dSYM. dsymutil finds the debug map it needs, so it no longer warns (audit F-64).
 # The SDK stamp: SwiftPM links without the SDK's version, so the binary would say SDK 14.0 (the deployment target) and
 # macOS would treat the app as built for macOS 14. The stamp is set to the SDK the code is compiled against.
 SIGN_ID="${TOKENPANDA_SIGN_ID:--}"
@@ -30,7 +32,7 @@ SDK_VERSION=$(xcrun --sdk macosx --show-sdk-version)
 MIN_MACOS=$(sed -n 's/.*\.macOS(\.v\([0-9]*\)).*/\1/p' Package.swift).0
 # the build's own exit decides, never the filter's: a failed build must not package an older binary (audit F-88)
 LOG=$(mktemp "${TMPDIR:-/tmp}/tokenpanda-build.XXXXXX")
-if swift build -c release -debug-info-format none -Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_MACOS" \
+if swift build -c release -debug-info-format dwarf -Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_MACOS" \
     -Xlinker "$SDK_VERSION" > "$LOG" 2>&1; then rc=0; else rc=$?; fi
 grep -v "ld: warning: search path" "$LOG" || true
 rm -f "$LOG"
@@ -38,9 +40,14 @@ rm -f "$LOG"
 BIN=".build/release/$NAME"
 [ -x "$BIN" ] || { echo "release binary missing"; exit 1; }
 
+DSYM="$BUILD/$NAME-$VERSION.dSYM"
+scripts/remove-built.sh "$DSYM"
+xcrun dsymutil "$BIN" -o "$DSYM"
 scripts/remove-built.sh "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/$NAME"
+# before the signature, which covers the stripped binary
+xcrun strip -S -x "$APP/Contents/MacOS/$NAME"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/PrivacyInfo.xcprivacy "$APP/Contents/Resources/PrivacyInfo.xcprivacy"
 cat > "$APP/Contents/Info.plist" <<EOF
@@ -77,7 +84,7 @@ ZIP="$BUILD/$NAME-$VERSION.zip"
 scripts/remove-built.sh "$ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
 ( cd "$BUILD" && shasum -a 256 "$(basename "$ZIP")" ) | tee "$ZIP.sha256"
-echo "built $APP and $ZIP"
+echo "built $APP and $ZIP; symbols kept in $DSYM, never shipped"
 
 # the software bill of materials of this release, next to the zip: build/tokenpanda-<version>.cdx.json
 scripts/sbom.sh "$VERSION"
