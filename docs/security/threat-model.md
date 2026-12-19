@@ -55,7 +55,7 @@ There is no network boundary. The app has no network code (docs/privacy.html; do
 | S4 | T2 | A crafted session id in the feed names a path outside the sessions folder | The script keeps only hex digits and dashes from session_id (hook/statusline.sh:8) | met |
 | S5 | T2 | A session id with a line break is accepted by the app's id check | The id must be exactly 36 bytes and match the UUID pattern, so nothing may follow it (Sources/Feed/Restore.swift:157-158, spec 25.65, finding F-116 fixed in 0.1.21) | met |
 | S6 | T2 | Prompt text or tool output is kept by the app | Only type, time, ids, model, folder name and token counts are kept (README, Privacy rule 2); memory/ and tool-results/ never named (Sources/Transcripts/Locator.swift:24) | met |
-| S7 | T2 | A link or a special file in a transcript folder makes the app read elsewhere | Transcripts opened only as regular files (Sources/Transcripts/Locator.swift:82); no recursive walk (Locator.swift:23-24) | met |
+| S7 | T2 | A link or a special file in a transcript folder makes the app read elsewhere | Only regular files are read, so a device, pipe or socket is skipped (Sources/Transcripts/Locator.swift:82); no recursive walk (Locator.swift:23-24). But the check uses stat(), which follows links: a .jsonl link under ~/.claude/projects, or a linked project or subagents folder, is read wherever it points (Locator.swift:51-71, 81-82). It is read only, never written, and only its usage lines are kept (S6) | partly: links are followed, open |
 | S8 | T1 | hook.sh in the data folder runs on every status line of every Claude Code session; a process running as the user could replace it and persist | hook.sh is written 0755 (Sources/Feed/Hook.swift:243, 275); no hash check before it runs | open: no decision on file accepts this; same-user malware (T1) can also change settings.json directly |
 | S9 | T1 | A planted start script runs on Reopen | Reopen folders 0700 under the data folder, one new folder per Reopen, scripts made 0600 then 0700 (Sources/Feed/Launch.swift:462-473); old folders deleted (docs/writes-tested.md `7f6c6123f085`, `6a2bd5a1a8de`) | met |
 | S10 | T2 | A session name or start option becomes shell code in a Reopen script | Every value single quoted (Sources/Feed/Restore.swift:155-161); inline JSON values of --settings and --mcp-config never kept (Restore.swift:71) | met |
@@ -76,6 +76,7 @@ The app is not sandboxed. The transcript reader needs `~/.claude`, the process l
 
 ## 6. What stays open
 
+- S7: a .jsonl file or a project or subagents folder under a transcript root that is a link is followed and read wherever it points (stat() in Sources/Transcripts/Locator.swift:82). Read only, never written; no change before 0.1.21.
 - S8: hook.sh can be swapped by a process running as the user; no hash check and no written acceptance.
 - Open findings of the last audit with no user impact: CR-2, F-80, F-82, F-113, F-114, F-120, F-121, F-130, CR3-2, CR3-3.
 - Accepted findings of the last audit: F-78, F-83, F-85, F-100, F-101, F-102, F-103, F-108, F-109, F-110, F-122, F-124, F-125, F-129, NF-4, RC-1, CR5-2.
