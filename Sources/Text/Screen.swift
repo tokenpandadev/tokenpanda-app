@@ -174,6 +174,8 @@ public struct SettingsTab: Sendable, Equatable {
     public var hookScriptMissing: Bool   // settings.json points at a hook script that is gone
     public var version: String?          // "tokenpanda 0.1.9", under the privacy lines
     public var removeScriptError: String? = nil   // remove.sh could not be written: brew's zap cannot put the entry back
+    public var hookBlocked: String? = nil   // a settings.json may still hold the entry but cannot be read: said under Remove
+    public var hookInstallable = true      // false when every folder without the entry is blocked: no Install row
     public var reportCopied: Bool?       // "Copy a problem report" since the panel opened: true copied, false refused, nil not clicked
     public var fiveHour = true           // false once the feed has plan figures without a 5h window (Ultra): the nudge row names 80% only
     public init(macInBar: Bool, nudges: Bool, listPrice: Bool, nudgeNote: String? = nil, hookInstalled: Bool = false, hookError: String? = nil,

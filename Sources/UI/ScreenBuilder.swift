@@ -364,14 +364,14 @@ public enum ScreenBuilder {
     public static func screen(_ i: LiveInput) -> Screen {
         let (sessions, more) = sessionViews(i)
         let claude = ClaudeTab(limits: limitsView(i), sessions: sessions, moreSessions: more, tokens: tokensView(i), weeks: weekViews(i))
-        let settings = SettingsTab(macInBar: i.macInBar, nudges: i.nudges, listPrice: i.listPrice, nudgeNote: i.nudgeNote,
-                                   hookInstalled: i.hook.installed, hookError: i.hookError, keepAwake: i.keepAwake,
-                                   keepAwakeWhileOpen: i.keepAwakeWhileOpen, awakeNote: awakeNote(i.awake), openAtLogin: i.login, loginError: i.loginError,
-                                   restoreSessions: i.restoreSessions, hookSlowerRefresh: !i.hook.installed && i.hook.slowerRefresh != nil,
-                                   hookSomeInstalled: i.hook.anyInstalled && !i.hook.installed, hookTargets: i.hook.targets,
-                                   hookScriptMissing: i.hook.scriptMissing, version: i.version.map { "tokenpanda " + $0 })
-        var s = settings
-        s.removeScriptError = i.removeScriptError
+        var s = SettingsTab(macInBar: i.macInBar, nudges: i.nudges, listPrice: i.listPrice, nudgeNote: i.nudgeNote,
+                            hookInstalled: i.hook.installed, hookError: i.hookError, keepAwake: i.keepAwake,
+                            keepAwakeWhileOpen: i.keepAwakeWhileOpen, awakeNote: awakeNote(i.awake), openAtLogin: i.login, loginError: i.loginError,
+                            restoreSessions: i.restoreSessions, hookSlowerRefresh: !i.hook.installed && i.hook.slowerRefresh != nil,
+                            hookSomeInstalled: i.hook.anyInstalled && !i.hook.installed, hookTargets: i.hook.targets,
+                            hookScriptMissing: i.hook.scriptMissing, version: i.version.map { "tokenpanda " + $0 })
+        s.removeScriptError = i.removeScriptError; s.hookInstallable = i.hook.installable
+        s.hookBlocked = i.hook.blocked.map { Grammar.hookBlockedLine(target: $0.target, cause: $0.cause, closedFolder: $0.closedFolder) }
         s.reopenApp = i.reopenApp
         s.reportCopied = i.reportCopied
         if let l = i.feed.limits, l.active("seven_day") != nil, l.active("five_hour") == nil { s.fiveHour = false }

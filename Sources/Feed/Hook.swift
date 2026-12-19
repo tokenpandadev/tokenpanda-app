@@ -41,25 +41,7 @@ public enum HookScript {
     }
 }
 
-public struct HookStatus: Sendable, Equatable {
-    public var installed: Bool
-    public var previousCommand: String?   // a status line command that is not ours, when one exists
-    public var hooksDisabled: Bool        // disableAllHooks is true: Claude Code runs no status line from this file
-    /// The user's own refreshInterval when it is longer than 5 s: before install the one Install would lower,
-    /// from install the one it lowered, for Remove to put back when the backup file is gone.
-    public var slowerRefresh: Double?
-    /// settings.json points at our script but the script is gone (a zap, a deleted data folder): not installed, Install puts it back.
-    public var scriptMissing: Bool
-    /// With several settings folders: installed in at least one of them. Equal to installed for one folder.
-    public var anyInstalled: Bool
-    /// The settings folders Install writes to, as the user knows them: "~/.claude", "~/.claude-work".
-    public var targets: [String]
-    public init(installed: Bool, previousCommand: String?, hooksDisabled: Bool = false, slowerRefresh: Double? = nil,
-                scriptMissing: Bool = false, anyInstalled: Bool? = nil, targets: [String] = ["~/.claude"]) {
-        self.installed = installed; self.previousCommand = previousCommand; self.hooksDisabled = hooksDisabled; self.slowerRefresh = slowerRefresh
-        self.scriptMissing = scriptMissing; self.anyInstalled = anyInstalled ?? installed; self.targets = targets
-    }
-}
+// HookStatus is in HookStatus.swift, with what Remove cannot reach (F-108, F-109).
 
 public enum HookError: Error, Sendable, CustomStringConvertible {
     case cannotReadSettings(String)
@@ -860,8 +842,10 @@ public struct FolderClock: Sendable, Equatable {
 public struct HookSet: Sendable {
     public let hooks: [Hook]
     public let targets: [String]
+    let home: URL
 
     public init(folders: [URL], dataDir: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+        self.home = home
         hooks = folders.map { Hook(settingsURL: $0.appendingPathComponent("settings.json"), dataDir: dataDir, id: ConfigFolders.id(for: $0, home: home)) }
         targets = folders.map { ConfigFolders.display($0, home: home) }
     }
@@ -872,10 +856,12 @@ public struct HookSet: Sendable {
         let installed = each.allSatisfy(\.installed)
         let pending = each.filter { !$0.installed }
         let ins = each.filter(\.installed)
-        return HookStatus(installed: installed, previousCommand: pending.compactMap(\.previousCommand).first,
-                          hooksDisabled: !ins.isEmpty && ins.allSatisfy(\.hooksDisabled),
-                          slowerRefresh: pending.compactMap(\.slowerRefresh).first,
-                          scriptMissing: each.contains(where: \.scriptMissing), anyInstalled: !ins.isEmpty, targets: targets)
+        var st = HookStatus(installed: installed, previousCommand: pending.compactMap(\.previousCommand).first,
+                            hooksDisabled: !ins.isEmpty && ins.allSatisfy(\.hooksDisabled),
+                            slowerRefresh: pending.compactMap(\.slowerRefresh).first,
+                            scriptMissing: each.contains(where: \.scriptMissing), anyInstalled: !ins.isEmpty, targets: targets)
+        markBlocked(&st, each)
+        return st
     }
 
     /// One date that moves when any settings.json moves, appears or goes.

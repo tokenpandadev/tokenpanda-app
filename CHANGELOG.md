@@ -8,6 +8,8 @@
 - When the panel opens again, the first arrow key shows the keyboard's ring where it was, and the next one moves from there.
 - The weekly and 5h nudges come once per window also when the reset time Claude Code reports moves by a few seconds or an hour.
 - The window that says the icon is not visible in the menu bar closes the panel first, so Return there answers only the window.
+- When settings.json is broken but still holds the status line entry, Settings offers Remove, not Install, and says why it cannot remove it yet before you click.
+- When Remove cannot reach settings.json because a folder on the way is closed, Remove stays offered and the line under it names that folder.
 
 ## 0.1.20, 2026-12-05
 

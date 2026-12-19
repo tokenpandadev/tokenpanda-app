@@ -507,7 +507,8 @@ public enum Grammar {
         if s.restoreSessions { out += reopenAppRow(s.reopenApp) }
         out.append(blank)
         out += hookRow(installed: s.hookInstalled, someInstalled: s.hookSomeInstalled, error: s.hookError, slowerRefresh: s.hookSlowerRefresh,
-                       targets: s.hookTargets, scriptMissing: s.hookScriptMissing, removeScriptError: s.removeScriptError)
+                       targets: s.hookTargets, scriptMissing: s.hookScriptMissing, removeScriptError: s.removeScriptError,
+                       blocked: s.hookBlocked, installable: s.hookInstallable)
         out.append(blank)
         out += reportRow(copied: s.reportCopied)
         out.append(blank)
@@ -570,36 +571,7 @@ public enum Grammar {
     /// The Open at login row's action key. Not a preference: the state is the system's.
     public static let loginKey = "openAtLogin"
 
-    /// Said where the click is when Install lowers the user's own refreshInterval: their command then runs that often too.
-    static let refreshLine = "your status line then refreshes every 5 s"
-
-    /// The status line entry: one click installs it, one click removes it and puts the previous entry back.
-    /// With several settings folders installed in some and not in others, both rows show: Install adds the missing ones.
-    public static func hookRow(installed: Bool, someInstalled: Bool = false, error: String?, slowerRefresh: Bool = false,
-                               targets: [String] = ["~/.claude"], scriptMissing: Bool = false, removeScriptError: String? = nil) -> [Line] {
-        var out: [Line] = []
-        if !installed {
-            let label = "Install the status line entry"
-            out.append(Line([sp(" "), Piece(label, .text, action: .install)], hover: true, label: label))
-            let target = targets.count <= 1 ? "one entry in \(targets.first ?? "~/.claude")/settings.json"
-                                            : "one entry in each of " + targets.joined(separator: ", ")
-            out += dimLines(target, indent: 5)
-            if scriptMissing { out += dimLines("the hook script is gone, Install puts it back", indent: 5) }
-            if slowerRefresh { out.append(L(sp("     "), sp(refreshLine, .dim))) }
-        }
-        if installed || someInstalled {
-            let label = "Remove the status line entry", help = "puts back what statusLine held before"
-            // the dim line is the button's help, said with it, and no VoiceOver stop of its own (F-125)
-            out.append(Line([sp(" "), Piece(label, .text, action: .uninstall)], hover: true, label: label, help: help))
-            out.append(L(sp("     "), sp(help, .dim)).silent)
-        }
-        if let error { out += dimLines(error, indent: 5) }
-        if let e = removeScriptError { out += dimLines(removeScriptNote + e, indent: 5) }
-        return out
-    }
-
-    /// Said when remove.sh cannot be written: the zap runs it to put the previous status line back.
-    public static let removeScriptNote = "Could not write remove.sh, so brew uninstall --zap cannot put your status line back: "
+    // hookRow and its lines are in GrammarHook.swift (0.1.21, so this file does not grow).
 
     public static func popover(_ s: Screen) -> [Line] {
         var out = header(line: s.headerLine, tab: s.tab, warn: s.warn) + [blank]
