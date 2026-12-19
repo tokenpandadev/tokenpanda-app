@@ -610,6 +610,9 @@
 <details><summary>appkit-check AK-TYPE-1 ItemImage.swift (UITokens.itemGlyphSize, UITokens.itemDigitsSize); LineView.swift (UITokens.panelFontSize)</summary>
 <p>real but intended: fixed monospaced grid and menu bar digits. Named by the token, as the line numbers move with every edit.</p>
 </details>
+<details><summary>appkit-check AK-KEY-1 LineView (the class)</summary>
+<p>false positive, from 0.1.21: LineView draws the keyboard's ring. draw calls drawFocusRing, which strokes a ring round the focused control behind a guard on focusVisible; the check looks only for an if on focus followed by a stroke, and the ring moved behind a guard when draw was split. Flow tests on a VM show the ring.</p>
+</details>
 <details><summary>appkit-check AK-CONTRAST-0 Controller.swift:648, LineView.swift:485</summary>
 <p>note: translucent tint; not checked on screen in this audit.</p>
 </details>
