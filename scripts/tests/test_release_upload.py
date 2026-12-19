@@ -79,7 +79,16 @@ source=Notarized Developer ID}" >&2
 
 def _git(d, *args):
     env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+    if args[0] != "init":
+        _own_repo(d)
     return subprocess.run(["git", *args], cwd=d, env=env, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def _own_repo(d):
+    """A fixture repo is its own: .git/config in it and git's top level is the folder itself, else no write or commit
+    (lesson 2026-12-18: a fixture whose init failed let git walk up and commit into the real repo)."""
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=d, capture_output=True, text=True).stdout.strip()
+    assert (Path(d) / ".git" / "config").is_file() and top == os.path.realpath(d), f"not a fixture repo: {d} ({top})"
 
 
 def upload(view, good_sum=True, inside="9.9.9", sbom_hash=None, sbom_commit=None, cask_ver="9.9.9", cask_sha=None,

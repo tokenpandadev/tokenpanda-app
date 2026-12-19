@@ -49,6 +49,9 @@ def test_a_developer_id_build_needs_a_committed_tree():
     shutil.copy(SCRIPT, r / "scripts" / "build-app.sh")
     git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
     subprocess.run(git + ["init", "-q"], cwd=r, check=True)
+    # the fixture repo is its own before anything is committed (lesson 2026-12-18)
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=r, capture_output=True, text=True).stdout.strip()
+    assert (r / ".git" / "config").is_file() and top == os.path.realpath(r), f"not a fixture repo: {r} ({top})"
     subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "x"], cwd=r, check=True)
     (r / "changed.swift").write_text("x")
     stubs = r / "stubs"
