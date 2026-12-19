@@ -4,7 +4,6 @@
 import AppKit
 import Feed
 import Text
-import UI
 
 extension Controller {
     /// A switch on the Settings tab; Open at login goes to the system's own service.
