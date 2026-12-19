@@ -14,7 +14,8 @@ H=$(mktemp -d "${TMPDIR:-/tmp}/tokenpanda-tload.XXXXXX")
 AP=
 trap 'kill ${AP:-} 2>/dev/null; wait 2>/dev/null; rm -rf "$H"' EXIT
 mkdir -p "$H/home" "$H/tmp"
-swift build -Xswiftc -O --scratch-path "$H/build" 2>&1 | tail -1
+swift build -Xswiftc -O --scratch-path "$H/build" > "$H/build.log" 2>&1 || { tail -20 "$H/build.log"; exit 1; }
+tail -1 "$H/build.log"
 python3 -I scripts/transcript-load.py "$H/home" > /dev/null || exit 2
 python3 -I scripts/transcript-load.py "$H/home" --append $((PASSES * 2 + 20)) 12 & AP=$!
 out=$(env -u CLAUDE_CONFIG_DIR CFFIXED_USER_HOME="$H/home" HOME="$H/home" TMPDIR="$H/tmp/" perl -e 'alarm 300; exec @ARGV' \

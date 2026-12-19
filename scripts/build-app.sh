@@ -83,7 +83,8 @@ codesign --verify --verbose=2 "$APP"
 ZIP="$BUILD/$NAME-$VERSION.zip"
 scripts/remove-built.sh "$ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
-( cd "$BUILD" && shasum -a 256 "$(basename "$ZIP")" ) | tee "$ZIP.sha256"
+( cd "$BUILD" && shasum -a 256 "$(basename "$ZIP")" > "$(basename "$ZIP").sha256" )
+cat "$ZIP.sha256"
 echo "built $APP and $ZIP; symbols kept in $DSYM, never shipped"
 
 # the software bill of materials of this release, next to the zip: build/tokenpanda-<version>.cdx.json

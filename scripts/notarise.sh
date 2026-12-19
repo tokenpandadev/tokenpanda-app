@@ -61,7 +61,8 @@ grep -q "source=Notarized Developer ID" "$OUT" || { echo "Gatekeeper does not re
 # the stapled app is what ships: zip it again, same way as build-app.sh, and rewrite its SHA-256
 scripts/remove-built.sh "$ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
-( cd "$BUILD" && shasum -a 256 "$(basename "$ZIP")" ) | tee "$ZIP.sha256"
+( cd "$BUILD" && shasum -a 256 "$(basename "$ZIP")" > "$(basename "$ZIP").sha256" )
+cat "$ZIP.sha256"
 # the SBOM records the zip's hash, so it is written again for the zip that ships
 scripts/sbom.sh "$VERSION"
 echo "notarised and stapled $APP, zipped $ZIP"
