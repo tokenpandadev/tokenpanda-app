@@ -11,7 +11,8 @@ public struct HookStatus: Sendable, Equatable {
     /// The user's own refreshInterval when it is longer than 5 s: before install the one Install would lower,
     /// from install the one it lowered, for Remove to put back when the backup file is gone.
     public var slowerRefresh: Double?
-    /// settings.json points at our script but the script is gone (a zap, a deleted data folder): not installed, Install puts it back.
+    /// settings.json points at our script but the script is gone (a zap, a deleted data folder): not installed,
+    /// Install puts it back.
     public var scriptMissing: Bool
     /// With several settings folders: installed in at least one of them. Equal to installed for one folder.
     public var anyInstalled: Bool
@@ -19,13 +20,22 @@ public struct HookStatus: Sendable, Equatable {
     public var targets: [String]
     /// A settings.json that may still hold the entry but that tokenpanda cannot read now: Remove stays offered and the
     /// row says why before any click. Set by HookSet.status only.
-    public var blocked: HookBlocked? = nil
+    public var blocked: HookBlocked?
     /// A folder is left that Install can write to. false when every folder without the entry is blocked.
     public var installable = true
+
+    /// One settings folder: anyInstalled is installed.
     public init(installed: Bool, previousCommand: String?, hooksDisabled: Bool = false, slowerRefresh: Double? = nil,
-                scriptMissing: Bool = false, anyInstalled: Bool? = nil, targets: [String] = ["~/.claude"]) {
-        self.installed = installed; self.previousCommand = previousCommand; self.hooksDisabled = hooksDisabled; self.slowerRefresh = slowerRefresh
-        self.scriptMissing = scriptMissing; self.anyInstalled = anyInstalled ?? installed; self.targets = targets
+                scriptMissing: Bool = false, targets: [String] = ["~/.claude"]) {
+        self.init(installed: installed, previousCommand: previousCommand, hooksDisabled: hooksDisabled,
+                  slowerRefresh: slowerRefresh, scriptMissing: scriptMissing, anyInstalled: installed, targets: targets)
+    }
+
+    public init(installed: Bool, previousCommand: String?, hooksDisabled: Bool = false, slowerRefresh: Double? = nil,
+                scriptMissing: Bool = false, anyInstalled: Bool, targets: [String] = ["~/.claude"]) {
+        self.installed = installed; self.previousCommand = previousCommand; self.hooksDisabled = hooksDisabled
+        self.slowerRefresh = slowerRefresh; self.scriptMissing = scriptMissing; self.anyInstalled = anyInstalled
+        self.targets = targets
     }
 }
 
@@ -35,7 +45,7 @@ public struct HookBlocked: Sendable, Equatable {
     public var target: String?
     /// The system's cause, as Hook.unreadable says it: "settings.json is not valid JSON".
     public var cause: String
-    /// The folder on the way to settings.json that tokenpanda may not open, as the user knows it: "~/closed".
+    /// The first folder on the way to settings.json that tokenpanda may not open, as the user knows it: "~/closed".
     public var closedFolder: String?
     public init(target: String? = nil, cause: String, closedFolder: String? = nil) {
         self.target = target; self.cause = cause; self.closedFolder = closedFolder
@@ -43,17 +53,22 @@ public struct HookBlocked: Sendable, Equatable {
 }
 
 extension Hook {
-    /// What keeps Remove from taking the entry out now though it may be there, or nil. As remove.sh reads it: a file
-    /// that opens but does not parse counts only when its text names this hook's script, slashes escaped or not; a file
-    /// tokenpanda cannot open counts while the hook script or the saved entry is there (mayBeOurs).
+    /// What keeps Remove from taking the entry out now though it may be there, or nil. Only while the hook script or
+    /// the saved entry is there (mayBeOurs). A file that opens but does not parse counts only when its bytes hold this
+    /// hook's command as remove.sh's nocmd looks for it: as is, with each backslash doubled, then with each slash
+    /// escaped too. A file tokenpanda cannot open counts as it is, since nothing in it can be read.
     func blocked(home: URL) -> HookBlocked? {
         guard mayBeOurs else { return nil }
-        if let d = SafeFile.read(settingsURL) {
-            let text = String(decoding: d, as: UTF8.self), p = hookPath.path
-            guard text.contains(p) || text.contains(p.replacingOccurrences(of: "/", with: "\\/")) else { return nil }
-        }
-        return HookBlocked(cause: Self.unreadable(settingsURL),
-                           closedFolder: Self.closedFolder(settingsURL).map { ConfigFolders.display($0, home: home) })
+        if let d = SafeFile.read(settingsURL), !Self.holds(d, command: hookCommand) { return nil }
+        let closed = Self.closedFolder(settingsURL).map { ConfigFolders.display($0, home: home) }
+        return HookBlocked(cause: Self.unreadable(settingsURL), closedFolder: closed)
+    }
+
+    /// The command in a file's bytes, the three ways remove.sh greps for it.
+    static func holds(_ data: Data, command: String) -> Bool {
+        let doubled = command.replacingOccurrences(of: "\\", with: "\\\\")
+        let escaped = doubled.replacingOccurrences(of: "/", with: "\\/")
+        return [command, doubled, escaped].contains { data.range(of: Data($0.utf8)) != nil }
     }
 
     /// The first folder on the way to the file, following links (at most 32, as remove.sh), that the system does not
@@ -67,17 +82,18 @@ extension Hook {
                 if access(dir, X_OK) != 0 && errno == EACCES { return URL(fileURLWithPath: dir, isDirectory: true) }
             }
             guard let link = try? FileManager.default.destinationOfSymbolicLink(atPath: path) else { return nil }
-            path = link.hasPrefix("/") ? link : ((path as NSString).deletingLastPathComponent as NSString).appendingPathComponent(link)
+            let parent = (path as NSString).deletingLastPathComponent as NSString
+            path = link.hasPrefix("/") ? link : parent.appendingPathComponent(link)
         }
         return nil
     }
 }
 
 extension HookSet {
-    /// Fills in the first folder whose settings.json may hold the entry but cannot be read, named when there are several,
-    /// and whether a folder without the entry is left that Install can write to.
+    /// Fills in the first folder whose settings.json may hold the entry but cannot be read, named when there are
+    /// several, and whether a folder without the entry is left that Install can write to.
     func markBlocked(_ st: inout HookStatus, _ each: [HookStatus]) {
-        var first: HookBlocked? = nil
+        var first: HookBlocked?
         var installable = false
         for (i, h) in hooks.enumerated() where !each[i].installed {
             if var b = h.blocked(home: home) {

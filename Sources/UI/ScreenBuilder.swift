@@ -366,14 +366,14 @@ public enum ScreenBuilder {
         let claude = ClaudeTab(limits: limitsView(i), sessions: sessions, moreSessions: more, tokens: tokensView(i), weeks: weekViews(i))
         var s = SettingsTab(macInBar: i.macInBar, nudges: i.nudges, listPrice: i.listPrice, nudgeNote: i.nudgeNote,
                             hookInstalled: i.hook.installed, hookError: i.hookError, keepAwake: i.keepAwake,
-                            keepAwakeWhileOpen: i.keepAwakeWhileOpen, awakeNote: awakeNote(i.awake), openAtLogin: i.login, loginError: i.loginError,
-                            restoreSessions: i.restoreSessions, hookSlowerRefresh: !i.hook.installed && i.hook.slowerRefresh != nil,
+                            keepAwakeWhileOpen: i.keepAwakeWhileOpen, awakeNote: awakeNote(i.awake),
+                            openAtLogin: i.login, loginError: i.loginError, restoreSessions: i.restoreSessions,
+                            hookSlowerRefresh: !i.hook.installed && i.hook.slowerRefresh != nil,
                             hookSomeInstalled: i.hook.anyInstalled && !i.hook.installed, hookTargets: i.hook.targets,
                             hookScriptMissing: i.hook.scriptMissing, version: i.version.map { "tokenpanda " + $0 })
-        s.removeScriptError = i.removeScriptError; s.hookInstallable = i.hook.installable
-        s.hookBlocked = i.hook.blocked.map { Grammar.hookBlockedLine(target: $0.target, cause: $0.cause, closedFolder: $0.closedFolder) }
-        s.reopenApp = i.reopenApp
-        s.reportCopied = i.reportCopied
+        s.removeScriptError = i.removeScriptError; s.reopenApp = i.reopenApp; s.reportCopied = i.reportCopied
+        s.hookInstallable = i.hook.installable; s.hookBlocked = i.hook.blocked.map {
+            Grammar.hookBlockedLine(target: $0.target, cause: $0.cause, closedFolder: $0.closedFolder) }
         if let l = i.feed.limits, l.active("seven_day") != nil, l.active("five_hour") == nil { s.fiveHour = false }
         return Screen(tab: i.tab, headerLine: headerLine(i), warn: i.warn, claude: claude, mac: macTab(i), settings: s)
     }

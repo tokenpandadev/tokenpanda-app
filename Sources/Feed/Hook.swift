@@ -854,12 +854,12 @@ public struct HookSet: Sendable {
     public func status() -> HookStatus {
         let each = hooks.map { $0.status() }
         let installed = each.allSatisfy(\.installed)
-        let pending = each.filter { !$0.installed }
-        let ins = each.filter(\.installed)
+        let pending = each.filter { !$0.installed }, ins = each.filter(\.installed)
         var st = HookStatus(installed: installed, previousCommand: pending.compactMap(\.previousCommand).first,
                             hooksDisabled: !ins.isEmpty && ins.allSatisfy(\.hooksDisabled),
                             slowerRefresh: pending.compactMap(\.slowerRefresh).first,
-                            scriptMissing: each.contains(where: \.scriptMissing), anyInstalled: !ins.isEmpty, targets: targets)
+                            scriptMissing: each.contains(where: \.scriptMissing), anyInstalled: !ins.isEmpty,
+                            targets: targets)
         markBlocked(&st, each)
         return st
     }
