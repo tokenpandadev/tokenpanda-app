@@ -1,0 +1,19 @@
+{
+ "commit": "bf14ec4",
+ "metrics": {
+  "Claude tab, heavy ms": 5.69,
+  "Claude tab, projects, heavy ms": 5.75,
+  "Claude tab, projects, realistic ms": 4.01,
+  "Claude tab, realistic ms": 3.92,
+  "Claude tab, sessions, heavy ms": 5.75,
+  "Claude tab, sessions, realistic ms": 3.8,
+  "Mac tab, heavy ms": 5.25,
+  "Mac tab, realistic ms": 4.44,
+  "Menu bar item, heavy ms": 0.11,
+  "Menu bar item, realistic ms": 0.12,
+  "Settings tab, heavy ms": 3.45,
+  "Settings tab, realistic ms": 2.95
+ },
+ "source": "docs/proof/view-switch-budgets-2026-12-05.txt, the last measurement before 0.1.20",
+ "taken": "2026-12-05"
+}

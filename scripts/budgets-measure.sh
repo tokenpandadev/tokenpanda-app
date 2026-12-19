@@ -35,3 +35,5 @@ print "load average at end $(sysctl -n vm.loadavg)" >> "$LOG"
 prefs_after=$(defaults read dev.tokenpanda.app 2>/dev/null | shasum)
 [ "$prefs_before" = "$prefs_after" ] || { print "the real preferences of dev.tokenpanda.app changed during the run"; exit 1; }
 [ "$test_rc" = 0 ] || { print "the bench tests failed (exit $test_rc)"; exit 1; }
+# the release gate's speed budget reads the last line: every figure of the table as one JSON object
+python3 -I scripts/budgets-json.py "$LOG" || exit 1
