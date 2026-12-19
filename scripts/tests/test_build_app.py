@@ -74,7 +74,7 @@ def test_the_shipped_binary_is_stripped_before_signing_and_the_dsym_stays_out():
     sign = s.index("codesign --force")
     assert dsym < strip < sign
     assert 'DSYM="$BUILD/$NAME-$VERSION.dSYM"' in s and "-debug-info-format dwarf" in s
-    assert "ditto -c -k --keepParent \"$APP\" \"$ZIP\"" in s
+    assert "ditto -c -k --norsrc --noextattr --keepParent \"$APP\" \"$ZIP\"" in s
 
 
 if __name__ == "__main__":

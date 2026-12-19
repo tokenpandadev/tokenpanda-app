@@ -82,7 +82,14 @@ codesign --verify --verbose=2 "$APP"
 
 ZIP="$BUILD/$NAME-$VERSION.zip"
 scripts/remove-built.sh "$ZIP"
-ditto -c -k --keepParent "$APP" "$ZIP"
+# no resource forks or extended attributes in the zip: their ._ entries made plain unzip report "a sealed resource is
+# missing or invalid" (V21-1); ditto and brew skipped them. The script stops when one is there all the same.
+ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
+ENTRIES=$(zipinfo -1 "$ZIP")
+if printf '%s\n' "$ENTRIES" | grep -qE '(^|/)(\._|__MACOSX(/|$))'; then
+  echo "the zip holds ._ or __MACOSX entries, which plain unzip reports as a broken signature: $ZIP" >&2
+  exit 1
+fi
 ( cd "$BUILD" && shasum -a 256 "$(basename "$ZIP")" > "$(basename "$ZIP").sha256" )
 cat "$ZIP.sha256"
 echo "built $APP and $ZIP; symbols kept in $DSYM, never shipped"

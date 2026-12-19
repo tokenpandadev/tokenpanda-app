@@ -10,6 +10,7 @@
 - The window that says the icon is not visible in the menu bar closes the panel first, so Return there answers only the window.
 - When settings.json is broken but still holds the status line entry, Settings offers Remove, not Install, and says why it cannot remove it yet before you click.
 - When Remove cannot reach settings.json because a folder on the way is closed, Remove stays offered and the line under it names that folder.
+- The download unzips cleanly with any unzip tool, not only with Finder; before, unzip in Terminal said a sealed resource was missing.
 
 ## 0.1.20, 2026-12-05
 
