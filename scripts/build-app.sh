@@ -82,12 +82,13 @@ codesign --verify --verbose=2 "$APP"
 
 ZIP="$BUILD/$NAME-$VERSION.zip"
 scripts/remove-built.sh "$ZIP"
-# no resource forks or extended attributes in the zip: their ._ entries made plain unzip report "a sealed resource is
-# missing or invalid" (V21-1); ditto and brew skipped them. The script stops when one is there all the same.
+# no resource forks or extended attributes in the zip (V21-1): plain unzip writes their ._ entries into the app as
+# files, and codesign --verify on that unzipped app then says "a sealed resource is missing or invalid"; ditto and
+# brew put them back as attributes. The script stops when one is there all the same.
 ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
 ENTRIES=$(zipinfo -1 "$ZIP")
 if printf '%s\n' "$ENTRIES" | grep -qE '(^|/)(\._|__MACOSX(/|$))'; then
-  echo "the zip holds ._ or __MACOSX entries, which plain unzip reports as a broken signature: $ZIP" >&2
+  echo "the zip holds ._ or __MACOSX entries; an app unzipped with plain unzip fails codesign --verify: $ZIP" >&2
   exit 1
 fi
 ( cd "$BUILD" && shasum -a 256 "$(basename "$ZIP")" > "$(basename "$ZIP").sha256" )

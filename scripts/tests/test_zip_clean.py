@@ -36,7 +36,12 @@ def test_both_scripts_stop_on_a_dot_underscore_or_macosx_entry():
     for name in ("build-app.sh", "notarise.sh"):
         text = (SCRIPTS / name).read_text()
         assert 'zipinfo -1 "$ZIP"' in text, f"{name}: no zipinfo check"
-        assert "__MACOSX" in text and "exit 1" in text, f"{name}: the check does not stop the script"
+        # the if right after zipinfo matches both entries and its own body exits 1 before its fi
+        after = text.split('zipinfo -1 "$ZIP"', 1)[1]
+        block = after.split("\nfi\n", 1)[0]
+        assert block.lstrip(")\n").startswith("if "), f"{name}: no check right after zipinfo"
+        assert "\\._" in block and "__MACOSX" in block, f"{name}: the check misses ._ or __MACOSX"
+        assert block.rstrip().endswith("exit 1"), f"{name}: the check does not stop the script"
 
 
 def test_the_flags_leave_no_dot_underscore_entry():
