@@ -7,7 +7,10 @@
 set -eu
 cd "$(dirname "$0")/.."
 BASE="${1:-origin/main}"
-SCRATCH="${TMPDIR:-/tmp}/tokenpanda-preflight"
+# build folders live next to the repo, never in /tmp, which macOS empties (rule A113): <repo>-wt, or TOKENPANDA_WT
+WT="${TOKENPANDA_WT:-$(pwd -P)-wt}"
+mkdir -p "$WT"
+SCRATCH="$WT/tokenpanda-preflight"
 [ -d /Applications/Xcode.app ] && export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 step() { print "== $1"; }
 # checks added 05.11.2026 from the release lessons warn only until they have run clean on a few releases; STRICT=1 makes them fail
@@ -23,7 +26,7 @@ step "CHANGELOG";                   heading=$(grep -m1 '^## [0-9]' CHANGELOG.md)
                                     awk -v h="${heading%%,*}," 'index($0, h) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md | grep -q '[^[:space:]]' || warn "the newest CHANGELOG section is empty"
 step "lint (CI)";                   swiftlint lint --strict --quiet
 # a fresh scratch folder for this build: a module cached from an earlier build is not compiled again and hides its warnings
-FRESH=$(mktemp -d "${TMPDIR:-/tmp}/tokenpanda-preflight-fresh.XXXXXX")
+FRESH=$(mktemp -d "$WT/tokenpanda-preflight-fresh.XXXXXX")
 trap 'rm -rf "$FRESH"' EXIT
 step "build (CI), warnings fail";   out=$(swift build --scratch-path "$FRESH" 2>&1) || { print -r -- "$out"; exit 1; }
                                     if print -r -- "$out" | grep -v "ld: warning: search path" | grep -q "warning:"; then print -r -- "$out" | grep "warning:"; exit 1; fi
@@ -49,7 +52,7 @@ for zone in "" UTC America/Los_Angeles; do
                                     [ "$n" = 0 ] || warn "$n isolation warnings in the test log $SCRATCH.test.log"
 done
 # the app under many sessions: CPU and isolation failures no unit test sees (0.1.16)
-step "tests leave no folders";       left=$(find /tmp/ "${TMPDIR:-/tmp}/" -maxdepth 1 \( -name 'tokenpanda-test-run-*' -o -name 'tokenpanda-tests-*' -o -name 'tokenpanda-tload.*' \) 2>/dev/null | wc -l | tr -d ' '); [ "$left" = 0 ] || warn "$left test folders left in /tmp: the test temp root did not clean up"
+step "tests leave no folders";       left=$(find /tmp/ "${TMPDIR:-/tmp}/" "$WT/" -maxdepth 1 \( -name 'tokenpanda-test-run-*' -o -name 'tokenpanda-tests-*' -o -name 'tokenpanda-tload.*' \) 2>/dev/null | wc -l | tr -d ' '); [ "$left" = 0 ] || warn "$left test folders left in /tmp: the test temp root did not clean up"
 step "load test, 22 sessions";      swift build -c release --scratch-path "$SCRATCH-release" > "$SCRATCH-release.log" 2>&1 || { tail -20 "$SCRATCH-release.log"; exit 1; }
                                     tail -1 "$SCRATCH-release.log"
                                     lt=$(scripts/load-test.sh "$SCRATCH-release/release/tokenpanda" 60 5) && rc=0 || rc=$?

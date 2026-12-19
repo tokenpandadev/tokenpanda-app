@@ -10,7 +10,10 @@
 set -u
 PASSES=${1:-30}; MAX=${2:-6}
 cd "${0:h}/.." || exit 2
-H=$(mktemp -d "${TMPDIR:-/tmp}/tokenpanda-tload.XXXXXX")
+# the build folder lives next to the repo, never in /tmp, which macOS empties (rule A113): <repo>-wt, or TOKENPANDA_WT
+WT=${TOKENPANDA_WT:-$(pwd -P)-wt}
+mkdir -p "$WT" || exit 2
+H=$(mktemp -d "$WT/tokenpanda-tload.XXXXXX")
 AP=
 trap 'kill ${AP:-} 2>/dev/null; wait 2>/dev/null; rm -rf "$H"' EXIT
 mkdir -p "$H/home" "$H/tmp"

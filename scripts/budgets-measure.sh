@@ -3,13 +3,16 @@
 # SPDX-License-Identifier: MIT
 # View switch budgets (docs/budgets.md): measures every view's switch at realistic and heavy data, in a release build, and
 # writes the raw log the table is read from. Never launches the app, never reads the real ~/Library, ~/.claude or defaults:
-# the heavy month is a throwaway home under a temp folder, and the run's home and temp folder are in it.
+# the heavy month is a throwaway home in a scratch folder under <repo>-wt, and the run's home and temp folder are in it.
 #   scripts/budgets-measure.sh <log file> [scratch folder]
 # Wait for a quiet Mac first (load average under 20, no other swift-build), and note the load the log prints.
 set -u
 LOG=${1:?usage: budgets-measure.sh <log file> [scratch folder]}
-S=${2:-$(mktemp -d /tmp/tokenpanda-budgets.XXXXXX)}
 cd "${0:h}/.." || exit 2
+# build folders live next to the repo, never in /tmp, which macOS empties (rule A113): <repo>-wt, or TOKENPANDA_WT
+WT=${TOKENPANDA_WT:-$(pwd -P)-wt}
+mkdir -p "$WT" || exit 2
+S=${2:-$(mktemp -d "$WT/budgets.XXXXXX")}
 mkdir -p "$S/home" "$S/tmp" "$S/build"
 python3 -I scripts/transcript-load.py "$S/home" || exit 2        # 863 files, about 150,000 assistant lines
 # the build's own exit decides, never tail's (lesson 2026-12-13, build-output-not-piped)

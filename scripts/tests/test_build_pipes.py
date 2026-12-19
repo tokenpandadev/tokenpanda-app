@@ -41,12 +41,22 @@ def test_the_transcript_load_test_stops_when_its_build_fails():
     (stubs / "python3").write_text("#!/bin/sh\necho python ran >> \"$MARK\"\n")
     for f in stubs.iterdir():
         f.chmod(0o755)
-    env = dict(os.environ, PATH=f"{stubs}:/usr/bin:/bin", TMPDIR=str(r), MARK=str(r / "mark"))
+    env = dict(os.environ, PATH=f"{stubs}:/usr/bin:/bin", TMPDIR=str(r), MARK=str(r / "mark"), TOKENPANDA_WT=str(r / "wt"))
     res = subprocess.run(["/bin/zsh", str(r / "scripts" / "transcript-load-test.sh"), "1", "6"], capture_output=True,
                          text=True, env=env, cwd=r)
     assert res.returncode == 1, res.stdout + res.stderr
     assert "compile failed" in res.stdout, res.stdout
     assert not (r / "mark").exists()
+    assert list((r / "wt").iterdir()) == []   # the build folder was made there, outside /tmp, and is gone (rule A113)
+
+
+def test_no_script_makes_a_build_folder_in_tmp():
+    """Build folders go under <repo>-wt (rule A113): a swift build or test in a script never takes a scratch path in a
+    temp folder, and the scripts that build make their folders under $WT."""
+    for name in ("budgets-measure.sh", "preflight.sh", "transcript-load-test.sh"):
+        text = (SCRIPTS / name).read_text()
+        assert "WT=" in text and "mktemp -d /tmp" not in text and 'mktemp -d "${TMPDIR' not in text, name
+        assert 'SCRATCH="${TMPDIR' not in text, name
 
 
 if __name__ == "__main__":
