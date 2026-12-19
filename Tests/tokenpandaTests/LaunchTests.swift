@@ -50,6 +50,19 @@ struct LaunchTests {
         #expect(ProcessTable.parent(of: getpid()) == getppid())
     }
 
+    /// The real calls behind the restore's seams, which the app tests replace (lesson 2026-12-17: a stubbed outside
+    /// call gets one real test): the boot time from kern.boottime, and whether a process runs.
+    @Test func theBootTimeAndARunningProcessAreReadForReal() throws {
+        let boot = try #require(ProcessTable.bootTime())
+        #expect(boot < Date() && boot > Date(timeIntervalSince1970: 1_600_000_000))
+        #expect(ProcessTable.isRunning(getpid()))
+        let done = Process()
+        done.executableURL = URL(fileURLWithPath: "/usr/bin/true")
+        try done.run()
+        done.waitUntilExit()
+        #expect(!ProcessTable.isRunning(done.processIdentifier))
+    }
+
     @Test func parsesASessionFile() throws {
         let d = Data(#"{"pid":4006,"sessionId":"\#(id)","cwd":"/Users/someone/project","kind":"interactive","entrypoint":"cli","name":"Docs","nameSource":"user"}"#.utf8)
         let s = try #require(LiveSession.parse(d))
