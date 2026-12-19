@@ -556,10 +556,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             popover.contentViewController?.view.window?.makeFirstResponder(lineView)
         }
         Task { await sampleMac(full: true); await refreshTranscripts() }; macTabShown()
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
-            guard let self else { return e }
-            return self.handleKey(e) ? nil : e
-        }
+        installKeyMonitor()
     }
 
     func popoverDidClose(_ notification: Notification) {

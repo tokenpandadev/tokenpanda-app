@@ -64,6 +64,15 @@ extension Controller {
         seams.openURL(url)
     }
 
+    /// The panel's key monitor comes when the panel opens: every key down the app gets goes to handleKey first, the one
+    /// place that routes Esc, Tab, Command Q and the panel's keys.
+    func installKeyMonitor() {
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            guard let self else { return e }
+            return self.handleKey(e) ? nil : e
+        }
+    }
+
     /// The panel's key monitor goes: when the panel closes, and before the hidden icon window.
     func dropKeyMonitor() {
         if let m = keyMonitor { NSEvent.removeMonitor(m); keyMonitor = nil }

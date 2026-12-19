@@ -46,6 +46,27 @@ extension AppSuite {
             }
         }
 
+        /// The real path of a key (lesson 2026-12-13): the event goes through the app's sendEvent to the key monitor
+        /// the open panel installs, as a key pressed in the panel does, not to handleKey by hand.
+        @Test func keysReachThePanelThroughTheAppsKeyMonitor() async throws {
+            try await Rig.with { rig in
+                let c = rig.controller()
+                Settings.register()
+                func key(_ code: UInt16, _ chars: String) throws -> NSEvent {
+                    try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                                  windowNumber: 0, context: nil, characters: chars,
+                                                  charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code))
+                }
+                c.installKeyMonitor()
+                NSApplication.shared.sendEvent(try key(48, "\t"))
+                #expect(c.tab == 1)
+                NSApplication.shared.sendEvent(try key(53, "\u{1b}"))
+                #expect(rig.closes == 1)
+                c.dropKeyMonitor()
+                #expect(c.keyMonitor == nil)
+            }
+        }
+
         /// A Controller whose hidden icon window answers with the first button and records what it saw.
         fileprivate static func controller(_ rig: Rig, _ seen: AlertsSeen) -> Controller {
             var seams = rig.seams
