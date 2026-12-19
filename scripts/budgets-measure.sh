@@ -13,6 +13,8 @@ cd "${0:h}/.." || exit 2
 WT=${TOKENPANDA_WT:-$(pwd -P)-wt}
 mkdir -p "$WT" || exit 2
 S=${2:-$(mktemp -d "$WT/budgets.XXXXXX")}
+# a scratch folder made here goes on every exit, failures too (it holds a full release build); one given is kept
+[ "${2:-}" ] || trap 'rm -rf "$S"' EXIT
 mkdir -p "$S/home" "$S/tmp" "$S/build"
 python3 -I scripts/transcript-load.py "$S/home" || exit 2        # 863 files, about 150,000 assistant lines
 # the build's own exit decides, never tail's (lesson 2026-12-13, build-output-not-piped)
@@ -32,5 +34,4 @@ tail -15 "$S/test.log"
 print "load average at end $(sysctl -n vm.loadavg)" >> "$LOG"
 prefs_after=$(defaults read dev.tokenpanda.app 2>/dev/null | shasum)
 [ "$prefs_before" = "$prefs_after" ] || { print "the real preferences of dev.tokenpanda.app changed during the run"; exit 1; }
-[ "$test_rc" = 0 ] || { print "the bench tests failed (exit $test_rc), log in $S/test.log"; exit 1; }
-[ "${2:-}" ] || rm -rf "$S"
+[ "$test_rc" = 0 ] || { print "the bench tests failed (exit $test_rc)"; exit 1; }

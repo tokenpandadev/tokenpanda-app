@@ -50,6 +50,23 @@ def test_the_transcript_load_test_stops_when_its_build_fails():
     assert list((r / "wt").iterdir()) == []   # the build folder was made there, outside /tmp, and is gone (rule A113)
 
 
+def test_the_budgets_run_removes_its_scratch_folder_when_the_build_fails():
+    r = _tmp()
+    (r / "scripts").mkdir()
+    shutil.copy(SCRIPTS / "budgets-measure.sh", r / "scripts" / "budgets-measure.sh")
+    stubs = r / "stubs"
+    stubs.mkdir()
+    (stubs / "swift").write_text("#!/bin/sh\necho 'error: compile failed'\nexit 1\n")
+    (stubs / "python3").write_text("#!/bin/sh\nexit 0\n")
+    for f in stubs.iterdir():
+        f.chmod(0o755)
+    env = dict(os.environ, PATH=f"{stubs}:/usr/bin:/bin", TMPDIR=str(r), TOKENPANDA_WT=str(r / "wt"))
+    res = subprocess.run(["/bin/zsh", str(r / "scripts" / "budgets-measure.sh"), str(r / "log")], capture_output=True,
+                         text=True, env=env, cwd=r)
+    assert res.returncode == 1 and "compile failed" in res.stdout, res.stdout + res.stderr
+    assert list((r / "wt").iterdir()) == []   # the scratch folder with its build went on the failure too
+
+
 def test_no_script_makes_a_build_folder_in_tmp():
     """Build folders go under <repo>-wt (rule A113): a swift build or test in a script never takes a scratch path in a
     temp folder, and the scripts that build make their folders under $WT."""
