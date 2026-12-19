@@ -64,6 +64,15 @@ struct RestoreTests {
         #expect(Reopen.quote("it's") == "'it'\\''s'")
     }
 
+    /// F-116: an id with a line break after it is no session id, so it never reaches a script or the record.
+    @Test func anIdWithATrailingLineBreakIsRefused() {
+        #expect(Reopen.isSessionId(id))
+        for tail in ["\n", "\r", "\r\n"] {
+            #expect(!Reopen.isSessionId(id + tail))
+            #expect(Reopen.script(id: id + tail, folder: "/tmp", name: nil, options: nil, remoteControl: false) == nil)
+        }
+    }
+
     /// The script's lines up to the cd, run by zsh: the file puts the stub in its own place (owner only, runnable), so
     /// a split of the iTerm window it opened runs a plain shell, not a missing file (17.11.2026). The stub, run again,
     /// only starts the shell and leaves itself as it is.

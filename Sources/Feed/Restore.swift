@@ -153,8 +153,9 @@ public struct OfferRepeat: Sendable, Equatable {
 /// The .command file that resumes one session, in whichever of Terminal, iTerm or Ghostty is picked. Only a session id of the UUID shape and an existing folder get one,
 /// both single quoted for the shell.
 public enum Reopen {
+    /// The whole string, nothing after it: the pattern's $ also matches before a final line break (audit F-116).
     public static func isSessionId(_ s: String) -> Bool {
-        s.range(of: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", options: .regularExpression) != nil
+        s.utf8.count == 36 && s.range(of: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", options: .regularExpression) != nil
     }
 
     public static func quote(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
