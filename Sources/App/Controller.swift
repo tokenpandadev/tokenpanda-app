@@ -525,7 +525,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     /// Remove in every settings folder, with the chained command and interval the app kept as the fallback for a lost backup.
-    /// Also what `tokenpanda --remove-status-line` runs, which the cask's zap calls before it trashes the data folder.
+    /// Also what `tokenpanda --remove-status-line` runs. The cask's zap runs remove.sh, the same Remove in sh.
     static func removeEverywhere(_ hook: HookSet) throws {
         try hook.uninstall(previousCommand: { Settings.defaults.string(forKey: Settings.previousCommandKey($0.id)) },
                            previousRefresh: { Settings.defaults.object(forKey: Settings.previousRefreshKey($0.id)) as? Double })
