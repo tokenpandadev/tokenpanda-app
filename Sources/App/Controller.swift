@@ -102,12 +102,13 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         self.places = places; self.seams = seams
         sampler = seams.sampler; notifier = seams.notifier
         feed = FeedReader(dataDir: places.dataDir)
-        let found = ConfigFolders.scan(home: places.home, environment: places.environment)   // one listing of the home folder for both lists
+        // one listing of the home folder for both lists
+        let found = ConfigFolders.scan(home: places.home, environment: places.environment)
         folders = found.install
         hook = HookSet(folders: folders, dataDir: places.dataDir, home: places.home)
         // the transcripts of every settings folder found, besides the usual places
-        transcriptRoots = ConfigFolders.transcriptRoots(usual: TranscriptLocator.roots(home: places.home, environment: places.environment),
-                                                        folders: found.transcripts)
+        let usual = TranscriptLocator.roots(home: places.home, environment: places.environment)
+        transcriptRoots = ConfigFolders.transcriptRoots(usual: usual, folders: found.transcripts)
         store = TranscriptStore(roots: transcriptRoots)
         super.init()
         _ = folderClock.due(now: Date())   // the look just made counts: the next one a minute on
@@ -196,7 +197,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if !popover.isShown { togglePopover() }
         try? await Task.sleep(for: .seconds(5))   // one full sample with the popover open
         writeTabs(to: dir)
-        // the open panel itself (scroll view and lines; cacheDisplay draws no blur behind the glass), for the height check
+        // the open panel itself (scroll view and lines; cacheDisplay draws no blur behind the glass), for the height
+        // check
         let before = panelTab   // the copied line too: a snapshot never clears what the user sees
         tab = 2; render()
         try? await Task.sleep(for: .seconds(1))
@@ -216,7 +218,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func writePanelPNG(to dir: URL) {
         if let v = popover.contentViewController?.view, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
             v.cacheDisplay(in: v.bounds, to: rep)
-            try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("live-panel.png"))
+            let png = rep.representation(using: .png, properties: [:])
+            try? png?.write(to: dir.appendingPathComponent("live-panel.png"))
         }
     }
     #endif
@@ -311,8 +314,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     /// and its transcripts are counted from the next pass on (0.1.19). Looked for at most once a minute and at each open.
     func refreshFolders() {
         let found = ConfigFolders.scan(home: places.home, environment: places.environment)
-        let roots = ConfigFolders.transcriptRoots(usual: TranscriptLocator.roots(home: places.home, environment: places.environment),
-                                                  folders: found.transcripts)
+        let usual = TranscriptLocator.roots(home: places.home, environment: places.environment)
+        let roots = ConfigFolders.transcriptRoots(usual: usual, folders: found.transcripts)
         transcriptRoots = roots
         Task { if await store.setRoots(roots) { await refreshTranscripts() } }
         guard found.install != folders else { return }
@@ -368,7 +371,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     /// The truth is the system: the user can remove the item in System Settings, General, Login Items at any time,
     /// so nothing of it is stored and the status is read again whenever the row is shown.
-    static func loginStatus(_ service: any LoginService = SMAppService.mainApp) -> LoginItem { ScreenBuilder.loginItem(service.status) }
+    static func loginStatus(_ service: any LoginService = SMAppService.mainApp) -> LoginItem {
+        ScreenBuilder.loginItem(service.status)
+    }
 
     /// register() on, unregister() off, through the system's login item service. Returns the error as the row says it.
     static func setLogin(on: Bool) -> (message: String, fault: Fault)? {
@@ -469,57 +474,18 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         return NSSize(width: LineView.width, height: PanelSize.height(content: full, visible: visible))
     }
 
+    /// A click or key on a control. The longer actions are in ControllerActions.swift (0.1.21, code quality).
     func perform(_ a: Action) {
         switch a {
         case .tab(let t): panelTab.select(t); lineView.scroll(.zero); macTabShown()   // a new tab starts at the top
         case .section(let s): section = s
-        case .toggle(let key) where key == Grammar.loginKey: clickLogin()
-        case .toggle(let key):
-            Settings.toggle(key)
-            if key == Settings.nudges, Settings.bool(key) { notifier.requestIfNeeded() }
-            if key == Settings.keepAwake || key == Settings.keepAwakeWhileOpen { updateAwake(now: Date()) }
-            if key == Settings.restoreSessions {
-                if Settings.bool(key) { notifier.requestIfNeeded(); recordSessions(now: Date()) }
-                else {
-                    restore = nil; restoreSaved = []; restoreSavedAt = nil; launches = [:]; sessionWatch = SessionWatch()
-                    try? FileManager.default.removeItem(at: places.restoreFile)
-                }
-            }
-        case .install:
-            do {
-                let done = try hook.install(previousFallback: { Settings.defaults.string(forKey: Settings.previousCommandKey($0.id)) })
-                hookError = nil
-                for (h, st) in done {
-                    if let p = st.previousCommand { Settings.defaults.set(p, forKey: Settings.previousCommandKey(h.id)) }
-                    if let r = st.slowerRefresh { Settings.defaults.set(r, forKey: Settings.previousRefreshKey(h.id)) }
-                }
-                startFeedWatch()
-            } catch {
-                hookFailed("install", error)
-            }
-            noteRemoveScript(hook.writeRemoveScriptError())
-            readHookStatus()
-        case .uninstall:
-            do {
-                try Self.removeEverywhere(hook)
-                hookError = nil
-                feedWatch?.stop()   // nothing watches until Install; the watch never makes the folder again
-            } catch {
-                hookFailed("remove", error)
-            }
-            noteRemoveScript(hook.writeRemoveScriptError())
-            readHookStatus()
+        case .toggle(let key): clickToggle(key)
+        case .install: clickInstall()
+        case .uninstall: clickUninstall()
         case .quit: seams.terminate()
-        case .pickReopenApp:
-            showReopenAppMenu()
-        case .copyReport:
-            copyProblemReport()
-        case .openNotificationSettings:
-            closePanel()
-            let id = Paths.bundleId
-            if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") {
-                seams.openURL(url)
-            }
+        case .pickReopenApp: showReopenAppMenu()
+        case .copyReport: copyProblemReport()
+        case .openNotificationSettings: openNotificationSettings()
         }
         render()
     }

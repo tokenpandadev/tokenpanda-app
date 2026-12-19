@@ -450,34 +450,14 @@ public final class LineView: NSView {
             } else if LineView.isRule(p.text) {
                 drawRule(x: x, y: y, cells: p.cells, color: p.style.fg)
             } else {
-                drawRun(p.text, bold: p.style.bold, color: p.style.fg, x: x, y: y, cells: p.cells, wide: p.wide, ctx: ctx)
+                drawRun(p.text, bold: p.style.bold, color: p.style.fg, x: x, y: y, cells: p.cells, wide: p.wide,
+                        ctx: ctx)
             }
             x += w
         }
     }
 
-    /// The grounds of a line, one rect per run of pieces with the same ground on whole device pixels: the selected tab
-    /// with the warning dot is three pieces on one flat block, without seams at their joins (0.1.19).
-    func drawGrounds(_ line: Line, y: CGFloat) {
-        var gx = padSide
-        var run: (start: CGFloat, end: CGFloat, color: RGBA)? = nil
-        func flushGround() {
-            if let r = run {
-                r.color.ink(isLight).setFill()
-                let a = snap(r.start), b = snap(r.end)
-                NSRect(x: a, y: y, width: b - a, height: LineView.lineHeight).fill()
-            }
-            run = nil
-        }
-        for p in line.pieces {
-            let w = CGFloat(p.cells) * cellWidth
-            if let bg = p.style.bg {
-                if let r = run, r.color == bg, abs(r.end - gx) < 0.01 { run?.end = gx + w } else { flushGround(); run = (gx, gx + w, bg) }
-            } else { flushGround() }
-            gx += w
-        }
-        flushGround()
-    }
+    // drawGrounds is in LineViewGrounds.swift (0.1.21, code quality).
 
     /// A control under a press that is still inside it: the accent at a quarter, until the button comes up.
     /// On a control drawn on a ground (the selected tab, the Install button) the accent would vanish into it,

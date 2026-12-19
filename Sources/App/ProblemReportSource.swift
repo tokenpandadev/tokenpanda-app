@@ -54,8 +54,10 @@ extension Controller {
         return ProblemReport(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, macOS: os, model: model,
                              openAtLogin: login, macInBar: Settings.bool(Settings.macFiguresInBar), nudges: Settings.bool(Settings.nudges),
                              listPrice: Settings.bool(Settings.listPriceEquivalent), keepAwake: Settings.bool(Settings.keepAwake),
-                             keepAwakeWhileOpen: Settings.bool(Settings.keepAwakeWhileOpen), restoreSessions: Settings.bool(Settings.restoreSessions),
-                             reopenApp: ReopenApp.current(found: seams.installed), folders: folders, lastData: feedState.lastWriteAt ?? feedState.limits?.asOf,
+                             keepAwakeWhileOpen: Settings.bool(Settings.keepAwakeWhileOpen),
+                             restoreSessions: Settings.bool(Settings.restoreSessions),
+                             reopenApp: ReopenApp.current(found: seams.installed), folders: folders,
+                             lastData: feedState.lastWriteAt ?? feedState.limits?.asOf,
                              sessions: feedState.sessions.count, faults: shownFaults(),
                              userNames: [NSUserName(), NSFullUserName()])
     }

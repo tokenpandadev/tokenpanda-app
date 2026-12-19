@@ -7,7 +7,7 @@ How the tests prove it. The file tests run in a throwaway tree under TestTemp.ro
 | Write | Place | Test | File |
 |---|---|---|---|
 | `a19b15ccf776` | debug flag only: --live-snapshot <folder> given on the command line | n/a: built only into debug builds and run only with a debug flag; a release build has no such write | none |
-| `1149e22fb687` | debug flag only: --live-snapshot <folder>, live-panel.png | n/a: built only into debug builds and run only with a debug flag; a release build has no such write | none |
+| `2f23c658c37f` | debug flag only: --live-snapshot <folder>, live-panel.png | n/a: built only into debug builds and run only with a debug flag; a release build has no such write | none |
 | `7acc7e92a297` | debug build only: --snapshot <folder> | n/a: built only into debug builds and run only with a debug flag; a release build has no such write | none |
 | `e596454fde0b` | data folder: old sessions/<id>.json files | `theScanDeletesOnlyOldFeedFilesInsideTheSessionsFolder`, `scanDeletesTmpFilesACancelledHookLeft` | WritePlacesTests.swift, AccessTests.swift |
 | `9e1919e4d488` | data folder: sessions/ files that are not regular files or too large | `theScanDeletesOnlyOldFeedFilesInsideTheSessionsFolder`, `openSessionsTiming` | WritePlacesTests.swift, FeedTests.swift |
@@ -36,8 +36,8 @@ How the tests prove it. The file tests run in a throwaway tree under TestTemp.ro
 | `2b16811a56d2` | temp folder: the system's, when TMPDIR is not set | `reopenTempFolderFollowsTMPDIR` | LaunchTests.swift |
 | `fffc8367ec7f` | temp folder (0.1.18 leftovers, at launch) or data folder reopen/: Reopen.removeLeftovers, deletes only tokenpanda-reopen-* folders directly in the folder it is given | `leftoverReopenFoldersOlderThanTenMinutesAreDeleted` | RestoreTests.swift |
 | `7f6c6123f085` | data folder: reopen/, deletes tokenpanda-reopen-* folders older than the age limit, at launch | `reopenCleanupRunsOnlyOnTheReopenFolders`, `reopenFoldersAreMadeUnderTheDataFolderAndCleanedThere` | WritePlacesTests.swift, ReopenFixTests.swift |
-| `32cb1b137ff3` | temp folder: deletes the tokenpanda-reopen-* folders 0.1.18 and earlier left there, older than the age limit, at launch | `reopenCleanupRunsOnlyOnTheReopenFolders`, `reopenTempFolderFollowsTMPDIR` | WritePlacesTests.swift, LaunchTests.swift |
-| `380704c6fff8` | data folder: restore.json when Reopen is switched off | `restoreJSONIsDeletedOnlyWhenReopenIsSwitchedOff` | WritePlacesTests.swift |
+| `d42c8239b71c` | temp folder: deletes the tokenpanda-reopen-* folders 0.1.18 and earlier left there, older than the age limit, at launch | `reopenCleanupRunsOnlyOnTheReopenFolders`, `reopenTempFolderFollowsTMPDIR` | WritePlacesTests.swift, LaunchTests.swift |
+| `bc381f757d1a` | data folder: restore.json when Reopen is switched off | `restoreJSONIsDeletedOnlyWhenReopenIsSwitchedOff` | WritePlacesTests.swift |
 | `8831552a641f` | data folder: sessions/ at launch, only while an entry is installed | `theSessionsFolderIsMadeOnlyWhileAnEntryIsInstalled` | ReopenFixTests.swift |
 | `6a2bd5a1a8de` | data folder: reopen/, deletes old tokenpanda-reopen-* folders before a Reopen | `reopenFoldersAreMadeUnderTheDataFolderAndCleanedThere` | ReopenFixTests.swift |
 | `f8559668325e` | data folder: reopen/, mode 0700 | `reopenFoldersAreMadeUnderTheDataFolderAndCleanedThere` | ReopenFixTests.swift |

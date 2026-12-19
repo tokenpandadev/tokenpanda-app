@@ -261,7 +261,7 @@ struct WritePlacesTests {
         #expect(clicks.map(\.file) == ["Sources/App/Controller.swift"])
         #expect(clicks.allSatisfy { $0.line.contains("LoginSwitch.click(seams.login())") })
         #expect(try Self.hits(#"var login: \(\) -> any LoginService = \{ SMAppService\.mainApp \}"#).map(\.file) == ["Sources/App/Seams.swift"])
-        #expect(try Self.hits(#"clickLogin\(\)"#).map(\.line).contains("case .toggle(let key) where key == Grammar.loginKey: clickLogin()"))
+        #expect(try Self.hits(#"clickLogin\(\)"#).map(\.line).contains("if key == Grammar.loginKey { clickLogin(); return }"))
     }
 
     /// restore.json is deleted in one place: when the Reopen switch goes off. The file is the data folder's.
@@ -270,12 +270,16 @@ struct WritePlacesTests {
         #expect(deletes.count == 1)
         let seams = try String(contentsOf: Self.repo.appendingPathComponent("Sources/App/Seams.swift"), encoding: .utf8)
         #expect(seams.contains("var restoreFile: URL { dataDir.appendingPathComponent(\"restore.json\") }"))
-        let controller = try String(contentsOf: Self.repo.appendingPathComponent("Sources/App/Controller.swift"), encoding: .utf8)
-        let at = try #require(controller.range(of: "try? FileManager.default.removeItem(at: places.restoreFile)"))
-        let from: String.Index = controller.index(at.lowerBound, offsetBy: -400, limitedBy: controller.startIndex) ?? controller.startIndex
-        let lead = String(controller[from..<at.lowerBound])
-        #expect(lead.contains("if key == Settings.restoreSessions {"))
-        #expect(lead.contains("else {"))
+        let actions = try String(contentsOf: Self.repo.appendingPathComponent("Sources/App/ControllerActions.swift"),
+                                 encoding: .utf8)
+        let at = try #require(actions.range(of: "try? FileManager.default.removeItem(at: places.restoreFile)"))
+        let from = actions.index(at.lowerBound, offsetBy: -400, limitedBy: actions.startIndex) ?? actions.startIndex
+        let lead = String(actions[from..<at.lowerBound])
+        #expect(lead.contains("func restoreSwitched(on: Bool) {"))
+        #expect(lead.contains("if on { notifier.requestIfNeeded(); recordSessions(now: Date()); return }"))
+        // the only caller is the Reopen switch
+        #expect(try Self.hits(#"restoreSwitched\(on:"#).map(\.line).filter { !$0.hasPrefix("func ") }
+                == ["if key == Settings.restoreSessions { restoreSwitched(on: Settings.bool(key)) }"])
     }
 
     /// The launch cleanups run Reopen.removeLeftovers on the data folder's reopen/ and on the temporary folder

@@ -7,10 +7,15 @@ import Feed
 import MacStats
 
 extension Rules {
-    /// How often each reader runs: the feed every 5 s either way, the Mac every 2 s open and 10 s closed, the transcripts
-    /// every 10 s open and 300 s closed.
-    static func timers(open: Bool) -> (feed: Double, mac: Double, transcripts: Double) {
-        (5, open ? 2 : 10, open ? 10 : 300)
+    /// The seconds between two runs of each reader.
+    struct Timers: Equatable {
+        let feed: Double, mac: Double, transcripts: Double
+    }
+
+    /// How often each reader runs: the feed every 5 s either way, the Mac every 2 s open and 10 s closed, the
+    /// transcripts every 10 s open and 300 s closed.
+    static func timers(open: Bool) -> Timers {
+        Timers(feed: 5, mac: open ? 2 : 10, transcripts: open ? 10 : 300)
     }
 }
 
@@ -25,12 +30,14 @@ extension Controller {
         hook.prepareSessionsFolder()
         // an entry installed by an earlier version gets its remove script now, so brew's zap needs no click first
         noteRemoveScript(hook.writeRemoveScriptError())
-        hook.refreshScripts()   // an entry installed by an earlier version gets the current script, its chained command kept
+        // an entry installed by an earlier version gets the current script, its chained command kept
+        hook.refreshScripts()
         notifier.onReopen = { [weak self] in self?.reopen() }
         notifier.onReopenEnded = { [weak self] id in self?.reopenEnded(id) }
         notifier.onOpenPanel = { [weak self] in self?.openPanelFromNotification() }
         Reopen.removeLeftovers(in: places.reopenDir, now: Date())        // scripts a cancelled prompt left
-        Reopen.removeLeftovers(in: Reopen.tempFolder(environment: places.environment), now: Date())   // and those of 0.1.18 and earlier
+        // and those of 0.1.18 and earlier
+        Reopen.removeLeftovers(in: Reopen.tempFolder(environment: places.environment), now: Date())
         offerRestore(now: Date())   // before the first scan, which writes this boot's record over the last one
         notifier.refreshState()   // no prompt at launch: the first nudge that is due asks
         startFeedWatch()
@@ -40,7 +47,8 @@ extension Controller {
     /// The panel opens: the bookkeeping around show, which draws and shows the popover.
     func panelOpens(show: () -> Void) {
         login = Self.loginStatus(seams.login())
-        if folderClock.due(now: Date(), force: true) { refreshFolders() }   // a settings folder made since the last look
+        // a settings folder made since the last look
+        if folderClock.due(now: Date(), force: true) { refreshFolders() }
         // a settings.json made or changed since the last feed tick (every 5 s, slower when macOS naps the app) shows at
         // this open, not one tick later (VM test 01.12.2026, A5: the line stayed old after the file was made)
         if hook.stamp() != hookStamp { readHookStatus() }
@@ -91,9 +99,11 @@ extension Controller {
     /// tokenpanda --remove-status-line: Remove, as the Settings row does, in every settings folder of the places given.
     /// The text to print and the exit code; main.swift prints and exits.
     static func removeStatusLine(places: AppPlaces) -> (text: String, code: Int32) {
-        let hook = HookSet(folders: ConfigFolders.find(home: places.home, environment: places.environment), dataDir: places.dataDir,
-                           home: places.home)
-        let had = zip(hook.hooks, hook.targets).filter { h, _ in let st = h.status(); return st.installed || st.scriptMissing }.map(\.1)
+        let folders = ConfigFolders.find(home: places.home, environment: places.environment)
+        let hook = HookSet(folders: folders, dataDir: places.dataDir, home: places.home)
+        let had = zip(hook.hooks, hook.targets).filter { h, _ in
+            let st = h.status(); return st.installed || st.scriptMissing
+        }.map(\.1)
         do {
             try removeEverywhere(hook)
             return (had.isEmpty ? "tokenpanda: no status line entry of tokenpanda's found"

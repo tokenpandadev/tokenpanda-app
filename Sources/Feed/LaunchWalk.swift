@@ -80,3 +80,6 @@ extension LaunchOptions {
         }
     }
 }
+
+/// Whether a session's process runs, given its status line file's time (Launch reads; the tests give their own).
+public typealias RunningCheck = (LiveSession, Date?) -> Bool

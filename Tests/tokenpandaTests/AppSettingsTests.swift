@@ -28,7 +28,10 @@ extension AppSuite {
             let source = try String(contentsOf: WritePlacesTests.repo.appendingPathComponent("Sources/App/Seams.swift"), encoding: .utf8)
             #expect(source.contains("var sessionRuns: (LiveSession, Date?) -> Bool = { $0.isRunning(fileWritten: $1) }"))
             let launch = try String(contentsOf: WritePlacesTests.repo.appendingPathComponent("Sources/Feed/Launch.swift"), encoding: .utf8)
-            #expect(launch.components(separatedBy: "running: (LiveSession, Date?) -> Bool = { $0.isRunning(fileWritten: $1) }").count == 3)
+            #expect(launch.components(separatedBy: "running: RunningCheck = { $0.isRunning(fileWritten: $1) }").count == 3)
+            let walk = try String(contentsOf: WritePlacesTests.repo.appendingPathComponent("Sources/Feed/LaunchWalk.swift"),
+                                  encoding: .utf8)
+            #expect(walk.contains("public typealias RunningCheck = (LiveSession, Date?) -> Bool"))
         }
 
         /// Each system reach in Sources/App, outside Seams.swift, as a seam's default or inside the seam itself; the

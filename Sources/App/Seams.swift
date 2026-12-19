@@ -19,8 +19,8 @@ struct AppPlaces: Sendable {
 
     /// The user's home, the process environment and Application Support plus dev.tokenpanda.app.
     static var today: AppPlaces {
-        AppPlaces(home: FileManager.default.homeDirectoryForCurrentUser, environment: ProcessInfo.processInfo.environment,
-                  dataDir: Paths.dataDir)
+        AppPlaces(home: FileManager.default.homeDirectoryForCurrentUser,
+                  environment: ProcessInfo.processInfo.environment, dataDir: Paths.dataDir)
     }
 
     var weeksFile: URL { dataDir.appendingPathComponent("weeks.json") }
@@ -46,7 +46,9 @@ protocol AppNotifier: AnyObject {
 }
 
 extension AppNotifier {
-    func postAsking(title: String, body: String, id: String) { postAsking(title: title, body: body, id: id, category: nil) }
+    func postAsking(title: String, body: String, id: String) {
+        postAsking(title: title, body: body, id: id, category: nil)
+    }
     func refreshState() { refreshState(onChange: nil) }
 }
 
@@ -105,12 +107,13 @@ struct AppSeams {
                              userInfo: [.announcement: said, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
     var sampler = MacSampler()
-    /// Whether Launch Services has Terminal, iTerm or Ghostty; Terminal itself is never looked up (ReopenApp.isInstalled).
+    /// Whether Launch Services has Terminal, iTerm or Ghostty; Terminal itself is never looked up
+    /// (ReopenApp.isInstalled).
     var installed: (TerminalApp) -> Bool = { ReopenApp.found($0) }
     /// The panel: nil is the popover (whether it shows, performClose, togglePopover).
-    var panelShown: (() -> Bool)? = nil
-    var closePanel: (() -> Void)? = nil
-    var openPanel: (() -> Void)? = nil
+    var panelShown: (() -> Bool)?
+    var closePanel: (() -> Void)?
+    var openPanel: (() -> Void)?
     /// The timers: nil starts the real ones at Rules.timers(open:).
-    var timers: ((Bool) -> Void)? = nil
+    var timers: ((Bool) -> Void)?
 }

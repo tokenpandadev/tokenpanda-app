@@ -4,7 +4,7 @@
 # "data folder" = ~/Library/Application Support/dev.tokenpanda.app; anything else names its place. A test run in a
 # throwaway home must cover every place below that is not the data folder (the temp folder does not follow the home).
 a19b15ccf776 debug flag only: --live-snapshot <folder> given on the command line
-1149e22fb687 debug flag only: --live-snapshot <folder>, live-panel.png
+2f23c658c37f debug flag only: --live-snapshot <folder>, live-panel.png
 7acc7e92a297 debug build only: --snapshot <folder>
 e596454fde0b data folder: old sessions/*.tmp files a cancelled hook run left behind
 9e1919e4d488 data folder: old sessions/<id>.json files, after 60 s without a write
@@ -33,8 +33,8 @@ c26f80bc83b9 temp folder: where Reopen.tempFolder() is decided (TMPDIR first)
 2b16811a56d2 temp folder: the system's, when TMPDIR is not set
 fffc8367ec7f temp folder (0.1.18 leftovers, at launch) or data folder reopen/: Reopen.removeLeftovers, deletes only tokenpanda-reopen-* folders directly in the folder it is given
 7f6c6123f085 data folder: reopen/, deletes tokenpanda-reopen-* folders older than the age limit, at launch
-32cb1b137ff3 temp folder: deletes the tokenpanda-reopen-* folders 0.1.18 and earlier left there, older than the age limit, at launch
-380704c6fff8 data folder: restore.json when Reopen is switched off
+d42c8239b71c temp folder: deletes the tokenpanda-reopen-* folders 0.1.18 and earlier left there, older than the age limit, at launch
+bc381f757d1a data folder: restore.json when Reopen is switched off
 8831552a641f data folder: sessions/ at launch, only while an entry is installed
 6a2bd5a1a8de data folder: reopen/, deletes old tokenpanda-reopen-* folders before a Reopen
 f8559668325e data folder: reopen/, mode 0700

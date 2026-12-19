@@ -92,7 +92,7 @@ public struct LiveSession: Sendable, Equatable {
     /// The sessions whose process is still running, from the sessions folder of each settings folder. running says
     /// whether a session's process runs, given the file's time; the tests give a fixture's own answer (0.1.21).
     public static func read(settingsFolders: [URL],
-                            running: (LiveSession, Date?) -> Bool = { $0.isRunning(fileWritten: $1) }) -> [LiveSession] {
+                            running: RunningCheck = { $0.isRunning(fileWritten: $1) }) -> [LiveSession] {
         let fm = FileManager.default
         var out: [LiveSession] = []
         var seen = Set<Int32>()
@@ -124,7 +124,7 @@ public struct LiveSessionCache: Sendable {
     public init() {}
 
     public mutating func read(settingsFolders: [URL],
-                              running: (LiveSession, Date?) -> Bool = { $0.isRunning(fileWritten: $1) }) -> [LiveSession] {
+                              running: RunningCheck = { $0.isRunning(fileWritten: $1) }) -> [LiveSession] {
         let fm = FileManager.default
         var out: [LiveSession] = []
         var seen = Set<Int32>()

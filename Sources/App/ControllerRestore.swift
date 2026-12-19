@@ -8,13 +8,18 @@ import Text
 import Feed
 
 extension Controller {
+    /// How a running session was started, by process: its id and its launch.
+    typealias Launched = (id: String, launch: RestoreRecord.Launch)
+
     // MARK: session restore
 
     /// At launch: when the record was written before this boot, one notification offers the sessions that were open then.
     func offerRestore(now: Date) {
         guard Settings.bool(Settings.restoreSessions) else { return }
         let record = RestoreRecord.load(from: places.restoreFile)
-        guard let boot = seams.bootTime(), let lost = record?.lost(bootTime: boot, now: now), !lost.isEmpty else { return }
+        guard let boot = seams.bootTime(), let lost = record?.lost(bootTime: boot, now: now), !lost.isEmpty else {
+            return
+        }
         pendingReopen = lost
         restoreOfferedAt = now
         restoreLog.info("restore: \(lost.count, privacy: .public) sessions were open before this boot")
@@ -77,7 +82,8 @@ extension Controller {
     static func address(_ addr: UnsafeMutablePointer<sockaddr>) -> InterfaceAddress {
         switch Int32(addr.pointee.sa_family) {
         case AF_INET:
-            return .v4(addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) })
+            let v4 = addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr.s_addr }
+            return .v4(UInt32(bigEndian: v4))
         case AF_INET6:
             let v6 = addr.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee.sin6_addr }
             return .v6(v6.__u6_addr.__u6_addr8.0, v6.__u6_addr.__u6_addr8.1)
@@ -86,12 +92,17 @@ extension Controller {
         }
     }
 
-    /// Whether one interface reaches a network: up, running and not loopback, with an address that is not self assigned.
+    /// Whether one interface reaches a network: up, running and not loopback, with an address that is not self
+    /// assigned.
     nonisolated static func isNetwork(flags: Int32, address: InterfaceAddress?) -> Bool {
-        guard flags & IFF_UP != 0, flags & IFF_RUNNING != 0, flags & IFF_LOOPBACK == 0, let address else { return false }
+        guard flags & IFF_UP != 0, flags & IFF_RUNNING != 0, flags & IFF_LOOPBACK == 0, let address else {
+            return false
+        }
         switch address {
-        case .v4(let a): return a >> 16 != 0xA9FE   // a self assigned address (169.254.x.x) means no network answered
-        case .v6(let b0, let b1): return !(b0 == 0xfe && b1 & 0xc0 == 0x80)   // a link local address (fe80::) alone reaches nothing
+        // a self assigned address (169.254.x.x) means no network answered
+        case .v4(let a): return a >> 16 != 0xA9FE
+        // a link local address (fe80::) alone reaches nothing
+        case .v6(let b0, let b1): return !(b0 == 0xfe && b1 & 0xc0 == 0x80)
         case .other: return false
         }
     }
@@ -127,7 +138,7 @@ extension Controller {
     /// Reads the start options of each session process not seen before, once per process; the name is read every time,
     /// as /rename changes it.
     func readLaunches(_ live: [LiveSession]) {
-        var next: [Int32: (id: String, launch: RestoreRecord.Launch)] = [:]
+        var next: [Int32: Launched] = [:]
         for s in live {
             var options = launches[s.pid]?.launch.options
             if launches[s.pid]?.id != s.sessionId || options == nil {
@@ -144,34 +155,45 @@ extension Controller {
     }
 
     /// A session that ended while its window stays open gets one notification with its name and a Reopen button.
-    func watchEnds(_ live: [LiveSession], now: Date, launchesBefore: [Int32: (id: String, launch: RestoreRecord.Launch)] = [:]) {
+    func watchEnds(_ live: [LiveSession], now: Date, launchesBefore: [Int32: Launched] = [:]) {
         let gone = sessionWatch.apply(live) { seams.parent($0) }
         for w in gone {
-            guard let parent = w.parent else { continue }
-            let entry = restore?.entries.first { $0.id == w.sessionId }
-                ?? w.folder.map { RestoreRecord.Entry(id: w.sessionId, folder: $0, transcript: nil, lastSeen: now, name: w.name) }
-            guard var e = entry else { continue }
-            // a session that ended before its first status line write is not in the record yet: its start options come
-            // from the process read of the last scan (VM test 05.11: it came back with its name only)
-            if let l = launchesBefore.values.first(where: { $0.id == w.sessionId }) {
-                if e.options == nil { e.options = l.launch.options }
-                if e.configDir == nil { e.configDir = l.launch.configDir }
-            }
-            if let n = w.name { e.name = n }
-            Task { @MainActor in
-                // a closed window takes its shell with it a moment later; a shutdown closes them all
-                try? await Task.sleep(for: .seconds(seams.waits.endedSettle))
-                guard seams.isRunning(parent), !liveNow().contains(where: { $0.sessionId == e.id }) else { return }
-                let id = "ended-\(e.id)-\(Int(now.timeIntervalSince1970))"
-                endedEntries[id] = e
-                restoreLog.info("restore: a session ended while its window stays open")
-                let at = now.formatted(date: .omitted, time: .shortened)
-                // the app the window is in, found from the shell's parents: it need not be the one Reopen opens in
-                let window = seams.windowApp(parent).map { "Its \($0.title) window" } ?? "Its window"
-                notifier.postAsking(title: "\(e.label) ended", body: ReopenNotice.endedBody(at: at, window: window, options: e.options),
-                                    id: id, category: Notifier.endedCategory)
-            }
+            guard let parent = w.parent,
+                  let e = endedEntry(w, now: now, launchesBefore: launchesBefore) else { continue }
+            Task { @MainActor in await noticeIfWindowStays(e, parent: parent, now: now) }
         }
+    }
+
+    /// The record entry for a session that ended, with its start options and name as last seen.
+    func endedEntry(_ w: SessionWatch.Watched, now: Date,
+                    launchesBefore: [Int32: Launched]) -> RestoreRecord.Entry? {
+        let entry = restore?.entries.first { $0.id == w.sessionId } ?? w.folder.map {
+            RestoreRecord.Entry(id: w.sessionId, folder: $0, transcript: nil, lastSeen: now, name: w.name)
+        }
+        guard var e = entry else { return nil }
+        // a session that ended before its first status line write is not in the record yet: its start options come
+        // from the process read of the last scan (VM test 05.11: it came back with its name only)
+        if let l = launchesBefore.values.first(where: { $0.id == w.sessionId }) {
+            if e.options == nil { e.options = l.launch.options }
+            if e.configDir == nil { e.configDir = l.launch.configDir }
+        }
+        if let n = w.name { e.name = n }
+        return e
+    }
+
+    /// After a moment, while the window's shell still runs and the session has not come back, one notification.
+    func noticeIfWindowStays(_ e: RestoreRecord.Entry, parent: Int32, now: Date) async {
+        // a closed window takes its shell with it a moment later; a shutdown closes them all
+        try? await Task.sleep(for: .seconds(seams.waits.endedSettle))
+        guard seams.isRunning(parent), !liveNow().contains(where: { $0.sessionId == e.id }) else { return }
+        let id = "ended-\(e.id)-\(Int(now.timeIntervalSince1970))"
+        endedEntries[id] = e
+        restoreLog.info("restore: a session ended while its window stays open")
+        let at = now.formatted(date: .omitted, time: .shortened)
+        // the app the window is in, found from the shell's parents: it need not be the one Reopen opens in
+        let window = seams.windowApp(parent).map { "Its \($0.title) window" } ?? "Its window"
+        let body = ReopenNotice.endedBody(at: at, window: window, options: e.options)
+        notifier.postAsking(title: "\(e.label) ended", body: body, id: id, category: Notifier.endedCategory)
     }
 
     /// Reopen on an end notification: that one session, as it was started.

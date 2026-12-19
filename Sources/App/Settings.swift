@@ -32,7 +32,8 @@ enum Settings {
     static let restoreSessions = "restoreSessions"
     static let reopenApp = TerminalApp.settingKey               // "reopenApp": terminal, iterm or ghostty
     static let hookPreviousCommand = "hookPreviousCommand"
-    static let hookPreviousRefresh = "hookPreviousRefresh"   // the user's refreshInterval Install lowered, for Remove without the backup
+    // the user's refreshInterval Install lowered, for Remove without the backup
+    static let hookPreviousRefresh = "hookPreviousRefresh"
 
     /// The fallback keys per settings folder: the old names for ~/.claude, a suffix for every other folder.
     static func previousCommandKey(_ id: String?) -> String { id.map { hookPreviousCommand + "." + $0 } ?? hookPreviousCommand }

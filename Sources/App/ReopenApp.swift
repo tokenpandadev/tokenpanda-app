@@ -27,9 +27,11 @@ enum ReopenApp {
     /// Whether Launch Services has the app: the installed check of the app, the Controller's seam default.
     static func found(_ app: TerminalApp) -> Bool { location(app) != nil }
 
-    /// The app to use now: the pick, or Terminal when the picked app is gone, with the check given (the Controller's seam).
+    /// The app to use now: the pick, or Terminal when the picked app is gone, with the check given (the Controller's
+    /// seam).
     static func current(found: (TerminalApp) -> Bool) -> TerminalApp {
-        TerminalApp.resolve(setting: Settings.defaults.string(forKey: Settings.reopenApp), installed: { isInstalled($0, found: found) })
+        TerminalApp.resolve(setting: Settings.defaults.string(forKey: Settings.reopenApp),
+                            installed: { isInstalled($0, found: found) })
     }
 
     static let system = WorkspaceReopenSystem()
