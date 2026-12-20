@@ -182,6 +182,25 @@ struct RemoveBlockedTests {
         #expect(!text.contains { $0.contains("Install the status line entry") })
     }
 
+    /// ~/.claude is itself a link into ~/vault/claude and ~/vault is closed: the line names ~/vault, the folder to
+    /// open, not ~/.claude, which opens (code review of 0.1.21, finding 3).
+    @Test func aSettingsFolderThatLinksIntoAClosedFolderNamesThatFolder() throws {
+        let d = try dirs()
+        let fm = FileManager.default
+        let vault = d.home.appendingPathComponent("vault"), real = vault.appendingPathComponent("claude")
+        try fm.createDirectory(at: real, withIntermediateDirectories: true)
+        try fm.removeItem(at: d.claude)
+        try fm.createSymbolicLink(at: d.claude, withDestinationURL: real)
+        let set = HookSet(folders: [d.claude], dataDir: d.data, home: d.home)
+        _ = try set.install()
+        chmod(vault.path, 0o600)
+        defer { chmod(vault.path, 0o755) }
+        #expect(Hook.closedFolder(d.settings).map { ConfigFolders.display($0, home: d.home) } == "~/vault")
+        let st = set.status()
+        #expect(st.blocked?.closedFolder == "~/vault")
+        #expect(rows(st).joined(separator: " ").contains("cannot open ~/vault, on the way to settings.json"))
+    }
+
     @Test func everyFolderOpensSoNoneIsClosed() throws {
         let d = try dirs()
         #expect(Hook.closedFolder(d.settings) == nil)

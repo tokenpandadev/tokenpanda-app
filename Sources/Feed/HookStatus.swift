@@ -75,18 +75,26 @@ extension Hook {
     }
 
     /// The first folder on the way to the file, following links (at most 32, as remove.sh), that the system does not
-    /// let tokenpanda open. nil when every folder on the way opens.
+    /// let tokenpanda open. nil when every folder on the way opens. Walked a part at a time, as the user knows the
+    /// path: a folder that does not open and is a link, and the file's own link, are followed and the walk goes on
+    /// from the target, so a ~/.claude that links into a closed folder names that folder, not ~/.claude (code review
+    /// of 0.1.21, finding 3; until then only the file's own link was followed).
     static func closedFolder(_ url: URL) -> URL? {
-        var path = url.path
-        for _ in 0..<32 {
-            var dir = "/"
-            for part in (path as NSString).pathComponents.dropFirst().dropLast() {
-                dir = (dir as NSString).appendingPathComponent(part)
-                if access(dir, X_OK) != 0 && errno == EACCES { return URL(fileURLWithPath: dir, isDirectory: true) }
+        var parts = Array((url.path as NSString).pathComponents.dropFirst())
+        var dir = "/", links = 0
+        while !parts.isEmpty {
+            let part = parts.removeFirst()
+            let path = (dir as NSString).appendingPathComponent(part)
+            if !parts.isEmpty && (access(path, X_OK) == 0 || errno != EACCES) { dir = path; continue }
+            if let link = try? FileManager.default.destinationOfSymbolicLink(atPath: path) {
+                links += 1
+                if links > 32 { return nil }
+                let target = link.hasPrefix("/") ? link : (dir as NSString).appendingPathComponent(link)
+                parts = Array((target as NSString).pathComponents.dropFirst()) + parts
+                dir = "/"
+                continue
             }
-            guard let link = try? FileManager.default.destinationOfSymbolicLink(atPath: path) else { return nil }
-            let parent = (path as NSString).deletingLastPathComponent as NSString
-            path = link.hasPrefix("/") ? link : parent.appendingPathComponent(link)
+            return parts.isEmpty ? nil : URL(fileURLWithPath: path, isDirectory: true)
         }
         return nil
     }
