@@ -79,8 +79,7 @@ struct ItemSnapshotTests {
         #expect(Double(image.size.height) == DesignTokens.Size.itemHeight)
         let strip = Strip(image: image, stale: st.stale, light: light)
         strip.frame = NSRect(x: 0, y: 0, width: image.size.width + 24, height: 24)
-        let rep = try #require(strip.bitmapImageRepForCachingDisplay(in: strip.bounds))
-        strip.cacheDisplay(in: strip.bounds, to: rep)
+        let rep = try PanelSnapshotTests.bitmap(of: strip)
         try PanelSnapshotTests.compare(rep, "\(s.rawValue)-\(light ? "light" : "dark")")
     }
 

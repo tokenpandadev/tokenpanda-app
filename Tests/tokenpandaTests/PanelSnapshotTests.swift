@@ -8,7 +8,7 @@ import Feed
 @testable import UI
 
 /// Snapshots of the real panel: each part of the line grammar drawn by LineView offscreen, through
-/// bitmapImageRepForCachingDisplay, in dark and light, compared with the reference PNGs in Snapshots/.
+/// cacheDisplay into a 2x bitmap, in dark and light, compared with the reference PNGs in Snapshots/.
 /// Sample data only (Fixtures). TP_RECORD_SNAPSHOTS=1 writes the references anew; a missing reference is written
 /// and the test fails once, so a new part is looked at before it counts. On CI (another Mac, another font build) the
 /// parts are still drawn and measured, the pixels are not compared. The same holds on a Mac whose macOS major version
@@ -142,8 +142,19 @@ struct PanelSnapshotTests {
         v.lines = lines
         v.frame = NSRect(x: 0, y: 0, width: LineView.width, height: v.contentHeight)
         prepare(v)
-        let rep = try #require(v.bitmapImageRepForCachingDisplay(in: v.bounds))
-        v.cacheDisplay(in: v.bounds, to: rep)
+        return try bitmap(of: v)
+    }
+
+    /// The view drawn at 2x in Generic RGB, as the references were recorded, whatever screen the test process sees.
+    /// Before, bitmapImageRepForCachingDisplay followed the screen's backing scale, so a run with the window server out
+    /// of reach (the command sandbox of the pentest rerun at 29edd02) drew 1x and every comparison failed.
+    static func bitmap(of view: NSView) throws -> NSBitmapImageRep {
+        let size = view.bounds.size
+        let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),
+                                                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                colorSpaceName: .calibratedRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        rep.size = size
+        view.cacheDisplay(in: view.bounds, to: rep)
         return rep
     }
 
