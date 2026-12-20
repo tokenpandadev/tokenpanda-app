@@ -51,4 +51,18 @@ struct OwnerOnlyTests {
         #expect(WeekRecords().save(to: data.appendingPathComponent("weeks.json")) == nil)
         #expect(try mode(data) == 0o700)
     }
+
+    /// Hook.install on its own makes the data folder and sessions/ 0700 before it writes hook.sh and the backup, also
+    /// when an earlier version left the data folder open (pentest rerun at 29edd02: they were the default mode until
+    /// installEach set 0700 after the writes).
+    @Test func hookInstallMakesTheDataFolderOwnerOnlyBeforeItWrites() throws {
+        let b = base(), data = b.appendingPathComponent("data")
+        let claude = b.appendingPathComponent("home/.claude")
+        try FileManager.default.createDirectory(at: claude, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
+        let hook = Hook(settingsURL: claude.appendingPathComponent("settings.json"), dataDir: data)
+        _ = try hook.install()
+        #expect(try mode(data) == 0o700)
+        #expect(try mode(hook.sessionsDir) == 0o700)
+    }
 }

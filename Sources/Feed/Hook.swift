@@ -220,7 +220,10 @@ public struct Hook: Sendable {
         // checked before anything is written too, so a change made by now leaves the script and the backup untouched
         try unchangedSinceRead(original)
         do {
-            try fm.createDirectory(at: sessionsDir, withIntermediateDirectories: true)
+            // owner only from the start (pentest rerun at 29edd02): before, the data folder was the default mode
+            // while hook.sh and the backup were written, until installEach set 0700
+            try OwnerOnly.createDirectory(dataDir)
+            try OwnerOnly.createDirectory(sessionsDir)
             try script.write(to: hookPath, atomically: true, encoding: .utf8)
             try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hookPath.path)
             if !alreadyOurs { try writeBackup(existing, createdSettings: created) }
@@ -903,8 +906,8 @@ public struct HookSet: Sendable {
     /// not blocked comes ahead of a blocked folder's, whose cause the panel already shows (code review of 0.1.21,
     /// round 6, R6-1: a blocked ~/.claude hid why ~/.claude-work failed). The remove script is rewritten either way,
     /// for what got installed.
-    /// The data folder and sessions/ are made owner only right after each Install (pentest of 0.1.21), also when an
-    /// earlier version left them open.
+    /// Each Install makes the data folder and sessions/ owner only before it writes (Hook.install; pentest of 0.1.21),
+    /// also when an earlier version left them open.
     public func installEach(previousFallback: (Hook) -> String? = { _ in nil })
         -> (done: [(Hook, HookStatus)], error: Error?) {
         var out: [(Hook, HookStatus)] = []
@@ -914,8 +917,6 @@ public struct HookSet: Sendable {
             let isBlocked = h.blocked(home: home) != nil
             do {
                 out.append((h, try h.install(previousFallback: previousFallback(h))))
-                try OwnerOnly.createDirectory(h.dataDir)
-                try OwnerOnly.createDirectory(h.sessionsDir)
             } catch {
                 let e = hooks.count > 1 ? HookError.inFolder(t, error) : error
                 if isBlocked { blockedError = blockedError ?? e } else { reachable = reachable ?? e }
