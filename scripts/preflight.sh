@@ -11,7 +11,8 @@ BASE="${1:-origin/main}"
 WT="${TOKENPANDA_WT:-$(pwd -P)-wt}"
 mkdir -p "$WT"
 SCRATCH="$WT/tokenpanda-preflight"
-[ -d /Applications/Xcode.app ] && export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+XCODE_DEV=$(sh scripts/developer-dir.sh)
+[ -n "$XCODE_DEV" ] && export DEVELOPER_DIR="$XCODE_DEV"
 step() { print "== $1"; }
 # checks added 05.11.2026 from the release lessons warn only until they have run clean on a few releases; STRICT=1 makes them fail
 WARNS=0
