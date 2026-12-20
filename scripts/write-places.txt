@@ -43,9 +43,9 @@ b0a2e6cce37e data folder: reopen/tokenpanda-reopen-<uuid>/<id>.command, one star
 1c04cf102c14 data folder: a start script that could not be made executable, in the Reopen folder
 f0ea1bf8dbec data folder: the Reopen folder again when no script could be written into it
 f36f61c87cf5 system setting: the login item (SMAppService main app), on the Open at login switch only
-cc8bff341f65 app preferences (defaults domain dev.tokenpanda.app): hiddenItemHintShown, once
-63abce61ce3d app preferences (defaults domain dev.tokenpanda.app): the status line command before Install, per settings folder
-249d8108046e app preferences (defaults domain dev.tokenpanda.app): the refresh interval before Install, per settings folder
+cf33bb2afeec app preferences (defaults domain dev.tokenpanda.app): hiddenItemHintShown, once
+aca233ea72b5 app preferences (defaults domain dev.tokenpanda.app): the status line command before Install, per settings folder
+f1baab5a81df app preferences (defaults domain dev.tokenpanda.app): the refresh interval before Install, per settings folder
 a925545dd37a app preferences (defaults domain dev.tokenpanda.app): the stored command removed on Remove
 a00ed6841f76 app preferences (defaults domain dev.tokenpanda.app): the stored refresh interval removed on Remove
 f97bddc84e37 app preferences (defaults domain dev.tokenpanda.app): reopenApp, the Settings pop-up
