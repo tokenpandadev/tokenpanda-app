@@ -190,56 +190,6 @@ public struct Hook: Sendable {
         try data.write(to: backupPath, options: .atomic)
     }
 
-    /// Writes the script and the statusLine entry. Only ever called from an install row's click.
-    /// An existing statusLine keeps its other keys (padding and the like); type and command change, and refreshInterval
-    /// is set to 5 when there was none or a longer one: idle sessions must write within the 10 s open rule. Remove puts
-    /// the user's own value back from the backup.
-    /// previousFallback: the chained command the app kept in its preferences, used when the entry is ours but the backup is gone.
-    public func install(previousFallback: String? = nil) throws -> HookStatus {
-        let fm = FileManager.default
-        // before anything is written: a link into a folder that does not exist fails here, with nothing left behind
-        do { _ = try SettingsFile.writableTarget(settingsURL) } catch { throw HookError.cannotWriteSettings(SettingsFile.reason(error), cause: error) }
-        var settings: [String: Any] = [:]
-        var original: Data? = nil
-        let created = !fm.fileExists(atPath: settingsURL.path)
-        if !created {
-            guard let s = readSettingsText() else { throw HookError.cannotReadSettings(Self.unreadable(settingsURL)) }
-            settings = s.settings
-            original = s.data
-        }
-        let existing = settings["statusLine"] as? [String: Any]
-        let existingCommand = existing?["command"] as? String
-        let alreadyOurs = existingCommand.map(isOurs) ?? false
-        // a reinstall chains what was there before the first install, kept in the backup
-        let backup = readBackup()
-        let before: [String: Any]? = alreadyOurs ? (backup ?? nil) : existing
-        var previous = before?["command"] as? String
-        if previous == nil, alreadyOurs, backup == nil { previous = previousFallback }
-        if let p = previous, isOurs(p) { previous = nil }
-        let script = HookScript.render(sessionsDir: sessionsDir.path, previousCommand: previous)
-        // checked before anything is written too, so a change made by now leaves the script and the backup untouched
-        try unchangedSinceRead(original)
-        do {
-            // owner only before hook.sh and the backup are written (pentest rerun at 29edd02)
-            try OwnerOnly.createDirectory(dataDir)
-            try OwnerOnly.createDirectory(sessionsDir)
-            try script.write(to: hookPath, atomically: true, encoding: .utf8)
-            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hookPath.path)
-            if !alreadyOurs { try writeBackup(existing, createdSettings: created) }
-        } catch { throw HookError.cannotWriteScript(error.localizedDescription, cause: error) }
-        var sl = existing ?? [:]
-        sl["type"] = "command"
-        sl["command"] = hookCommand
-        if let n = (sl["refreshInterval"] as? NSNumber)?.doubleValue, n >= 1, n <= Double(Hook.refreshInterval) {
-            // a shorter interval of the user's own stays
-        } else {
-            sl["refreshInterval"] = Hook.refreshInterval
-        }
-        settings["statusLine"] = sl
-        try writeSettings(settings, original: original)
-        return HookStatus(installed: true, previousCommand: previous, slowerRefresh: Self.slower(before))
-    }
-
     /// An installed script from an earlier version brought to the current template, so a change to the script reaches every
     /// install at the next launch, not only at the next Install. DIR is written anew from this Hook's sessions folder (0.1.0
     /// to 0.1.10 quoted it in double quotes); PREV, single quoted in every version, is kept as it is. The file is the app's own:
