@@ -99,11 +99,12 @@ export const Keyboard = {
   name: 'Keyboard focus',
   render: () => demo(
     item('the keyboard moved the focus: the ring on the second row, Space, Return or Enter presses it', one(T.settingsTab({ focus: true }))),
-    item('after a click in the panel, or a new open: no ring, the focus kept; the first Space or Return only brings the ring back, the next presses', one(T.settingsTab({ hover: true }))),
-  ) + note('Down and Up move the focus through the controls and key figures, Left and Right along a line. A click or closing the panel hides the ring and keeps the focus, so nothing the user cannot see is pressed (0.1.20, spec 24.73). A held Space, Return or Enter presses once and its repeats do nothing; a held arrow repeats (0.1.20, spec 24.74).'),
+    item('after a click in the panel, or a new open: no ring, the focus kept; the first Space or Return, or after a new open the first arrow, only brings the ring back, the next presses or moves', one(T.settingsTab({ hover: true }))),
+  ) + note('Down and Up move the focus through the controls and key figures, Left and Right along a line. A click or closing the panel hides the ring and keeps the focus, so nothing the user cannot see is pressed (0.1.20, spec 24.73). A held Space, Return or Enter presses once and its repeats do nothing; a held arrow repeats (0.1.20, spec 24.74). After a new open the first arrow also only shows the ring where the focus is, scrolled into view, and the next one moves (0.1.21, spec 25.50).'),
 };
 
-// Grammar.hookRow, row for row: Install while an entry is missing, Remove while one is there, the error and the remove.sh note under them.
+// Grammar.hookRow (GrammarHook.swift), row for row: Install while an entry is missing and a folder can take it, Remove while one is there
+// or may be (a settings.json it cannot read), then the blocked line or else the error, and the remove.sh note under them.
 const dim = (text, indent = 5) => T.wrap(text, T.CELLS.popover + 1 - indent).map((x) => T.L([T.P(' '.repeat(indent)), T.P(x, 'dim')]));
 const act = (label) => T.L([T.P(' '), T.P(label, 'text', { action: label })], { hover: true });
 const installRows = (target, o = {}) => [act('Install the status line entry'), ...dim(target),
@@ -120,13 +121,14 @@ export const StatusLineEntry = {
     item('the hook script is gone, your own refresh interval is slower', one(installRows(ONE, { scriptMissing: true, slower: true }))),
     item('installed: Remove puts back what was there', one(removeRows())),
     item('several folders, installed in some: both rows', one([...installRows(MANY), ...removeRows()])),
-    item('Install failed: settings.json is not valid JSON', one([...installRows(ONE), ...dim('Could not install the entry: cannot read settings.json: settings.json is not valid JSON')])),
+    item('Install failed: settings.json is not valid JSON, the file named once', one([...installRows(ONE), ...dim('Could not install the entry: settings.json is not valid JSON')])),
     item('Install or Remove found settings.json changed in between', one([...installRows(ONE), ...dim('Could not install the entry: settings.json changed while tokenpanda was editing it and was left as it is; click again')])),
-    item('Remove: settings.json cannot be reached, the folder on the way is closed', one([...installRows(ONE), ...dim('Could not remove the entry: cannot read settings.json: settings.json cannot be reached: Permission denied')])),
-    item('Remove: settings.json cannot be read', one([...installRows(ONE), ...dim('Could not remove the entry: cannot read settings.json: settings.json cannot be read: Permission denied')])),
-    item('Remove with several settings folders: the folder is named', one([...installRows(MANY), ...dim('Could not remove the entry: ~/.claude-work: cannot read settings.json: settings.json cannot be reached: Permission denied')])),
+    item('Remove blocked: settings.json is not valid JSON and still holds the entry, said before any click', one([...removeRows(), ...dim('settings.json is not valid JSON; fix the file, then click Remove')])),
+    item('Remove blocked: a folder on the way to settings.json cannot be opened', one([...removeRows(), ...dim('cannot open ~/.claude, on the way to settings.json; allow access, then click Remove')])),
+    item('Remove blocked: settings.json cannot be read', one([...removeRows(), ...dim('settings.json cannot be read: Permission denied; fix the file, then click Remove')])),
+    item('Remove blocked with several settings folders: the folder first, Install for the other', one([...installRows(MANY), ...removeRows(), ...dim('~/.claude: cannot open ~/.claude, on the way to settings.json; allow access, then click Remove')])),
     item('remove.sh could not be written', one([...removeRows(), ...dim('Could not write remove.sh, so brew uninstall --zap cannot put your status line back: You don\u2019t have permission')])),
-  ) + note('After a failed Remove the row reads Install, as settings.json cannot be read to see the entry, and the hook script and the saved entry stay so a later zap or Remove can still take it out; the error stays under the button until the next click succeeds. The cause is the system\'s own words (0.1.20: before, "not a regular file"). The panel reads settings.json again at each open, so a file made or fixed since the last 5 s tick shows at once.'),
+  ) + note('A settings.json that may still hold the entry but cannot be read keeps Remove offered, with no Install row for it, and the line under Remove says why before any click: the cause and "fix the file", or the first folder on the way that cannot be opened and "allow access". After a refused Remove that line stands in for the error, so the cause is said once; the hook script and the saved entry stay so a later zap or Remove can still take it out. The line goes once the block clears: the panel reads settings.json again at each feed tick and each open. An error names settings.json once. Remove\'s dim line is its help, not a VoiceOver stop of its own (0.1.21, spec 25.53, 25.67, 25.68, 25.70).'),
 };
 
 export const Tooltip = {

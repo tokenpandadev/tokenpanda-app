@@ -1201,13 +1201,13 @@ window.FLOWS = [
    },
    {
     "n": "7",
-    "text": "Settings, Remove with a settings.json the app cannot reach or read (a folder on the way closed, no read right): nothing is touched, and the reason names the cause the system gives (\"cannot be reached: Permission denied\", \"cannot be read: Permission denied\"), with several settings folders the folder first. The hook script, the saved entry and remove.sh stay, so a later zap stops on it instead of trashing them. The row then reads Install, as the file cannot be read to see the entry.",
+    "text": "Settings, a settings.json that may still hold the entry but that the app cannot read (not valid JSON with the entry in it, a folder on the way closed, no read right): Remove stays offered, with no Install row for that folder, and the line under it says why before any click (\"settings.json is not valid JSON; fix the file, then click Remove\", \"cannot open ~/.claude, on the way to settings.json; allow access, then click Remove\"), with several settings folders the folder first. A refused Remove touches nothing and the line stands in for its error, so the cause is said once; the hook script, the saved entry and remove.sh stay. Once access is back or the file fixed, the line goes at the next feed tick or open. Copy a problem report says the same state (\"the entry is there, settings.json is not valid JSON\").",
     "screens": [
      "pop-settings-remove-failed"
     ],
-    "do": "Make the file readable, click Remove again.",
-    "now": "by hand",
-    "ev": "Hook.unreadable, HookSet.uninstall (0.1.20, audit NF2-1 and NF2-2, 02.12.2026); tests RemoveScriptKeepTests (cannot be reached, cannot be read); the folder first from HookSet.uninstall in Hook.swift (HookError.inFolder only with several folders; no test asserts the prefix); spec 24.70, known limit F-109 (the button turns back into Install). Not driven in a real window.",
+    "do": "Fix the file or allow access, click Remove.",
+    "now": "works",
+    "ev": "Grammar.hookBlockedLine, HookStatus.blocked, ProblemReport.blockedState (0.1.21, spec 25.67, 25.68, 25.70); tests RemoveBlockedTests; VM run of 20.12.2026 at dbeccb6, P1 to P4, B5 and B2 (flow-test-0.1.21-final-dbeccb6.md). Until 0.1.20 the row turned back into Install after a refused Remove (known limit F-109).",
     "walk": "next"
    }
   ]
@@ -1240,13 +1240,13 @@ window.FLOWS = [
    },
    {
     "n": "3",
-    "text": "Tabs are radio buttons, settings checkboxes with values, Install, Remove, Quit and the notifications link buttons with press; the Open sessions in pop-up says its choice (\"Open sessions in Terminal\"), and Copy a problem report is read without its copy mark.",
+    "text": "Tabs are radio buttons, settings checkboxes with values, Install, Remove, Quit and the notifications link buttons with press, the dim line under Remove its help and no stop of its own (0.1.21, spec 25.53); the Open sessions in pop-up says its choice (\"Open sessions in Terminal\"), and Copy a problem report is read without its copy mark.",
     "screens": [
      "pop-voiceover"
     ],
     "do": "Press Install.",
     "now": "by hand",
-    "ev": "LineView accessibility elements; Grammar.reopenAppRow and reportRow (0055e9e); AccessTests, ReopenAppTests thePopUpIsOneControlWithItsValue. Not heard in the flow tests.",
+    "ev": "LineView accessibility elements; Grammar.reopenAppRow and reportRow (0055e9e); AccessTests, ReopenAppTests thePopUpIsOneControlWithItsValue; test theRemoveButtonSaysItsDimLineAsHelp. VM run of 20.12.2026 at dbeccb6: the Settings walk heard each control as listed, no stop for the dim line under Remove (docs/proof/a11y-2026-12-20-dbeccb6.json; flow-test-0.1.21-final-dbeccb6.md N6).",
     "walk": "click"
    },
    {
@@ -1273,13 +1273,13 @@ window.FLOWS = [
    },
    {
     "n": "6",
-    "text": "After a click in the panel, or when the panel opens again, the ring is hidden and the focus stays where it was: the first Space or Return only brings the ring back there and presses nothing; the next one presses.",
+    "text": "After a click in the panel, or when the panel opens again, the ring is hidden and the focus stays where it was: the first Space or Return only brings the ring back there and presses nothing; the next one presses. After a new open the first arrow also only brings the ring back, scrolled into view, and the next one moves (0.1.21).",
     "screens": [
      "pop-keyboard"
     ],
     "do": "Click a row, then press Space twice.",
     "now": "works",
-    "ev": "LineView.moveFocus and panelClosed (0.1.20, e5c9b24; spec 24.73); test spaceAfterAClickOnATabOrAReopenPressesNothingUnseen; VM run of 04.12.2026 at e5c9b24, H25a to H25c, and of 05.12.2026 at 404d020, H25a and H25b: the first Space after a click or a reopen left settings.json and hook.sh unchanged, the second pressed Remove. Until then it pressed the hidden control (VM run of 04.12.2026 at 0b51f47, H25).",
+    "ev": "LineView.moveFocus and panelClosed (0.1.20, e5c9b24; spec 24.73); test spaceAfterAClickOnATabOrAReopenPressesNothingUnseen; VM run of 04.12.2026 at e5c9b24, H25a to H25c, and of 05.12.2026 at 404d020, H25a and H25b: the first Space after a click or a reopen left settings.json and hook.sh unchanged, the second pressed Remove. Until then it pressed the hidden control (VM run of 04.12.2026 at 0b51f47, H25). The first arrow after a reopen: spec 25.50, test theFirstArrowAfterAReopenOnlyShowsTheRing; VM run of 20.12.2026 at dbeccb6, the first Down after a reopen showed the ring on Copy, the second moved it (docs/proof/a11y-2026-12-20-dbeccb6.json); VoiceOver stayed on the header meanwhile (A21-1, friction).",
     "walk": "click"
    },
    {
@@ -1394,7 +1394,7 @@ window.TITLES = {
  "pop-settings-denied": "Settings, notifications denied: the note in the accent, a link, under Reopen too",
  "pop-settings-dangling": "Settings, the install error for a link into a folder that does not exist, under the row, whole",
  "pop-settings-error": "Settings, the install error under the row, whole",
- "pop-settings-remove-failed": "Settings, Remove with a settings.json it cannot reach: the cause under the row, whole",
+ "pop-settings-remove-failed": "Settings, Remove with a settings.json it cannot reach: Remove stays offered and says why",
  "pop-voiceover": "VoiceOver in the popover: buttons, tabs and checkboxes with their state, pressable",
  "pop-keyboard": "Keyboard in the popover: the focus ring on a setting, Space ticks it",
  "pop-small": "Claude tab on a small or scaled screen: the panel stops short of the screen and scrolls, from the top",

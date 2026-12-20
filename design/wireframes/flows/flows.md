@@ -166,7 +166,7 @@ Diagram: 13-uninstall.mmd
 4. Moved to the Bin without Remove: the script deletes its folder's session files that stopped changing over a minute ago, so the leftover stays small.
 5. brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes. It writes settings.json to a temporary file beside it and renames it over, so a link stays a link and the mode stays, keeps the final line break and a byte order mark as they were, and when it cannot write, says the entry is still there and exits 1. From 0.1.20 the cask runs it with must_succeed: true, so brew stops with that error before the app and the data folder are removed, and a second zap finishes once the cause is gone (settings.json made readable and writable, or another writer done with it); the login item of the removed app can stay in macOS's list (flow-test-0.1.20-signed C3 to C5 and C7).
 6. Delete Application Support and the preferences file by hand; nothing else was created.
-7. Settings, Remove with a settings.json the app cannot reach or read (a folder on the way closed, no read right): nothing is touched, and the reason names the cause the system gives ("cannot be reached: Permission denied", "cannot be read: Permission denied"), with several settings folders the folder first. The hook script, the saved entry and remove.sh stay, so a later zap stops on it instead of trashing them. The row then reads Install, as the file cannot be read to see the entry.
+7. Settings, a settings.json that may still hold the entry but that the app cannot read (not valid JSON with the entry in it, a folder on the way closed, no read right): Remove stays offered, with no Install row for that folder, and the line under it says why before any click ("settings.json is not valid JSON; fix the file, then click Remove", "cannot open ~/.claude, on the way to settings.json; allow access, then click Remove"), with several settings folders the folder first. A refused Remove touches nothing and the line stands in for its error, so the cause is said once; the hook script, the saved entry and remove.sh stay. Once access is back or the file fixed, the line goes at the next feed tick or open. Copy a problem report says the same state ("the entry is there, settings.json is not valid JSON").
 
 ## 14 VoiceOver and the keyboard
 
@@ -174,10 +174,10 @@ Diagram: 14-voiceover-and-the-keyboard.mmd
 
 1. VoiceOver on the item says "tokenpanda, Weekly 28% used, ahead, resets Sunday 17:00".
 2. The privacy sentence is one element, and each window, week and Mac figure is one sentence.
-3. Tabs are radio buttons, settings checkboxes with values, Install, Remove, Quit and the notifications link buttons with press; the Open sessions in pop-up says its choice ("Open sessions in Terminal"), and Copy a problem report is read without its copy mark.
+3. Tabs are radio buttons, settings checkboxes with values, Install, Remove, Quit and the notifications link buttons with press, the dim line under Remove its help and no stop of its own (0.1.21, spec 25.53); the Open sessions in pop-up says its choice ("Open sessions in Terminal"), and Copy a problem report is read without its copy mark.
 4. The Down key also stops on the price chip, the subagent chip and the totals line, each read as one line.
 5. The keyboard reaches every control: Down and Up, Left and Right, Space or Return; a thin accent ring shows where.
-6. After a click in the panel, or when the panel opens again, the ring is hidden and the focus stays where it was: the first Space or Return only brings the ring back there and presses nothing; the next one presses.
+6. After a click in the panel, or when the panel opens again, the ring is hidden and the focus stays where it was: the first Space or Return only brings the ring back there and presses nothing; the next one presses. After a new open the first arrow also only brings the ring back, scrolled into view, and the next one moves (0.1.21).
 7. A held Space, Return or keypad Enter presses once: its key repeats do nothing. Held arrows repeat and walk the ring.
 8. The key hints read clearly over white, at 4.5 to 1 or more.
 9. Reduce motion: the popover opens without animation.

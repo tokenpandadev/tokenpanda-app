@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Builds the clickable wireframes of tokenpanda as it is built (0.1.20, code at da9fc46: the popover screens as
 0.1.19 drew them, the chips saying 7 days; the first open and the update draw 0.1.20, notarised, from
-flow-test-0.1.20-signed.md of 24.11.2026; the flow steps follow the 0.1.20 CHANGELOG).
+flow-test-0.1.20-signed.md of 24.11.2026; the flow steps follow the 0.1.20 CHANGELOG). The status line entry's errors, the
+blocked Remove (pop-settings-remove-failed) and the keyboard and VoiceOver notes follow the 0.1.21 code at dbeccb6
+(Sources/Text/GrammarHook.swift, Sources/Feed/Hook.swift; spec 25.50, 25.53, 25.67, 25.68, 25.70).
 Every popover screen draws what 0.1.19 drew, with the chips as 0.1.20 words them: the wording of Sources/Text/Grammar.swift and
 Sources/UI/ScreenBuilder.swift, the colours of Sources/Text/Tokens.swift (dark appearance), the bar of
 Sources/Text/Bar.swift. Names of models, projects, sessions and processes stay filler bars; every figure is sample
@@ -429,7 +431,7 @@ def claude_nohook(prev=False, err=None, focus=False, href='pop-nosession'):
     return claude(nohook(prev, err, focus, href), hdr=WAITING, tab_prefix='nohook', wk=W_FIRST, nohook_tab=True)
 
 
-INSTALL_ERR = 'Could not install the entry: cannot read settings.json: settings.json is not valid JSON'
+INSTALL_ERR = 'Could not install the entry: settings.json is not valid JSON'   # settings.json named once (0.1.21, spec 25.70)
 DANGLING_ERR = 'Could not install the entry: cannot write settings.json: it is a link into ~/dotfiles/sub, a folder that does not exist'
 
 reg('desk-nofeed', 'Menu bar, first launch: the panda alone, dimmed', 'Menu bar', desk(item('', dim=True, href='pop-nohook')))
@@ -629,18 +631,18 @@ reg('pop-settings-dangling', 'Settings, the install error for a link into a fold
     desk(item('', dim=True, on=True, href='desk-nofeed'), over=pop(settings_tab(hook=False, hook_err=DANGLING_ERR, hdr=WAITING, prefix='nohook'))), keys(Escape='desk-nofeed', Tab='pop-nohook'))
 reg('pop-settings-error', 'Settings, the install error under the row, whole', 'Settings',
     desk(item('', dim=True, on=True, href='desk-nofeed'), over=pop(settings_tab(hook=False, hook_err=INSTALL_ERR, hdr=WAITING, prefix='nohook'))), keys(Escape='desk-nofeed', Tab='pop-nohook'))
-REMOVE_ERR = 'Could not remove the entry: cannot read settings.json: settings.json cannot be reached: Permission denied'
-reg('pop-settings-remove-failed', 'Settings, Remove with a settings.json it cannot reach: the cause under the row, whole', 'Settings',
-    desk(item('', dim=True, on=True, href='desk-nofeed'), over=pop(settings_tab(hook=False, hook_err=REMOVE_ERR, hdr=WAITING, prefix='nohook'))
-         + tip('Remove names the cause the system gives, "cannot be reached" or "cannot be read" with its reason (with several settings folders, the folder first), and keeps the hook script, the saved entry and remove.sh, so a later zap or Remove can still take the entry out. The row reads Install, as the file cannot be read to see the entry (Hook.unreadable, spec 24.70).', 500, 330, 330, n=True)), keys(Escape='desk-nofeed', Tab='pop-nohook'))
+REMOVE_BLOCKED = 'cannot open ~/.claude, on the way to settings.json; allow access, then click Remove'
+reg('pop-settings-remove-failed', 'Settings, Remove with a settings.json it cannot reach: Remove stays offered and says why', 'Settings',
+    desk(item('', dim=True, on=True, href='desk-nofeed'), over=pop(settings_tab(hook=True, hook_err=REMOVE_BLOCKED, hdr=WAITING, prefix='nohook'))
+         + tip('A settings.json that may still hold the entry but cannot be read keeps Remove offered and no Install row, and the line under it says why before any click: the first folder on the way that cannot be opened ("allow access"), or the cause ("settings.json is not valid JSON; fix the file", "settings.json cannot be read: Permission denied; fix the file"); with several settings folders the folder first. After a refused Remove the line stands in for the error, so the cause is said once; the hook script, the saved entry and remove.sh stay. The line goes once the block clears, at the next feed tick or open (Grammar.hookBlockedLine, HookStatus.blocked; spec 25.67, 25.68, 25.70).', 500, 330, 330, n=True)), keys(Escape='desk-nofeed', Tab='pop-nohook'))
 
 # accessibility
 reg('pop-voiceover', 'VoiceOver in the popover: buttons, tabs and checkboxes with their state, pressable', 'Access',
     desk(item('', dim=True, on=True, href='desk-nofeed'), over=pop(claude_nohook(focus=True))
-         + tip('VoiceOver reads "Install the status line entry, button" and VO Space presses it. The tabs are a tab group; every setting is a checkbox with its state, its dim lines its help; the notifications note is a button of its own; a figure\'s tooltip is its help; the privacy sentence is one element (LineView, AccessTests). The manual test is docs/testing.html.', 500, 170, 330, n=True)), NK)
+         + tip('VoiceOver reads "Install the status line entry, button" and VO Space presses it. The tabs are a tab group; every setting is a checkbox with its state, its dim lines its help, and so is the dim line under Remove (0.1.21); the notifications note is a button of its own; a figure\'s tooltip is its help; the privacy sentence is one element (LineView, AccessTests). The manual test is docs/testing.html.', 500, 170, 330, n=True)), NK)
 reg('pop-keyboard', 'Keyboard in the popover: the focus ring on a setting, Space ticks it', 'Access',
     desk(IT(), over=pop(settings_tab(focus='nudge'))
-         + tip('Down and Up move a 1 pt accent ring through the tab\'s controls and key figures, Left and Right along the tab strip and the section switch, Space, Return or the keypad Enter presses; held, it presses once. After a click in the panel or a new open the ring is hidden: the first Space or Return only brings it back where it was, the next presses. Tab still switches tabs and puts the ring on the tab it opened. The key hints are #b8b8b8, 4.5 to 1 or more over a white desktop.', 500, 150, 330, n=True)), SK)
+         + tip('Down and Up move a 1 pt accent ring through the tab\'s controls and key figures, Left and Right along the tab strip and the section switch, Space, Return or the keypad Enter presses; held, it presses once. After a click in the panel or a new open the ring is hidden: the first Space or Return only brings it back where it was, the next presses; after a new open the first arrow also only brings it back, the next moves (0.1.21). Tab still switches tabs and puts the ring on the tab it opened. The key hints are #b8b8b8, 4.5 to 1 or more over a white desktop.', 500, 150, 330, n=True)), SK)
 
 # a small screen: the panel capped at the visible height less 60, scrolling inside the glass
 SCREEN_H = 497   # a small or scaled display; the panel then holds 25 lines
