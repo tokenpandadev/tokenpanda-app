@@ -154,7 +154,8 @@ public enum Fixtures {
         resetPassed.weeks = passedWeeks
         // the first call: two sessions open, neither has replied, no rate_limits yet
         let waitingSnap = openSessions.map { var o = $0; o.snapshot.rateLimits = nil; o.snapshot.currentUsageTokens = nil; o.snapshot.totalCostUSD = 0; return o }
-        let firstReply = input(feedState: FeedState(limits: nil, sessions: waitingSnap, lastWriteAt: now.addingTimeInterval(-2)))
+        let firstFeed = FeedState(limits: nil, sessions: waitingSnap, lastWriteAt: now.addingTimeInterval(-2))
+        let firstReply = input(feedState: firstFeed)
         // the weekly reset on Sunday 18:00 passed half an hour ago with no session: the row after 12 Oct says 19 Oct
         var rolled = input(feedState: FeedState(limits: limits(weekly: 61, asOf: date(2026, 10, 18, 17, 40)), sessions: [], lastWriteAt: date(2026, 10, 18, 17, 40)))
         rolled.now = date(2026, 10, 18, 18, 30)
