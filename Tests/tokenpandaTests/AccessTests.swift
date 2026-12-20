@@ -242,7 +242,7 @@ struct AccessTests {
         let lines = Grammar.popover(try screen("claude-install-failed")).map(\.plain)
         let at = try #require(lines.firstIndex { $0.contains("Install the status line entry") })
         let text = lines[(at + 1)...].prefix { !$0.isEmpty }.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " ")
-        #expect(text == "Could not install the entry: cannot read settings.json: settings.json is not valid JSON")
+        #expect(text == "Could not install the entry: settings.json is not valid JSON")
     }
 
     @Test func settingsNotesFit() {
@@ -707,7 +707,7 @@ struct AccessTests {
 
     @Test @MainActor func wrappedTextIsReadOnceAndWhole() throws {
         let t = try spokenTree("claude-install-failed").map(\.1)
-        #expect(t.contains("Could not install the entry: cannot read settings.json: settings.json is not valid JSON"))
+        #expect(t.contains("Could not install the entry: settings.json is not valid JSON"))
         #expect(!t.contains { $0.hasPrefix("settings.json: settings.json") || $0 == "object" })
     }
 
