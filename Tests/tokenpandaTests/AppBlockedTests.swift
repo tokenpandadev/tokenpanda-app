@@ -184,6 +184,41 @@ extension AppSuite {
             }
         }
 
+        /// As above, with ~/.claude-work read only too: the click fails in both folders and says ~/.claude-work's own
+        /// cause beside the ~/.claude block line, so the rows change (code review of 0.1.21, round 6, R6-1: the blocked
+        /// folder's error was kept and stood for both, and the click showed nothing new).
+        @Test func installSaysTheReachableFoldersErrorWhenTheBlockedOneComesFirst() async throws {
+            try await Rig.with { rig in
+                let claude = try rig.settingsFolder()
+                let work = try rig.settingsFolder(".claude-work")
+                let c = rig.controller()
+                Settings.register()
+                c.perform(.install)
+                c.feedWatch?.stop()
+                let workFile = work.appendingPathComponent("settings.json")
+                try "{}\n".write(to: workFile, atomically: true, encoding: .utf8)
+                let file = claude.appendingPathComponent("settings.json")
+                let text = try String(contentsOf: file, encoding: .utf8)
+                try Data(String(text.dropLast(3)).utf8).write(to: file)
+                chmod(work.path, 0o555)
+                defer { chmod(work.path, 0o755) }
+                await c.refreshFeed()
+                let before = rows(c)
+                #expect(before.contains("one entry in ~/.claude-work/settings.json"))
+                c.perform(.install)
+                c.feedWatch?.stop()
+                #expect(try String(contentsOf: workFile, encoding: .utf8) == "{}\n")
+                let error = try #require(c.hookError)
+                #expect(error.contains("~/.claude-work:") && !error.contains("~/.claude:"))
+                let after = rows(c)
+                #expect(after != before)
+                let said = after.joined(separator: " ")
+                #expect(said.contains("~/.claude-work: cannot write"))
+                #expect(said.contains("~/.claude: settings.json is not valid JSON; fix the file, then click Remove"))
+                #expect(try String(contentsOf: file, encoding: .utf8) == String(text.dropLast(3)))   // left as it was
+            }
+        }
+
         @Test func anErrorThatIsNoBlockStays() async throws {
             try await Rig.with { rig in
                 _ = try rig.settingsFolder()
