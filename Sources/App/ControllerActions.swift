@@ -35,7 +35,7 @@ extension Controller {
             }
             startFeedWatch()
         } catch {
-            hookFailed("install", error)
+            hookFailed("install", error); keepErrorBlock(error)
         }
         noteRemoveScript(hook.writeRemoveScriptError())
         readHookStatus()
@@ -48,7 +48,7 @@ extension Controller {
             hookError = nil
             feedWatch?.stop()   // nothing watches until Install; the watch never makes the folder again
         } catch {
-            hookFailed("remove", error)
+            hookFailed("remove", error); keepErrorBlock(error)
         }
         noteRemoveScript(hook.writeRemoveScriptError())
         readHookStatus()
@@ -56,15 +56,29 @@ extension Controller {
 
     /// settings.json, the one statusLine key, read at launch and again only when a file's modification time moves or a
     /// script comes or goes, or while a settings.json is blocked: a folder opened again moves no time (VM run B5).
-    func hookStatusMayHaveMoved() -> Bool { hook.stamp() != hookStamp || hookStatus.blocked != nil }
+    func hookStatusMayHaveMoved() -> Bool {
+        hook.stamp() != hookStamp || hookStatus.blocked != nil || hookErrorBlock != nil
+    }
 
-    /// Reads the status again. Install's or Remove's stored error goes once the block it met changes or clears, so no
-    /// cause that is no longer true stays under the row (VM run B5).
+    /// Reads the status again. Install's or Remove's stored error goes once the block of the folder it failed in
+    /// changes or clears, so no cause that is no longer true stays under the row (VM run B5); a block in another
+    /// folder leaves it alone.
     func readHookStatus() {
-        let before = hookStatus.blocked
         hookStamp = hook.stamp()
         hookStatus = hook.status()
-        if before != nil, hookStatus.blocked != before { hookError = nil }
+        guard let kept = hookErrorBlock else { return }
+        let now = hook.targets.firstIndex(of: kept.target).flatMap { hook.blockedEach()[$0] }
+        if now != kept.block { hookError = nil; hookErrorBlock = nil }
+    }
+
+    /// The folder an Install or Remove error happened in and its block then: the named folder with several, else the
+    /// one. nil when that folder was not blocked, so the error stays until the next click as before.
+    func keepErrorBlock(_ error: Error) {
+        var at = 0
+        if case .inFolder(let t, _)? = error as? HookError, let i = hook.targets.firstIndex(of: t) { at = i }
+        let each = hook.blockedEach()
+        guard each.indices.contains(at), let b = each[at] else { hookErrorBlock = nil; return }
+        hookErrorBlock = KeptBlock(target: hook.targets[at], block: b)
     }
 
     /// The panel closes and System Settings opens on this app's notifications.
@@ -75,4 +89,10 @@ extension Controller {
             seams.openURL(url)
         }
     }
+}
+
+/// A block kept with the error that met it: the settings folder as the user knows it, and the block.
+struct KeptBlock: Equatable {
+    var target: String
+    var block: HookBlocked
 }

@@ -44,7 +44,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     var feedState = FeedState()
     var hookStatus = HookStatus(installed: false, previousCommand: nil)
-    var hookError: String? = nil { didSet { if hookError == nil { faults.hook = nil } } }
+    var hookError: String? = nil { didSet { if hookError == nil { faults.hook = nil; hookErrorBlock = nil } } }
+    var hookErrorBlock: KeptBlock?   // the block of the folder the last Install or Remove error met, kept with it
     var faults = FaultState()   // the same errors in the problem report's fixed words: codes, never text
     var removeScriptError: String? = nil   // remove.sh could not be written, shown under the status line row
     var hookStamp: HookSet.Stamp? = nil   // the settings.json times and the scripts there: the status is read again only when it moves
@@ -100,8 +101,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     init(places: AppPlaces = .today, seams: AppSeams = AppSeams()) {
         self.places = places; self.seams = seams
-        sampler = seams.sampler; notifier = seams.notifier
-        feed = FeedReader(dataDir: places.dataDir)
+        sampler = seams.sampler; notifier = seams.notifier; feed = FeedReader(dataDir: places.dataDir)
         // one listing of the home folder for both lists
         let found = ConfigFolders.scan(home: places.home, environment: places.environment)
         folders = found.install
