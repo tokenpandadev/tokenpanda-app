@@ -1201,13 +1201,13 @@ window.FLOWS = [
    },
    {
     "n": "7",
-    "text": "Settings, a settings.json that may still hold the entry but that the app cannot read (not valid JSON with the entry in it, a folder on the way closed, no read right): Remove stays offered, with no Install row for that folder, and the line under it says why before any click (\"settings.json is not valid JSON; fix the file, then click Remove\", \"cannot open ~/.claude, on the way to settings.json; allow access, then click Remove\"), with several settings folders the folder first. A refused Remove touches nothing and the line stands in for its error, so the cause is said once; the hook script, the saved entry and remove.sh stay. Once access is back or the file fixed, the line goes at the next feed tick or open. Copy a problem report says the same state (\"the entry is there, settings.json is not valid JSON\").",
+    "text": "Settings, a settings.json that may still hold the entry but that the app cannot read (not valid JSON with the entry in it, a folder on the way closed, no read right): Remove stays offered, with no Install row for that folder, and the line under it says why before any click (\"settings.json is not valid JSON; fix the file, then click Remove\", \"cannot open ~/.claude, on the way to settings.json; allow access, then click Remove\"), with several settings folders the folder first. A refused Remove touches nothing and the line stands in for its error when the error met that folder, so the cause is said once; an error from another settings folder shows under it as well. With several folders Install names only the folders it can reach and puts the entry in each, going on past one that fails. A settings folder that links into a closed folder names that folder. The hook script, the saved entry and remove.sh stay. Once access is back or the file fixed, the line goes at the next feed tick or open. Copy a problem report says the same state (\"the entry is there, settings.json is not valid JSON\").",
     "screens": [
      "pop-settings-remove-failed"
     ],
     "do": "Fix the file or allow access, click Remove.",
     "now": "works",
-    "ev": "Grammar.hookBlockedLine, HookStatus.blocked, ProblemReport.blockedState (0.1.21, spec 25.67, 25.68, 25.70); tests RemoveBlockedTests; VM run of 20.12.2026 at dbeccb6, P1 to P4, B5 and B2 (flow-test-0.1.21-final-dbeccb6.md). Until 0.1.20 the row turned back into Install after a refused Remove (known limit F-109).",
+    "ev": "Grammar.hookBlockedLine, HookStatus.blocked, ProblemReport.blockedState (0.1.21, spec 25.67, 25.68, 25.70); tests RemoveBlockedTests and AppBlockedTests (installReachesTheOtherFolderWhenTheFirstIsBlocked, aBlockInAnotherFolderLeavesTheErrorAlone, aSettingsFolderThatLinksIntoAClosedFolderNamesThatFolder; code review of 0.1.21, findings 1 to 3, 29edd02); VM run of 20.12.2026 at dbeccb6, P1 to P4, B5 and B2 (flow-test-0.1.21-final-dbeccb6.md). The fix round 6 changes (Install past a blocked folder, both lines, the linked folder) are not driven in a VM yet. Until 0.1.20 the row turned back into Install after a refused Remove (known limit F-109).",
     "walk": "next"
    }
   ]

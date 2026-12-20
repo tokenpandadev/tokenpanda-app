@@ -2,8 +2,8 @@
 """Builds the clickable wireframes of tokenpanda as it is built (0.1.20, code at da9fc46: the popover screens as
 0.1.19 drew them, the chips saying 7 days; the first open and the update draw 0.1.20, notarised, from
 flow-test-0.1.20-signed.md of 24.11.2026; the flow steps follow the 0.1.20 CHANGELOG). The status line entry's errors, the
-blocked Remove (pop-settings-remove-failed) and the keyboard and VoiceOver notes follow the 0.1.21 code at dbeccb6
-(Sources/Text/GrammarHook.swift, Sources/Feed/Hook.swift; spec 25.50, 25.53, 25.67, 25.68, 25.70).
+blocked Remove (pop-settings-remove-failed) and the keyboard and VoiceOver notes follow the 0.1.21 code at 29edd02
+(Sources/Text/GrammarHook.swift, Sources/Feed/Hook.swift, Sources/Feed/HookStatus.swift; spec 25.50, 25.53, 25.67, 25.68, 25.70).
 Every popover screen draws what 0.1.19 drew, with the chips as 0.1.20 words them: the wording of Sources/Text/Grammar.swift and
 Sources/UI/ScreenBuilder.swift, the colours of Sources/Text/Tokens.swift (dark appearance), the bar of
 Sources/Text/Bar.swift. Names of models, projects, sessions and processes stay filler bars; every figure is sample
@@ -634,7 +634,7 @@ reg('pop-settings-error', 'Settings, the install error under the row, whole', 'S
 REMOVE_BLOCKED = 'cannot open ~/.claude, on the way to settings.json; allow access, then click Remove'
 reg('pop-settings-remove-failed', 'Settings, Remove with a settings.json it cannot reach: Remove stays offered and says why', 'Settings',
     desk(item('', dim=True, on=True, href='desk-nofeed'), over=pop(settings_tab(hook=True, hook_err=REMOVE_BLOCKED, hdr=WAITING, prefix='nohook'))
-         + tip('A settings.json that may still hold the entry but cannot be read keeps Remove offered and no Install row, and the line under it says why before any click: the first folder on the way that cannot be opened ("allow access"), or the cause ("settings.json is not valid JSON; fix the file", "settings.json cannot be read: Permission denied; fix the file"); with several settings folders the folder first. After a refused Remove the line stands in for the error, so the cause is said once; the hook script, the saved entry and remove.sh stay. The line goes once the block clears, at the next feed tick or open (Grammar.hookBlockedLine, HookStatus.blocked; spec 25.67, 25.68, 25.70).', 500, 330, 330, n=True)), keys(Escape='desk-nofeed', Tab='pop-nohook'))
+         + tip('A settings.json that may still hold the entry but cannot be read keeps Remove offered and no Install row, and the line under it says why before any click: the first folder on the way that cannot be opened ("allow access"), or the cause ("settings.json is not valid JSON; fix the file", "settings.json cannot be read: Permission denied; fix the file"); with several settings folders the folder first. After a refused Remove the line stands in for the error when the error met that folder, so the cause is said once; an Install or Remove error from another settings folder shows under it as well. Install names only the folders it can reach and goes on past one that fails. A settings folder that links into a closed folder names that folder (~/vault, not ~/.claude). The hook script, the saved entry and remove.sh stay. The line goes once the block clears, at the next feed tick or open (Grammar.hookBlockedLine, HookStatus.blocked; spec 25.67, 25.68, 25.70).', 500, 330, 330, n=True)), keys(Escape='desk-nofeed', Tab='pop-nohook'))
 
 # accessibility
 reg('pop-voiceover', 'VoiceOver in the popover: buttons, tabs and checkboxes with their state, pressable', 'Access',
