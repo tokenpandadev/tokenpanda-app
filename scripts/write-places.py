@@ -12,7 +12,11 @@ Read only. Exit 1 on a miss."""
 import glob, hashlib, os, re, sys
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-CALL = re.compile(r"temporaryDirectory|tempFolder\(|removeLeftovers\(|NSTemporaryDirectory|removeItem|trashItem|moveItem|copyItem|createDirectory|createFile|\.write\(to:|\.write\(toFile:|\"/tmp")
+CALL = re.compile(r"temporaryDirectory|tempFolder\(|removeLeftovers\(|NSTemporaryDirectory|removeItem|trashItem|moveItem|copyItem|createDirectory|createFile|\.write\(to:|\.write\(toFile:|\"/tmp|"
+                  # POSIX calls, as the release gate counts them (code review of 0.1.21, round 6, R6-3)
+                  r"(?<![.\w])(?:open|openat)\([^)]*\bO_(?:WRONLY|RDWR|CREAT|TRUNC|APPEND)\b|"
+                  r"(?<![.\w])(?:creat|unlink|unlinkat|rename|renameat|renamex_np|rmdir|mkdir|mkdirat|symlink|link|"
+                  r"mkstemp|mkdtemp|truncate|ftruncate)\(|(?<![.\w])fopen\([^)]*\"[wa]")
 
 places = []
 for f in sorted(glob.glob("Sources/**/*.swift", recursive=True)):

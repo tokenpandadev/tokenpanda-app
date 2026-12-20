@@ -58,3 +58,10 @@ f97bddc84e37 app preferences (defaults domain dev.tokenpanda.app): reopenApp, th
 a962ea74d304 data folder: OwnerOnly.createDirectory, the helper the data folder writes above go through, mode 0700
 6900d1199fe2 data folder: inside OwnerOnly.createDirectory, makes the folder given (the data folder or sessions/) 0700
 bd8fc8feff9b data folder: inside OwnerOnly.write, the folder of restore.json, mode 0700
+e4ea6864f369 settings folder: .tokenpanda-<uuid> beside settings.json (or its link target), made with the file's mode (0600 for a new file), on Install and Remove
+43f632afcca1 settings folder: .tokenpanda-<uuid> beside settings.json, deleted when the write or the rename fails
+971e48187edd settings folder: settings.json, .tokenpanda-<uuid> renamed over it on Install and Remove
+98168ab419c8 temp folder (0.1.18 leftovers, at launch) or data folder reopen/: an empty tokenpanda-reopen-* folder once its last stub has gone (Reopen.removeLeftovers)
+474b58a28afa data folder: .tokenpanda-<uuid>, the 0600 temporary file of restore.json (OwnerOnly.write)
+417c289ecd01 data folder: .tokenpanda-<uuid>, the temporary file of restore.json, deleted when the write or the rename fails
+d5d3c731d79f data folder: restore.json, the 0600 temporary file renamed over it

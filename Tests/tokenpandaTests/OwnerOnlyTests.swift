@@ -107,4 +107,35 @@ struct OwnerOnlyTests {
         #expect(FileManager.default.fileExists(atPath: try #require(set.removeScriptPath).path))
         #expect(try mode(data) == 0o700)
     }
+
+    /// The 0600 temporary file of restore.json goes when the rename over the file is refused (restore.json made
+    /// immutable): the save returns the error, restore.json keeps its bytes and nothing else is left in the folder
+    /// (code review of 0.1.21, round 6, R6-3).
+    @Test func aRefusedRestoreWriteLeavesNoTemporaryFile() throws {
+        let data = base().appendingPathComponent("data")
+        let url = data.appendingPathComponent("restore.json")
+        let r = RestoreRecord(entries: [], lastScan: Date(timeIntervalSince1970: 0))
+        #expect(r.save(to: url) == nil)
+        let bytes = try Data(contentsOf: url)
+        #expect(chflags(url.path, UInt32(UF_IMMUTABLE)) == 0)
+        defer { chflags(url.path, 0) }
+        let later = RestoreRecord(entries: [], lastScan: Date(timeIntervalSince1970: 86_400))
+        #expect(later.save(to: url) != nil)
+        #expect(try Data(contentsOf: url) == bytes)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: data.path) == ["restore.json"])
+    }
+
+    /// The same for settings.json: its temporary file beside it goes when the rename is refused, and the file keeps
+    /// its bytes (write keys of SettingsFile.write, the open, unlink and rename).
+    @Test func aRefusedSettingsWriteLeavesNoTemporaryFile() throws {
+        let dir = base().appendingPathComponent("claude")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent("settings.json")
+        try Data("{}".utf8).write(to: url)
+        #expect(chflags(url.path, UInt32(UF_IMMUTABLE)) == 0)
+        defer { chflags(url.path, 0) }
+        #expect(throws: (any Error).self) { try SettingsFile.write(Data("{\"a\":1}".utf8), to: url) }
+        #expect(try Data(contentsOf: url) == Data("{}".utf8))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path) == ["settings.json"])
+    }
 }
