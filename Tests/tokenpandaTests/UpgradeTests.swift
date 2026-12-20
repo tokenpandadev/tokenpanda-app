@@ -10,6 +10,9 @@ import Foundation
 /// app then writing limits.json, weeks.json and, from 0.1.7 on, restore.json. Nothing was written by hand: the only
 /// edit is that the hook's DIR and PREV values read __DIR__ and __PREV__ again. A version whose files are the same as an
 /// earlier one's (the upgrade_paths of the release gate did not change) has no fixture of its own.
+/// 0.1.20's set was made by 0.1.20's own Feed code from its tag (git archive) run as a one-off test in a throwaway home,
+/// not by the app binary: HookSet.install, the hook script fed the sample, FeedReader.scan, WeekRecords and
+/// RestoreRecord saved as the 0.1.20 Controller saves them; the same DIR and PREV edit.
 /// The current code reads each of them without loss.
 struct UpgradeTests {
     static let versions: [String] = {
@@ -37,12 +40,13 @@ struct UpgradeTests {
     func minor(_ version: String) -> [Int] { version.split(separator: ".").compactMap { Int($0) } }
 
     @Test func everyReleasedVersionHasItsFilesHere() {
-        // 0.1.0 to 0.1.19, one for each set of files (the release gate's upgrade_paths); the two below are the ones the
+        // 0.1.0 to 0.1.20, one for each set of files (the release gate's upgrade_paths); the two below are the ones the
         // groups are named after
         #expect(Self.versions.count >= 15, "\(Self.versions)")
         #expect(Self.versions.first == "0.1.0")
         #expect(Self.versions.contains("0.1.18"))
         #expect(Self.versions.contains("0.1.19"))
+        #expect(Self.versions.contains("0.1.20"))
     }
 
     @Test(arguments: UpgradeTests.versions) func limitsJsonIsReadWithoutLoss(version: String) async throws {

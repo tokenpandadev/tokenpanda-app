@@ -1,0 +1,6 @@
+{
+  "statusLine" : {
+    "command" : "echo 'mine'",
+    "type" : "command"
+  }
+}
