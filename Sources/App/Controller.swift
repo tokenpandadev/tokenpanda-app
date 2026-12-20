@@ -44,7 +44,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     var feedState = FeedState()
     var hookStatus = HookStatus(installed: false, previousCommand: nil)
-    var hookError: String? = nil { didSet { if hookError == nil { faults.hook = nil; hookErrorBlock = nil } } }
+    var hookError: String? { didSet { if hookError == nil { faults.hook = nil; hookErrorBlock = nil } } }
     var hookErrorBlock: KeptBlock?   // the block of the folder the last Install or Remove error met, kept with it
     var faults = FaultState()   // the same errors in the problem report's fixed words: codes, never text
     var removeScriptError: String? = nil   // remove.sh could not be written, shown under the status line row

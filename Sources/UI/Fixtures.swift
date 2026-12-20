@@ -108,6 +108,37 @@ public enum Fixtures {
         return Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
     }
 
+    /// The Settings tab with Keep awake on and both of the sample's sessions working.
+    static func settingsTab() -> LiveInput {
+        var settings = input(tab: 2)
+        settings.keepAwake = true; settings.awake = .working(2)   // the sample's two open sessions, both working
+        settings.login = .on
+        settings.restoreSessions = true
+        settings.version = bundleVersion
+        return settings
+    }
+
+    /// Install refused: settings.json is not valid JSON.
+    static func installFailed(_ fresh: FeedState) -> LiveInput {
+        var installFailed = input(feedState: fresh, hook: HookStatus(installed: false, previousCommand: nil))
+        installFailed.hookError = "Could not install the entry: settings.json is not valid JSON"
+        return installFailed
+    }
+
+    /// Two settings folders, the entry in one, its script gone in the other, and the error of the last Install.
+    static func twoFolders() -> LiveInput {
+        let hook = HookStatus(installed: false, previousCommand: nil, scriptMissing: true, anyInstalled: true,
+                              targets: ["~/.claude", "~/.claude-work"])
+        var folders = input(hook: hook, tab: 2)
+        folders.hookError = "Could not install the entry: ~/.claude-work: cannot write settings.json: "
+            + "You don\u{2019}t have permission"
+        folders.nudgeNote = "Notifications are off in System Settings"
+        folders.restoreSessions = true
+        folders.reopenApp = .ghostty   // the pop-up on Ghostty, with the line that says it asks
+        folders.removeScriptError = "You don\u{2019}t have permission"
+        return folders
+    }
+
     /// Every state the docs show, by the shot names in docs/shots/app.
     public static func all() -> [(String, LiveInput)] {
         let fresh = FeedState(limits: nil, sessions: [], lastWriteAt: nil)
@@ -121,25 +152,9 @@ public enum Fixtures {
                                               asOf: date(2026, 10, 11, 13, 5)), sessions: [], lastWriteAt: date(2026, 10, 11, 13, 5))
         var resetPassed = input(feedState: passed)
         resetPassed.weeks = passedWeeks
-        var settings = input(tab: 2)
-        settings.keepAwake = true; settings.awake = .working(2)   // the sample's two open sessions, both working
-        settings.login = .on
-        settings.restoreSessions = true
-        settings.version = bundleVersion
         // the first call: two sessions open, neither has replied, no rate_limits yet
         let waitingSnap = openSessions.map { var o = $0; o.snapshot.rateLimits = nil; o.snapshot.currentUsageTokens = nil; o.snapshot.totalCostUSD = 0; return o }
         let firstReply = input(feedState: FeedState(limits: nil, sessions: waitingSnap, lastWriteAt: now.addingTimeInterval(-2)))
-        // Install refused: settings.json is not valid JSON
-        var installFailed = input(feedState: fresh, hook: HookStatus(installed: false, previousCommand: nil))
-        installFailed.hookError = "Could not install the entry: settings.json is not valid JSON"
-        // two settings folders, the entry in one, its script gone in the other, and the error of the last Install
-        var folders = input(hook: HookStatus(installed: false, previousCommand: nil, scriptMissing: true, anyInstalled: true,
-                                             targets: ["~/.claude", "~/.claude-work"]), tab: 2)
-        folders.hookError = "Could not install the entry: ~/.claude-work: cannot write settings.json: You don\u{2019}t have permission"
-        folders.nudgeNote = "Notifications are off in System Settings"
-        folders.restoreSessions = true
-        folders.reopenApp = .ghostty   // the pop-up on Ghostty, with the line that says it asks
-        folders.removeScriptError = "You don\u{2019}t have permission"
         // the weekly reset on Sunday 18:00 passed half an hour ago with no session: the row after 12 Oct says 19 Oct
         var rolled = input(feedState: FeedState(limits: limits(weekly: 61, asOf: date(2026, 10, 18, 17, 40)), sessions: [], lastWriteAt: date(2026, 10, 18, 17, 40)))
         rolled.now = date(2026, 10, 18, 18, 30)
@@ -159,11 +174,11 @@ public enum Fixtures {
             ("mac-pressure-warn", input(warn: true, tab: 1, hog: true)),   // memory pressure warn, as pop-mac-warning.html draws it
             ("mac-no-health", input(tab: 1, health: nil)),
             ("mac-health-other", input(tab: 1, health: .other)),
-            ("settings", settings),
+            ("settings", settingsTab()),
             ("claude-firstreply", firstReply),
-            ("claude-install-failed", installFailed),
+            ("claude-install-failed", installFailed(fresh)),
             ("claude-week-rolled", rolled),
-            ("settings-folders", folders),
+            ("settings-folders", twoFolders()),
         ]
     }
 }
