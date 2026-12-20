@@ -46,8 +46,20 @@ struct OwnerOnlyTests {
         #expect(RestoreRecord.load(from: url) == r)
     }
 
-    @Test func limitsAndWeeksLandInAnOwnerOnlyFolder() throws {
+    /// limits.json written through the FeedReader, as the app does, and weeks.json, each into a data folder an earlier
+    /// version left 0755 (code review of 0.1.21, round 6, R6-2: this test saved only weeks.json).
+    @Test func limitsAndWeeksLandInAnOwnerOnlyFolder() async throws {
         let data = base().appendingPathComponent("data")
+        let sessions = data.appendingPathComponent("sessions", isDirectory: true)
+        try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: data.path)
+        let now = Date(), id = "3f1a9c2e-0000-4000-8000-000000000001"
+        let feed = #"{"session_id":"\#(id)","rate_limits":{"seven_day":{"used_percentage":30,"resets_at":\#(Int(now.timeIntervalSince1970) + 86_400)}}}"#
+        try feed.write(to: sessions.appendingPathComponent(id + ".json"), atomically: true, encoding: .utf8)
+        _ = await FeedReader(dataDir: data).scan(now: now)
+        #expect(FileManager.default.fileExists(atPath: data.appendingPathComponent("limits.json").path))
+        #expect(try mode(data) == 0o700)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: data.path)
         #expect(WeekRecords().save(to: data.appendingPathComponent("weeks.json")) == nil)
         #expect(try mode(data) == 0o700)
     }
@@ -64,5 +76,35 @@ struct OwnerOnlyTests {
         _ = try hook.install()
         #expect(try mode(data) == 0o700)
         #expect(try mode(hook.sessionsDir) == 0o700)
+    }
+
+    /// The launch step while an entry is installed: an upgrade from 0.1.20 finds the data folder and sessions/ 0755 and
+    /// leaves them 0700 (code review of 0.1.21, round 6, R6-2; write keys 4a4734107a23 and 70eafd502cfd).
+    @Test func theLaunchStepClosesAnOpenDataFolderAndSessionsFolder() throws {
+        let b = base(), home = b.appendingPathComponent("home"), data = b.appendingPathComponent("data")
+        let claude = home.appendingPathComponent(".claude")
+        try FileManager.default.createDirectory(at: claude, withIntermediateDirectories: true)
+        let set = HookSet(folders: [claude], dataDir: data, home: home)
+        _ = try set.install()
+        let sessions = set.hooks[0].sessionsDir
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: data.path)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: sessions.path)
+        #expect(set.prepareSessionsFolder())
+        #expect(try mode(data) == 0o700)
+        #expect(try mode(sessions) == 0o700)
+    }
+
+    /// remove.sh is written into a data folder made 0700, also when it was left open (code review of 0.1.21, round 6,
+    /// R6-2; write key 4604236a8f45).
+    @Test func theRemoveScriptLandsInAnOwnerOnlyFolder() throws {
+        let b = base(), home = b.appendingPathComponent("home"), data = b.appendingPathComponent("data")
+        let claude = home.appendingPathComponent(".claude")
+        try FileManager.default.createDirectory(at: claude, withIntermediateDirectories: true)
+        let set = HookSet(folders: [claude], dataDir: data, home: home)
+        _ = try set.install()
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: data.path)
+        #expect(set.writeRemoveScriptError() == nil)
+        #expect(FileManager.default.fileExists(atPath: try #require(set.removeScriptPath).path))
+        #expect(try mode(data) == 0o700)
     }
 }

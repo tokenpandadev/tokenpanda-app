@@ -23,7 +23,7 @@ How the tests prove it. The file tests run in a throwaway tree under TestTemp.ro
 | `a6f1275e3222` | data folder: statusline-before.json on Remove | `installAndRemoveTouchOnlyTheirOwnFiles` | WritePlacesTests.swift |
 | `8bcaf8076c5b` | settings folder: the folder of settings.json, on Install (the one named write into the user's config) | `installMakesOnlyTheSettingsFolderItselfNeverAFolderALinkPointsInto`, `installAndRemoveTouchOnlyTheirOwnFiles` | HardeningTests.swift, WritePlacesTests.swift |
 | `c2aea25fafab` | data folder: remove.sh when nothing is installed | `installAndRemoveTouchOnlyTheirOwnFiles`, `theRemoveScriptIsWrittenForAnEntryAnOlderVersionInstalled` | WritePlacesTests.swift, AccessTests.swift |
-| `4604236a8f45` | data folder: remove.sh folder, mode 0700 | `installAndRemoveTouchOnlyTheirOwnFiles`, `aRemoveScriptThatCannotBeWrittenIsReported` | WritePlacesTests.swift, HardeningTests.swift |
+| `4604236a8f45` | data folder: remove.sh folder, mode 0700 | `installAndRemoveTouchOnlyTheirOwnFiles`, `aRemoveScriptThatCannotBeWrittenIsReported`, `theRemoveScriptLandsInAnOwnerOnlyFolder` | WritePlacesTests.swift, HardeningTests.swift, OwnerOnlyTests.swift |
 | `244aa58826d8` | data folder: remove.sh | `installAndRemoveTouchOnlyTheirOwnFiles`, `removeScriptPutsEverythingBackWithoutTheApp` | WritePlacesTests.swift, AccessTests.swift |
 | `2142234466f8` | data folder: sessions/ after the last Remove | `installAndRemoveTouchOnlyTheirOwnFiles` | WritePlacesTests.swift |
 | `db2984d16e1c` | temp folder (0.1.18 leftovers, at launch) or data folder reopen/: a script that never ran or an expired stub inside a tokenpanda-reopen-* folder (Reopen.removeLeftovers) | `stubsStayThirtyDaysAndUnrunScriptsGo` | RestoreTests.swift |
@@ -38,8 +38,8 @@ How the tests prove it. The file tests run in a throwaway tree under TestTemp.ro
 | `7f6c6123f085` | data folder: reopen/, deletes tokenpanda-reopen-* folders older than the age limit, at launch | `reopenCleanupRunsOnlyOnTheReopenFolders`, `reopenFoldersAreMadeUnderTheDataFolderAndCleanedThere` | WritePlacesTests.swift, ReopenFixTests.swift |
 | `d42c8239b71c` | temp folder: deletes the tokenpanda-reopen-* folders 0.1.18 and earlier left there, older than the age limit, at launch | `reopenCleanupRunsOnlyOnTheReopenFolders`, `reopenTempFolderFollowsTMPDIR` | WritePlacesTests.swift, LaunchTests.swift |
 | `bc381f757d1a` | data folder: restore.json when Reopen is switched off | `restoreJSONIsDeletedOnlyWhenReopenIsSwitchedOff` | WritePlacesTests.swift |
-| `70eafd502cfd` | data folder: sessions/ at launch, only while an entry is installed, mode 0700 | `theSessionsFolderIsMadeOnlyWhileAnEntryIsInstalled` | ReopenFixTests.swift |
-| `4a4734107a23` | data folder: the data folder itself at launch, only while an entry is installed, mode 0700 | `theSessionsFolderIsMadeOnlyWhileAnEntryIsInstalled` | ReopenFixTests.swift |
+| `70eafd502cfd` | data folder: sessions/ at launch, only while an entry is installed, mode 0700 | `theSessionsFolderIsMadeOnlyWhileAnEntryIsInstalled`, `theLaunchStepClosesAnOpenDataFolderAndSessionsFolder` | ReopenFixTests.swift, OwnerOnlyTests.swift |
+| `4a4734107a23` | data folder: the data folder itself at launch, only while an entry is installed, mode 0700 | `theSessionsFolderIsMadeOnlyWhileAnEntryIsInstalled`, `theLaunchStepClosesAnOpenDataFolderAndSessionsFolder` | ReopenFixTests.swift, OwnerOnlyTests.swift |
 | `6a2bd5a1a8de` | data folder: reopen/, deletes old tokenpanda-reopen-* folders before a Reopen | `reopenFoldersAreMadeUnderTheDataFolderAndCleanedThere` | ReopenFixTests.swift |
 | `f8559668325e` | data folder: reopen/, mode 0700 | `reopenFoldersAreMadeUnderTheDataFolderAndCleanedThere` | ReopenFixTests.swift |
 | `129a5259fc1d` | data folder: reopen/tokenpanda-reopen-<uuid>/, the Reopen folder, mode 0700 | `reopenFoldersAreMadeUnderTheDataFolderAndCleanedThere` | ReopenFixTests.swift |
@@ -61,7 +61,5 @@ How the tests prove it. The file tests run in a throwaway tree under TestTemp.ro
 | `a962ea74d304` | data folder: OwnerOnly.createDirectory, the helper the data folder writes above go through, mode 0700 | `installMakesTheDataFolderAndTheSessionsFolderOwnerOnly`, `limitsAndWeeksLandInAnOwnerOnlyFolder` | OwnerOnlyTests.swift |
 | `6900d1199fe2` | data folder: inside OwnerOnly.createDirectory, makes the folder given (the data folder or sessions/) 0700 | `installMakesTheDataFolderAndTheSessionsFolderOwnerOnly`, `aDataFolderAnEarlierVersionLeftOpenIsClosedAtInstall` | OwnerOnlyTests.swift |
 | `bd8fc8feff9b` | data folder: inside OwnerOnly.write, the folder of restore.json, mode 0700 | `recordsAreWrittenOnlyToTheirOwnFile`, `restoreJsonIsOwnerOnlyInAnOwnerOnlyFolder` | WritePlacesTests.swift, OwnerOnlyTests.swift |
-
-Two writes made at launch, `70eafd502cfd` and `4a4734107a23`, have a test of their place (only while an entry is installed, inside the data folder) but no test checks their mode 0700 at launch; the 0700 of the same folders is checked after Install (OwnerOnlyTests).
 
 Two writes have a test of their place but not of the branch itself: `1c04cf102c14` and `f0ea1bf8dbec` run only when a start script cannot be written into a Reopen folder the same call just made, which no test can bring about without a failing disk. The tests prove that the folder they delete in, and the file, are the new tokenpanda-reopen folder under the data folder's reopen/ and the script inside it, and that a Reopen that writes no script leaves no folder behind.
