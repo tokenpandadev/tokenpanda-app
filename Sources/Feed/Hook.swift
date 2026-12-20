@@ -220,8 +220,7 @@ public struct Hook: Sendable {
         // checked before anything is written too, so a change made by now leaves the script and the backup untouched
         try unchangedSinceRead(original)
         do {
-            // owner only from the start (pentest rerun at 29edd02): before, the data folder was the default mode
-            // while hook.sh and the backup were written, until installEach set 0700
+            // owner only before hook.sh and the backup are written (pentest rerun at 29edd02)
             try OwnerOnly.createDirectory(dataDir)
             try OwnerOnly.createDirectory(sessionsDir)
             try script.write(to: hookPath, atomically: true, encoding: .utf8)
@@ -902,12 +901,8 @@ public struct HookSet: Sendable {
 
     /// Install in each folder it can reach: a folder that fails, a blocked one among them, does not keep the others
     /// from the entry (code review of 0.1.21, finding 1; until then the first error stopped the loop). Gives what got
-    /// installed and the first error, naming its folder when there are several. The first error of a folder that is
-    /// not blocked comes ahead of a blocked folder's, whose cause the panel already shows (code review of 0.1.21,
-    /// round 6, R6-1: a blocked ~/.claude hid why ~/.claude-work failed). The remove script is rewritten either way,
-    /// for what got installed.
-    /// Each Install makes the data folder and sessions/ owner only before it writes (Hook.install; pentest of 0.1.21),
-    /// also when an earlier version left them open.
+    /// installed and the first error, naming its folder when there are several; a folder that is not blocked comes
+    /// first, as a blocked one's cause is on screen already (round 6, R6-1). The remove script is rewritten either way.
     public func installEach(previousFallback: (Hook) -> String? = { _ in nil })
         -> (done: [(Hook, HookStatus)], error: Error?) {
         var out: [(Hook, HookStatus)] = []
