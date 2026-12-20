@@ -372,10 +372,12 @@ public enum ScreenBuilder {
                             keepAwakeWhileOpen: i.keepAwakeWhileOpen, awakeNote: awakeNote(i.awake),
                             openAtLogin: i.login, loginError: i.loginError, restoreSessions: i.restoreSessions,
                             hookSlowerRefresh: !i.hook.installed && i.hook.slowerRefresh != nil,
-                            hookSomeInstalled: i.hook.anyInstalled && !i.hook.installed, hookTargets: i.hook.targets.filter { !i.hook.unreachable.contains($0) },
+                            hookSomeInstalled: i.hook.anyInstalled && !i.hook.installed,
+                            hookTargets: i.hook.targets.filter { !i.hook.unreachable.contains($0) },
                             hookScriptMissing: i.hook.scriptMissing, version: i.version.map { "tokenpanda " + $0 })
         s.removeScriptError = i.removeScriptError; s.reopenApp = i.reopenApp; s.reportCopied = i.reportCopied
-        s.hookInstallable = i.hook.installable; s.hookErrorIsTheBlock = i.hookErrorIsTheBlock; s.hookBlocked = i.hook.blocked.map {
+        s.hookInstallable = i.hook.installable; s.hookErrorIsTheBlock = i.hookErrorIsTheBlock
+        s.hookBlocked = i.hook.blocked.map {
             Grammar.hookBlockedLine(target: $0.target, cause: $0.cause, closedFolder: $0.closedFolder) }
         if let l = i.feed.limits, l.active("seven_day") != nil, l.active("five_hour") == nil { s.fiveHour = false }
         return Screen(tab: i.tab, headerLine: headerLine(i), warn: i.warn, claude: claude, mac: macTab(i), settings: s)

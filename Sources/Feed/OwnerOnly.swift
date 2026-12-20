@@ -24,20 +24,25 @@ enum OwnerOnly {
         guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         var ok = false
         defer { if !ok { unlink(tmp.path) } }
-        var failure: Int32 = 0
-        data.withUnsafeBytes { buf in
-            guard let base = buf.baseAddress else { return }
-            var off = 0
-            while off < buf.count {
-                let n = Darwin.write(fd, base + off, buf.count - off)
-                if n < 0 { if errno == EINTR { continue }; failure = errno; return }
-                off += n
-            }
-        }
+        var failure = writeAll(fd, data)
         if failure == 0, fsync(fd) != 0 { failure = errno }
         close(fd)
         if failure != 0 { throw POSIXError(POSIXErrorCode(rawValue: failure) ?? .EIO) }
         guard rename(tmp.path, url.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         ok = true
+    }
+
+    /// Writes all of data to fd, again after an interrupted call; 0, or the errno that stopped it.
+    private static func writeAll(_ fd: Int32, _ data: Data) -> Int32 {
+        data.withUnsafeBytes { buf in
+            guard let base = buf.baseAddress else { return 0 }
+            var off = 0
+            while off < buf.count {
+                let n = Darwin.write(fd, base + off, buf.count - off)
+                if n < 0 { if errno == EINTR { continue }; return errno }
+                off += n
+            }
+            return 0
+        }
     }
 }

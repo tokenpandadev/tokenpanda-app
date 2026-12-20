@@ -220,8 +220,7 @@ public struct Hook: Sendable {
         // checked before anything is written too, so a change made by now leaves the script and the backup untouched
         try unchangedSinceRead(original)
         do {
-            try OwnerOnly.createDirectory(dataDir)
-            try OwnerOnly.createDirectory(sessionsDir)
+            try fm.createDirectory(at: sessionsDir, withIntermediateDirectories: true)
             try script.write(to: hookPath, atomically: true, encoding: .utf8)
             try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hookPath.path)
             if !alreadyOurs { try writeBackup(existing, createdSettings: created) }
@@ -902,13 +901,19 @@ public struct HookSet: Sendable {
     /// from the entry (code review of 0.1.21, finding 1; until then the first error stopped the loop). Gives what got
     /// installed and the first error, naming its folder when there are several. The remove script is rewritten either
     /// way, for what got installed.
-    public func installEach(previousFallback: (Hook) -> String? = { _ in nil }) -> (done: [(Hook, HookStatus)], error: Error?) {
+    /// The data folder and sessions/ are made owner only right after each Install (pentest of 0.1.21), also when an
+    /// earlier version left them open.
+    public func installEach(previousFallback: (Hook) -> String? = { _ in nil })
+        -> (done: [(Hook, HookStatus)], error: Error?) {
         var out: [(Hook, HookStatus)] = []
         var firstError: Error?
         defer { writeRemoveScript() }
         for (h, t) in zip(hooks, targets) where !h.status().installed {
-            do { out.append((h, try h.install(previousFallback: previousFallback(h)))) }
-            catch { if firstError == nil { firstError = hooks.count > 1 ? HookError.inFolder(t, error) : error } }
+            do {
+                out.append((h, try h.install(previousFallback: previousFallback(h))))
+                try OwnerOnly.createDirectory(h.dataDir)
+                try OwnerOnly.createDirectory(h.sessionsDir)
+            } catch { if firstError == nil { firstError = hooks.count > 1 ? HookError.inFolder(t, error) : error } }
         }
         return (out, firstError)
     }

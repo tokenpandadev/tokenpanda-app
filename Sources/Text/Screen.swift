@@ -176,7 +176,7 @@ public struct SettingsTab: Sendable, Equatable {
     public var removeScriptError: String? = nil   // remove.sh could not be written: brew's zap cannot put the entry back
     public var hookBlocked: String?        // a settings.json may hold the entry but cannot be read: said under Remove
     public var hookInstallable = true      // false when every folder without the entry is blocked: no Install row
-    public var hookErrorIsTheBlock = true  // the error met the blocked line's folder, which stands for it; else both show
+    public var hookErrorIsTheBlock = true  // the error met the blocked line's folder, which then stands for it
     public var reportCopied: Bool?       // "Copy a problem report" since the panel opened: true copied, false refused, nil not clicked
     public var fiveHour = true           // false once the feed has plan figures without a 5h window (Ultra): the nudge row names 80% only
     public init(macInBar: Bool, nudges: Bool, listPrice: Bool, nudgeNote: String? = nil, hookInstalled: Bool = false, hookError: String? = nil,

@@ -16,7 +16,8 @@ extension Grammar {
     public static func hookRow(installed: Bool, someInstalled: Bool = false, error: String?,
                                slowerRefresh: Bool = false, targets: [String] = ["~/.claude"],
                                scriptMissing: Bool = false, removeScriptError: String? = nil,
-                               blocked: String? = nil, installable: Bool = true, errorIsTheBlock: Bool = true) -> [Line] {
+                               blocked: String? = nil, installable: Bool = true,
+                               errorIsTheBlock: Bool = true) -> [Line] {
         var out: [Line] = []
         if !installed && installable {
             out += installRows(targets: targets, scriptMissing: scriptMissing, slowerRefresh: slowerRefresh)

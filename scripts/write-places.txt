@@ -11,8 +11,9 @@ e596454fde0b data folder: old sessions/*.tmp files a cancelled hook run left beh
 61770df61641 data folder: limits.json folder, mode 0700
 cb3744f24431 data folder: limits.json
 33cbf38d5cbb data folder: statusline-before.json
-494ec4afe361 data folder: sessions/ on Install, mode 0700
-339630a5e133 data folder: the data folder itself on Install, mode 0700, also when an earlier version left it open
+874a25d7adbd data folder: sessions/ on Install
+28ea13be9c25 data folder: sessions/ right after Install, made mode 0700
+76e213f9b020 data folder: the data folder itself right after Install, mode 0700, also when an earlier version left it open
 e862e50d3ed4 data folder: hook.sh on Install and repair
 091c14b0ac5d settings folder: settings.json, deleted on Remove only when Install created it and nothing else is in it
 bacd61a58dce data folder: sessions/ on Remove
