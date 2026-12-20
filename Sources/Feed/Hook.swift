@@ -54,7 +54,7 @@ public enum HookError: Error, Sendable, CustomStringConvertible {
     public var description: String {
         switch self {
         case .inFolder(let folder, let e): return folder + ": " + ((e as? HookError)?.description ?? e.localizedDescription)
-        case .cannotReadSettings(let m): return "cannot read settings.json: " + m
+        case .cannotReadSettings(let m): return m.hasPrefix("settings.json") ? m : "cannot read settings.json: " + m
         case .cannotWriteSettings(let m, _): return "cannot write settings.json: " + m
         case .cannotWriteScript(let m, _): return "cannot write the hook script: " + m
         case .settingsChanged: return "settings.json changed while tokenpanda was editing it and was left as it is; click again"

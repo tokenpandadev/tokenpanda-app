@@ -271,7 +271,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         updateAwake(now: now)
         recordSessions(now: now, live: live)
         if folderClock.due(now: now) { refreshFolders() }
-        if hook.stamp() != hookStamp { readHookStatus() }
+        if hookStatusMayHaveMoved() { readHookStatus() }
         if let l = feedState.limits, let w = l.windows["seven_day"] {
             var ws = weeks
             ws.apply(LimitWindow(key: "seven_day", usedPercentage: w.used, resetsAt: w.resetsAt), at: l.asOf)
@@ -322,13 +322,6 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         folders = found.install
         hook = HookSet(folders: found.install, dataDir: places.dataDir, home: places.home)
         readHookStatus()
-    }
-
-    /// settings.json, the one statusLine key, read at launch and again only when a file's modification time moves or a
-    /// script comes or goes.
-    func readHookStatus() {
-        hookStamp = hook.stamp()
-        hookStatus = hook.status()
     }
 
     func sampleMac(full: Bool) async {

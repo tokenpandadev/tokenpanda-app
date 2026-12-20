@@ -54,6 +54,19 @@ extension Controller {
         readHookStatus()
     }
 
+    /// settings.json, the one statusLine key, read at launch and again only when a file's modification time moves or a
+    /// script comes or goes, or while a settings.json is blocked: a folder opened again moves no time (VM run B5).
+    func hookStatusMayHaveMoved() -> Bool { hook.stamp() != hookStamp || hookStatus.blocked != nil }
+
+    /// Reads the status again. Install's or Remove's stored error goes once the block it met changes or clears, so no
+    /// cause that is no longer true stays under the row (VM run B5).
+    func readHookStatus() {
+        let before = hookStatus.blocked
+        hookStamp = hook.stamp()
+        hookStatus = hook.status()
+        if before != nil, hookStatus.blocked != before { hookError = nil }
+    }
+
     /// The panel closes and System Settings opens on this app's notifications.
     func openNotificationSettings() {
         closePanel()

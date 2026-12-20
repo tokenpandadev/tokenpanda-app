@@ -118,8 +118,13 @@ public struct ProblemReport: Sendable, Equatable {
         public var installed: Bool
         public var scriptMissing: Bool
         public var hooksDisabled: Bool
-        public init(name: String, installed: Bool, scriptMissing: Bool = false, hooksDisabled: Bool = false) {
+        /// settings.json holds the entry, or may, but cannot be read: the state as the panel says it, which offers
+        /// Remove ("the entry is there, settings.json is not valid JSON"). nil otherwise.
+        public var blocked: String?
+        public init(name: String, installed: Bool, scriptMissing: Bool = false, hooksDisabled: Bool = false,
+                    blocked: String? = nil) {
             self.name = name; self.installed = installed; self.scriptMissing = scriptMissing; self.hooksDisabled = hooksDisabled
+            self.blocked = blocked
         }
     }
 
@@ -177,6 +182,7 @@ public struct ProblemReport: Sendable, Equatable {
         if folders.isEmpty { out.append("Status line entry: no settings folder found") }
         for (f, name) in zip(folders, Self.folderNames(folders.map(\.name))) {
             var state = f.installed ? "set up" : f.scriptMissing ? "not set up, the hook script is gone" : "not set up"
+            if let b = f.blocked { state = b }
             if f.installed, f.hooksDisabled { state += ", disableAllHooks is on" }
             out.append("Status line entry in \(name): \(state)")
         }
@@ -185,6 +191,13 @@ public struct ProblemReport: Sendable, Equatable {
         out.append("")
         if faults.isEmpty { out.append("Errors shown: none") } else { out.append("Errors shown:"); out += faults.map { "- " + $0.text } }
         return out.joined(separator: "\n") + "\n"
+    }
+
+    /// A blocked folder's state in the report, in fixed words: whether the entry was seen, and why the file cannot be
+    /// read. A closed folder is not named, as the report names only settings folders.
+    public static func blockedState(entrySeen: Bool, cause: String, closedFolder: Bool) -> String {
+        let why = closedFolder ? "a folder on the way to settings.json cannot be opened" : cause
+        return (entrySeen ? "the entry is there, " : "the entry may be there, ") + why
     }
 
     /// The fixed name of each settings folder: ~/.claude and ~/.config/claude by name, any ~/.claude-something as

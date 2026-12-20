@@ -47,10 +47,7 @@ extension Controller {
             var buf = [CChar](repeating: 0, count: size)
             if sysctlbyname("hw.model", &buf, &size, nil, 0) == 0 { model = String(decoding: buf.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self) }
         }
-        let folders = zip(hook.hooks, hook.targets).map { h, name in
-            let st = h.status()
-            return ProblemReport.Folder(name: name, installed: st.installed, scriptMissing: st.scriptMissing, hooksDisabled: st.hooksDisabled)
-        }
+        let folders = reportFolders()
         return ProblemReport(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, macOS: os, model: model,
                              openAtLogin: login, macInBar: Settings.bool(Settings.macFiguresInBar), nudges: Settings.bool(Settings.nudges),
                              listPrice: Settings.bool(Settings.listPriceEquivalent), keepAwake: Settings.bool(Settings.keepAwake),
@@ -60,6 +57,18 @@ extension Controller {
                              lastData: feedState.lastWriteAt ?? feedState.limits?.asOf,
                              sessions: feedState.sessions.count, faults: shownFaults(),
                              userNames: [NSUserName(), NSFullUserName()])
+    }
+
+    /// Each settings folder as the report says it, a blocked one as the panel does (VM run B2).
+    func reportFolders() -> [ProblemReport.Folder] {
+        zip(zip(hook.hooks, hook.targets), hook.blockedEach()).map { pair, b in
+            let st = pair.0.status()
+            let blocked = b.map { x in
+                ProblemReport.blockedState(entrySeen: x.entrySeen, cause: x.cause, closedFolder: x.closedFolder != nil)
+            }
+            return ProblemReport.Folder(name: pair.1, installed: st.installed, scriptMissing: st.scriptMissing,
+                                        hooksDisabled: st.hooksDisabled, blocked: blocked)
+        }
     }
 
     /// One fault per error the app shows now (ReportFaults.shown has the rule and its tests).

@@ -51,7 +51,7 @@ extension Controller {
         if folderClock.due(now: Date(), force: true) { refreshFolders() }
         // a settings.json made or changed since the last feed tick (every 5 s, slower when macOS naps the app) shows at
         // this open, not one tick later (VM test 01.12.2026, A5: the line stayed old after the file was made)
-        if hook.stamp() != hookStamp { readHookStatus() }
+        if hookStatusMayHaveMoved() { readHookStatus() }
         repeatOfferIfDue()
         notifier.refreshState { [weak self] in self?.render() }   // a change in System Settings shows at once
         show()

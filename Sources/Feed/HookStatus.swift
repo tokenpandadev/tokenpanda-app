@@ -47,8 +47,10 @@ public struct HookBlocked: Sendable, Equatable {
     public var cause: String
     /// The first folder on the way to settings.json that tokenpanda may not open, as the user knows it: "~/closed".
     public var closedFolder: String?
-    public init(target: String? = nil, cause: String, closedFolder: String? = nil) {
-        self.target = target; self.cause = cause; self.closedFolder = closedFolder
+    /// The entry was seen in the file's bytes; false when the file could not be opened, so it may be there.
+    public var entrySeen: Bool
+    public init(target: String? = nil, cause: String, closedFolder: String? = nil, entrySeen: Bool = false) {
+        self.target = target; self.cause = cause; self.closedFolder = closedFolder; self.entrySeen = entrySeen
     }
 }
 
@@ -59,9 +61,10 @@ extension Hook {
     /// escaped too. A file tokenpanda cannot open counts as it is, since nothing in it can be read.
     func blocked(home: URL) -> HookBlocked? {
         guard mayBeOurs else { return nil }
-        if let d = SafeFile.read(settingsURL), !Self.holds(d, command: hookCommand) { return nil }
+        let data = SafeFile.read(settingsURL)
+        if let d = data, !Self.holds(d, command: hookCommand) { return nil }
         let closed = Self.closedFolder(settingsURL).map { ConfigFolders.display($0, home: home) }
-        return HookBlocked(cause: Self.unreadable(settingsURL), closedFolder: closed)
+        return HookBlocked(cause: Self.unreadable(settingsURL), closedFolder: closed, entrySeen: data != nil)
     }
 
     /// The command in a file's bytes, the three ways remove.sh greps for it.
@@ -90,6 +93,11 @@ extension Hook {
 }
 
 extension HookSet {
+    /// Each folder's block, in the order of hooks; nil for a folder with the entry installed or nothing blocked.
+    public func blockedEach() -> [HookBlocked?] {
+        hooks.map { $0.status().installed ? nil : $0.blocked(home: home) }
+    }
+
     /// Fills in the first folder whose settings.json may hold the entry but cannot be read, named when there are
     /// several, and whether a folder without the entry is left that Install can write to.
     func markBlocked(_ st: inout HookStatus, _ each: [HookStatus]) {

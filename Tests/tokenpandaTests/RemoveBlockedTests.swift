@@ -52,7 +52,7 @@ struct RemoveBlockedTests {
         try breakKeepingTheEntry(d)
         let st = set.status()
         #expect(!st.installed)
-        #expect(st.blocked == HookBlocked(cause: "settings.json is not valid JSON"))
+        #expect(st.blocked == HookBlocked(cause: "settings.json is not valid JSON", entrySeen: true))
         #expect(!st.installable)
         let r = rows(st)
         #expect(r.contains("Remove the status line entry"))
