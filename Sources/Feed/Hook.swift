@@ -888,16 +888,27 @@ public struct HookSet: Sendable {
         return FileManager.default.fileExists(atPath: dir.path)
     }
 
-    /// Installs into every folder that does not have the entry yet. Stops at the first error and says which folder.
-    /// The remove script is rewritten either way, for what got installed.
+    /// Installs into every folder that does not have the entry yet and throws the first error after the loop, naming
+    /// its folder, as uninstall does.
     public func install(previousFallback: (Hook) -> String? = { _ in nil }) throws -> [(Hook, HookStatus)] {
+        let r = installEach(previousFallback: previousFallback)
+        if let e = r.error { throw e }
+        return r.done
+    }
+
+    /// Install in each folder it can reach: a folder that fails, a blocked one among them, does not keep the others
+    /// from the entry (code review of 0.1.21, finding 1; until then the first error stopped the loop). Gives what got
+    /// installed and the first error, naming its folder when there are several. The remove script is rewritten either
+    /// way, for what got installed.
+    public func installEach(previousFallback: (Hook) -> String? = { _ in nil }) -> (done: [(Hook, HookStatus)], error: Error?) {
         var out: [(Hook, HookStatus)] = []
+        var firstError: Error?
         defer { writeRemoveScript() }
         for (h, t) in zip(hooks, targets) where !h.status().installed {
             do { out.append((h, try h.install(previousFallback: previousFallback(h)))) }
-            catch { throw hooks.count > 1 ? HookError.inFolder(t, error) : error }
+            catch { if firstError == nil { firstError = hooks.count > 1 ? HookError.inFolder(t, error) : error } }
         }
-        return out
+        return (out, firstError)
     }
 
     /// remove.sh in the data folder: Remove without the app, for brew's zap. Homebrew before 7.0.10 deletes the app before

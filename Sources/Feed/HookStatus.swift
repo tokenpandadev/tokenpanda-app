@@ -23,6 +23,9 @@ public struct HookStatus: Sendable, Equatable {
     public var blocked: HookBlocked?
     /// A folder is left that Install can write to. false when every folder without the entry is blocked.
     public var installable = true
+    /// The settings folders without the entry that are blocked, as targets names them: Install cannot reach them, so
+    /// its row does not name them (code review of 0.1.21, finding 1).
+    public var unreachable: [String] = []
 
     /// One settings folder: anyInstalled is installed.
     public init(installed: Bool, previousCommand: String?, hooksDisabled: Bool = false, slowerRefresh: Double? = nil,
@@ -111,9 +114,11 @@ extension HookSet {
     func markBlocked(_ st: inout HookStatus, _ each: [HookStatus]) {
         var first: HookBlocked?
         var installable = false
+        st.unreachable = []
         for (i, h) in hooks.enumerated() where !each[i].installed {
             if var b = h.blocked(home: home) {
                 if first == nil { b.target = hooks.count > 1 ? targets[i] : nil; first = b }
+                st.unreachable.append(targets[i])
             } else {
                 installable = true
             }

@@ -23,20 +23,18 @@ extension Controller {
     }
 
     /// Install the status line entry, keeping what each folder had before for Remove.
+    /// Each folder it can reach gets the entry; a folder that fails is said under the row, and when that folder is
+    /// blocked its line stands for the error (code review of 0.1.21, finding 1).
     func clickInstall() {
-        do {
-            let done = try hook.install(previousFallback: {
-                Settings.defaults.string(forKey: Settings.previousCommandKey($0.id))
-            })
-            hookError = nil
-            for (h, st) in done {
-                if let p = st.previousCommand { Settings.defaults.set(p, forKey: Settings.previousCommandKey(h.id)) }
-                if let r = st.slowerRefresh { Settings.defaults.set(r, forKey: Settings.previousRefreshKey(h.id)) }
-            }
-            startFeedWatch()
-        } catch {
-            hookFailed("install", error); keepErrorBlock(error)
+        let (done, error) = hook.installEach(previousFallback: {
+            Settings.defaults.string(forKey: Settings.previousCommandKey($0.id))
+        })
+        for (h, st) in done {
+            if let p = st.previousCommand { Settings.defaults.set(p, forKey: Settings.previousCommandKey(h.id)) }
+            if let r = st.slowerRefresh { Settings.defaults.set(r, forKey: Settings.previousRefreshKey(h.id)) }
         }
+        if !done.isEmpty || error == nil { startFeedWatch() }
+        if let error { hookFailed("install", error); keepErrorBlock(error) } else { hookError = nil }
         noteRemoveScript(hook.writeRemoveScriptError())
         readHookStatus()
     }
@@ -69,6 +67,13 @@ extension Controller {
         guard let kept = hookErrorBlock else { return }
         let now = hook.targets.firstIndex(of: kept.target).flatMap { hook.blockedEach()[$0] }
         if now != kept.block { hookError = nil; hookErrorBlock = nil }
+    }
+
+    /// The stored error met the folder the blocked line names: always with one folder, else only when its kept block
+    /// is that folder's (code review of 0.1.21, finding 2).
+    var errorIsTheBlock: Bool {
+        guard hook.hooks.count > 1, let shown = hookStatus.blocked else { return true }
+        return hookErrorBlock?.target == shown.target
     }
 
     /// The folder an Install or Remove error happened in and its block then: the named folder with several, else the

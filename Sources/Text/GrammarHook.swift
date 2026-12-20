@@ -10,12 +10,13 @@ extension Grammar {
     /// The status line entry: one click installs it, one click removes it and puts the previous entry back.
     /// With several settings folders installed in some and not in others, both rows show: Install adds the missing
     /// ones. blocked: a settings.json may still hold the entry but cannot be read now; Remove stays offered with that
-    /// line under it instead of the last error, which said the same cause, and Install shows only while a folder is
-    /// left it can write to (installable; F-108, F-109).
+    /// line under it instead of the last error when that error met the same folder (errorIsTheBlock), so the cause is
+    /// said once; an error from another folder shows under it. Install shows only while a folder is left it can write
+    /// to (installable; F-108, F-109).
     public static func hookRow(installed: Bool, someInstalled: Bool = false, error: String?,
                                slowerRefresh: Bool = false, targets: [String] = ["~/.claude"],
                                scriptMissing: Bool = false, removeScriptError: String? = nil,
-                               blocked: String? = nil, installable: Bool = true) -> [Line] {
+                               blocked: String? = nil, installable: Bool = true, errorIsTheBlock: Bool = true) -> [Line] {
         var out: [Line] = []
         if !installed && installable {
             out += installRows(targets: targets, scriptMissing: scriptMissing, slowerRefresh: slowerRefresh)
@@ -26,7 +27,9 @@ extension Grammar {
             out.append(Line([sp(" "), Piece(label, .text, action: .uninstall)], hover: true, label: label, help: help))
             out.append(L(sp("     "), sp(help, .dim)).silent)
         }
-        if let note = blocked ?? error { out += dimLines(note, indent: 5) }
+        for note in (errorIsTheBlock ? [blocked ?? error] : [blocked, error]).compactMap({ $0 }) {
+            out += dimLines(note, indent: 5)
+        }
         if let e = removeScriptError { out += dimLines(removeScriptNote + e, indent: 5) }
         return out
     }

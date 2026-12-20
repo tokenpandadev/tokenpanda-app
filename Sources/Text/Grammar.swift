@@ -508,7 +508,8 @@ public enum Grammar {
         out.append(blank)
         out += hookRow(installed: s.hookInstalled, someInstalled: s.hookSomeInstalled, error: s.hookError, slowerRefresh: s.hookSlowerRefresh,
                        targets: s.hookTargets, scriptMissing: s.hookScriptMissing,
-                       removeScriptError: s.removeScriptError, blocked: s.hookBlocked, installable: s.hookInstallable)
+                       removeScriptError: s.removeScriptError, blocked: s.hookBlocked, installable: s.hookInstallable,
+                       errorIsTheBlock: s.hookErrorIsTheBlock)
         out.append(blank)
         out += reportRow(copied: s.reportCopied)
         out.append(blank)

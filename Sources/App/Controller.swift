@@ -417,7 +417,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                   version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
         i.sessionNames = sessionNames
         i.removeScriptError = removeScriptError
-        i.reportCopied = reportCopied
+        i.reportCopied = reportCopied; i.hookErrorIsTheBlock = errorIsTheBlock
         i.transcriptFolders = ScreenBuilder.folderNames(TranscriptLocator.unique(transcriptRoots), home: places.home)
         // looked up in Launch Services only while Settings shows, where the row is
         if i.restoreSessions, tab == 2 { i.reopenApp = ReopenApp.current(found: seams.installed) }

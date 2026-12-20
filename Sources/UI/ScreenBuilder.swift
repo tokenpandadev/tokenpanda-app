@@ -40,6 +40,9 @@ public struct LiveInput: Sendable {
     public var removeScriptError: String? = nil       // why remove.sh could not be written, shown under the status line row
     public var reopenApp: TerminalApp = .terminal     // the app Reopen opens the sessions in: the pick, or Terminal when it is gone
     public var reportCopied: Bool?                    // "Copy a problem report": true copied, false refused, nil not clicked
+    /// The stored Install or Remove error met the same folder as the blocked line, which then stands for it; false when
+    /// it is about another folder, so both lines show (code review of 0.1.21, finding 2).
+    public var hookErrorIsTheBlock = true
     /// The transcript folders the reader looks in, as the user knows them ("~/.claude/projects"): the empty and error
     /// texts of the token section name these (0.1.19). The App fills it from the store's roots (folderNames).
     public var transcriptFolders: [String] = ["~/.claude/projects"]
@@ -369,10 +372,10 @@ public enum ScreenBuilder {
                             keepAwakeWhileOpen: i.keepAwakeWhileOpen, awakeNote: awakeNote(i.awake),
                             openAtLogin: i.login, loginError: i.loginError, restoreSessions: i.restoreSessions,
                             hookSlowerRefresh: !i.hook.installed && i.hook.slowerRefresh != nil,
-                            hookSomeInstalled: i.hook.anyInstalled && !i.hook.installed, hookTargets: i.hook.targets,
+                            hookSomeInstalled: i.hook.anyInstalled && !i.hook.installed, hookTargets: i.hook.targets.filter { !i.hook.unreachable.contains($0) },
                             hookScriptMissing: i.hook.scriptMissing, version: i.version.map { "tokenpanda " + $0 })
         s.removeScriptError = i.removeScriptError; s.reopenApp = i.reopenApp; s.reportCopied = i.reportCopied
-        s.hookInstallable = i.hook.installable; s.hookBlocked = i.hook.blocked.map {
+        s.hookInstallable = i.hook.installable; s.hookErrorIsTheBlock = i.hookErrorIsTheBlock; s.hookBlocked = i.hook.blocked.map {
             Grammar.hookBlockedLine(target: $0.target, cause: $0.cause, closedFolder: $0.closedFolder) }
         if let l = i.feed.limits, l.active("seven_day") != nil, l.active("five_hour") == nil { s.fiveHour = false }
         return Screen(tab: i.tab, headerLine: headerLine(i), warn: i.warn, claude: claude, mac: macTab(i), settings: s)

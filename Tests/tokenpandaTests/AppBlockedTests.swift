@@ -140,11 +140,47 @@ extension AppSuite {
                 c.perform(.install)
                 let error = try #require(c.hookError)
                 #expect(error.contains("~/.claude:") && !error.contains("~/.claude-work"))
+                // right after the click both are said: the ~/.claude error and the ~/.claude-work block (review finding 2)
+                let now = rows(c).joined(separator: " ")
+                #expect(now.contains("~/.claude: cannot write") && now.contains("~/.claude-work: settings.json is not valid JSON"))
                 try good.write(to: workFile, atomically: true, encoding: .utf8)
                 await c.refreshFeed()
                 #expect(c.hookStatus.blocked == nil)
                 #expect(c.hookError == error)
                 #expect(rows(c).joined(separator: " ").contains("~/.claude: cannot write"))
+            }
+        }
+
+        /// ~/.claude is blocked (broken, the entry in it), ~/.claude-work has no entry: Install names only the folder it
+        /// can reach, a click puts the entry there, and the rows then say why ~/.claude has none (review finding 1).
+        @Test func installReachesTheOtherFolderWhenTheFirstIsBlocked() async throws {
+            try await Rig.with { rig in
+                let claude = try rig.settingsFolder()
+                let work = try rig.settingsFolder(".claude-work")
+                let c = rig.controller()
+                Settings.register()
+                c.perform(.install)
+                c.feedWatch?.stop()
+                let workFile = work.appendingPathComponent("settings.json")
+                try "{}\n".write(to: workFile, atomically: true, encoding: .utf8)
+                let file = claude.appendingPathComponent("settings.json")
+                let text = try String(contentsOf: file, encoding: .utf8)
+                try Data(String(text.dropLast(3)).utf8).write(to: file)
+                await c.refreshFeed()
+                let before = rows(c)
+                #expect(before.contains("Install the status line entry"))
+                #expect(before.contains("one entry in ~/.claude-work/settings.json"))
+                c.perform(.install)
+                c.feedWatch?.stop()
+                #expect(try String(contentsOf: workFile, encoding: .utf8).contains("statusLine"))
+                #expect(c.hookStatus.anyInstalled && !c.hookStatus.installed)
+                let after = rows(c)
+                #expect(after != before)
+                #expect(!after.contains("Install the status line entry") && after.contains("Remove the status line entry"))
+                let said = after.joined(separator: " ")
+                #expect(said.contains("~/.claude: settings.json is not valid JSON; fix the file, then click Remove"))
+                #expect(said.components(separatedBy: "not valid JSON").count == 2)   // the cause once
+                #expect(try String(contentsOf: file, encoding: .utf8) == String(text.dropLast(3)))   // left as it was
             }
         }
 
