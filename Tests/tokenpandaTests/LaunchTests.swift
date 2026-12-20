@@ -51,10 +51,13 @@ struct LaunchTests {
     }
 
     /// The real calls behind the restore's seams, which the app tests replace (lesson 2026-12-17: a stubbed outside
-    /// call gets one real test): the boot time from kern.boottime, and whether a process runs.
+    /// call gets one real test): the boot time from kern.boottime, and whether a process runs. Checked against this
+    /// process's own start, read for real too, never against a fixed date (release gate tests-pin-system-reads: a
+    /// fixed date beside a live read ages).
     @Test func theBootTimeAndARunningProcessAreReadForReal() throws {
         let boot = try #require(ProcessTable.bootTime())
-        #expect(boot < Date() && boot > Date(timeIntervalSince1970: 1_600_000_000))
+        let started = try #require(ProcessTable.startTime(of: getpid()))
+        #expect(boot <= started && started <= Date())
         #expect(ProcessTable.isRunning(getpid()))
         let done = Process()
         done.executableURL = URL(fileURLWithPath: "/usr/bin/true")
