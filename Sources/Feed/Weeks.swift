@@ -51,7 +51,7 @@ public struct WeekRecords: Sendable, Equatable, Codable {
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .secondsSince1970
         do {
             let d = try enc.encode(self)
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try OwnerOnly.createDirectory(url.deletingLastPathComponent())
             try d.write(to: url, options: .atomic)
             return nil
         } catch {

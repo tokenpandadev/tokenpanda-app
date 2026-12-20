@@ -117,15 +117,13 @@ public struct RestoreRecord: Sendable, Equatable, Codable {
         entries.map { [$0.id, $0.name ?? "", ($0.options ?? []).joined(separator: "\u{1}"), $0.configDir ?? ""].joined(separator: "\u{2}") }
     }
 
-    /// Written owner only. A failure is logged and returned.
+    /// Written owner only, 0600 from the start in a 0700 folder (pentest of 0.1.21). A failure is logged and returned.
     @discardableResult
     public func save(to url: URL) -> Error? {
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .secondsSince1970; enc.outputFormatting = .sortedKeys
         do {
             let d = try enc.encode(self)
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try d.write(to: url, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            try OwnerOnly.write(to: url, d)
             return nil
         } catch {
             FileLog.failed(url.lastPathComponent, error)

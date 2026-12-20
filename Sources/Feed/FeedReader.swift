@@ -305,7 +305,7 @@ public actor FeedReader {
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .secondsSince1970
         do {
             let d = try enc.encode(limits)
-            try FileManager.default.createDirectory(at: limitsFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try OwnerOnly.createDirectory(limitsFile.deletingLastPathComponent())
             try d.write(to: limitsFile, options: .atomic)
         } catch {
             FileLog.failed("limits.json", error)

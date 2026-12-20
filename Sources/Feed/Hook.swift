@@ -220,7 +220,8 @@ public struct Hook: Sendable {
         // checked before anything is written too, so a change made by now leaves the script and the backup untouched
         try unchangedSinceRead(original)
         do {
-            try fm.createDirectory(at: sessionsDir, withIntermediateDirectories: true)
+            try OwnerOnly.createDirectory(dataDir)
+            try OwnerOnly.createDirectory(sessionsDir)
             try script.write(to: hookPath, atomically: true, encoding: .utf8)
             try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hookPath.path)
             if !alreadyOurs { try writeBackup(existing, createdSettings: created) }
@@ -884,7 +885,8 @@ public struct HookSet: Sendable {
     public func prepareSessionsFolder() -> Bool {
         guard let dir = hooks.first?.sessionsDir else { return false }
         guard hooks.contains(where: { $0.status().installed }) else { return FileManager.default.fileExists(atPath: dir.path) }
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? OwnerOnly.createDirectory(dir.deletingLastPathComponent())
+        try? OwnerOnly.createDirectory(dir)
         return FileManager.default.fileExists(atPath: dir.path)
     }
 
@@ -1164,7 +1166,7 @@ public struct HookSet: Sendable {
             return nil
         }
         do {
-            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try OwnerOnly.createDirectory(url.deletingLastPathComponent())
             try Self.removeScript(ours).write(to: url, atomically: true, encoding: .utf8)
             try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
             return nil
