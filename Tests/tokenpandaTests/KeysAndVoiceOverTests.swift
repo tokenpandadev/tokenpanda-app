@@ -89,6 +89,38 @@ struct KeysAndVoiceOverTests {
         }
     }
 
+    /// A21-1: after a reopen the ring is hidden, and no element says it has the focus, so the first arrow, which only
+    /// shows the ring, is a real focus change for VoiceOver: the element says it is focused from then on and the change
+    /// is posted for it (VM run 091dcc6 N2: VoiceOver stayed where it was on the first arrow).
+    @Test func theFirstArrowAfterAReopenIsAFocusChangeVoiceOverFollows() throws {
+        let v = PanelReviewTwoTests.view(try Self.settings())
+        let window = NSWindow(contentRect: v.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = v
+        #expect(window.makeFirstResponder(v))
+        var posted: [PanelElement] = []
+        v.postFocus = { posted.append($0) }
+        let login = try #require(v.controls.firstIndex { $0.label == "Open at login" })
+        v.setFocus(login, visible: true, announce: false)
+        let shown = try #require(v.accessibilityElement(forControl: login))
+        #expect(shown.isAccessibilityFocused())
+        v.panelClosed()
+        v.lines = try Self.settings()   // the panel opens again, the focus kept, its ring hidden
+        let e = try #require(v.accessibilityElement(forControl: login))
+        #expect(v.focus == login && !v.focusVisible)
+        #expect(!e.isAccessibilityFocused())
+        #expect((v.accessibilityFocusedUIElement as? PanelElement) !== e)
+        #expect(v.moveFocus(.down))
+        #expect(v.focusVisible && v.focus == login)
+        #expect(posted.count == 1 && posted.last === e)
+        #expect(e.isAccessibilityFocused())
+        #expect((v.accessibilityFocusedUIElement as? PanelElement) === e)
+        // a click hides the ring again: no element says it is focused until the keyboard shows it
+        let away = NSPoint(x: v.padSide, y: v.lineY(v.lines.count - 1) + 8)
+        v.pointerDown(at: away); v.pointerUp(at: away)
+        #expect(!v.focusVisible && !e.isAccessibilityFocused())
+    }
+
     // MARK: 25.49 CR5-2
 
     @Test func aClickWithoutAMoveGivesThePointersRowBackAtOnce() throws {

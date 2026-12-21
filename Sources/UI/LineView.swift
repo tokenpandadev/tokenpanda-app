@@ -49,9 +49,12 @@ final class PanelElement: NSAccessibilityElement {
         return MainActor.assumeIsolated { v.press(c) }
     }
 
+    /// Only while the ring shows: a focus kept hidden (after a click or a reopen) is no focus VoiceOver is told of, so
+    /// the first arrow, which shows the ring, is a change it follows (A21-1; it answered true while hidden, and VoiceOver
+    /// passed over the post for an element already focused).
     override func isAccessibilityFocused() -> Bool {
         guard let v = view, let c = control else { return false }
-        return MainActor.assumeIsolated { v.focus == c && v.window?.firstResponder === v }
+        return MainActor.assumeIsolated { v.focus == c && v.focusVisible && v.window?.firstResponder === v }
     }
 
     /// VoiceOver moves the keyboard focus with its cursor by setting this, on every element that allows it. A control
@@ -340,8 +343,9 @@ public final class LineView: NSView {
         return super.accessibilityHitTest(point)
     }
 
+    /// The focused control's element while the ring shows, as isAccessibilityFocused answers (A21-1).
     public override var accessibilityFocusedUIElement: Any? {
-        focusedElement ?? super.accessibilityFocusedUIElement
+        (focusVisible ? focusedElement : nil) ?? super.accessibilityFocusedUIElement
     }
 
     public override func resetCursorRects() {
