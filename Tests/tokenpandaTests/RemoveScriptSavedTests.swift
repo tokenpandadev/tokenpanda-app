@@ -105,6 +105,21 @@ struct RemoveScriptSavedTests {
         #expect(!FileManager.default.fileExists(atPath: g.claude.path))
     }
 
+    /// R9b-3: a folder whose hook script is still there counts, also with the saved file gone and another command in
+    /// settings.json: remove.sh keeps it, and Remove takes the script away and then drops it.
+    @Test func aFolderWithItsHookScriptLeftCounts() throws {
+        let h = try installed()
+        let hook = h.set.hooks[0]
+        try FileManager.default.removeItem(at: hook.backupPath)
+        let other = #"{"statusLine":{"type":"command","command":"echo other"}}"#
+        try Data(other.utf8).write(to: h.claude.appendingPathComponent("settings.json"))
+        #expect(h.set.writeRemoveScript() == nil)
+        #expect(FileManager.default.fileExists(atPath: h.script.path))
+        try h.set.uninstall(previousCommand: { _ in nil }, previousRefresh: { _ in nil })
+        #expect(!FileManager.default.fileExists(atPath: hook.hookPath.path))
+        #expect(!FileManager.default.fileExists(atPath: h.script.path))
+    }
+
     @Test func aCopyAlreadyThereIsNeverWrittenOver() throws {
         let h = try installed()
         let other = Data("{\"statusLine\":{\"type\":\"command\",\"command\":\"echo older\"}}".utf8)
