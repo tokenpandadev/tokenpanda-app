@@ -125,6 +125,15 @@ public struct Hook: Sendable {
 
     func isOurs(_ command: String) -> Bool { command == hookCommand || command == hookPath.path }
 
+    /// The folder counts for Remove and for remove.sh: the entry is ours or may be, or the hook script or the status
+    /// line saved at install is still there. A launch after the user changed settings.json keeps the folder in
+    /// remove.sh while the saved status line is there, so the zap still keeps its copy (code review R9-1).
+    public var counts: Bool {
+        let st = status(), fm = FileManager.default
+        return st.installed || st.scriptMissing || mayBeOurs
+            || fm.fileExists(atPath: hookPath.path) || fm.fileExists(atPath: backupPath.path)
+    }
+
     /// Why settings.json could not be read as settings.
     static func unreadable(_ url: URL) -> String {
         // the cause the system gives when the path cannot be looked at, as a folder on the way closed to search
@@ -1145,7 +1154,7 @@ public struct HookSet: Sendable {
     /// Every installed script brought to the current template (see Hook.refreshScript).
     public func refreshScripts() { for h in hooks { h.refreshScript() } }
 
-    /// Lists the folders whose entry is ours (installed, or pointing at a lost script); with none, the file goes.
+    /// Lists the folders that count (Hook.counts, as Remove); with none, the file goes.
     /// Returns why it could not be written, for the Settings tab, and logs it: without it brew's zap cannot put the entry back.
     @discardableResult
     public func writeRemoveScript() -> String? { writeRemoveScriptError()?.localizedDescription }
@@ -1155,7 +1164,7 @@ public struct HookSet: Sendable {
     public func writeRemoveScriptError() -> (any Error)? {
         guard let url = removeScriptPath else { return nil }
         let fm = FileManager.default
-        let ours = hooks.filter { let st = $0.status(); return st.installed || st.scriptMissing || $0.mayBeOurs }
+        let ours = hooks.filter(\.counts)
         if ours.isEmpty {
             if fm.fileExists(atPath: url.path) {
                 do { try fm.removeItem(at: url) } catch { FileLog.failed("remove.sh (delete)", error) }
@@ -1177,8 +1186,7 @@ public struct HookSet: Sendable {
     public func uninstall(previousCommand: (Hook) -> String?, previousRefresh: (Hook) -> Double?) throws {
         var firstError: Error? = nil
         for (h, t) in zip(hooks, targets) {
-            let st = h.status()
-            guard st.installed || st.scriptMissing || h.mayBeOurs || FileManager.default.fileExists(atPath: h.hookPath.path) else { continue }
+            guard h.counts else { continue }
             do { try h.uninstall(previousCommand: previousCommand(h), previousRefresh: previousRefresh(h), removeSessions: false) }
             catch { if firstError == nil { firstError = hooks.count > 1 ? HookError.inFolder(t, error) : error } }
         }

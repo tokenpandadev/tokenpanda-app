@@ -58,6 +58,34 @@ struct RemoveScriptSavedTests {
         #expect(names == ["statusline-before-tokenpanda.json"])
     }
 
+    /// R9-1: a launch between the change to settings.json and the zap rewrites remove.sh; the folder stays in it while
+    /// the saved status line is there, so the zap still keeps the copy instead of finding no script.
+    @Test(arguments: [#"{"theme":"dark"}"#, #"{"statusLine":{"type":"command","command":"echo other"}}"#])
+    func aLaunchAfterTheChangeKeepsTheFolderInTheScript(_ text: String) throws {
+        let h = try installed()
+        try Data(text.utf8).write(to: h.claude.appendingPathComponent("settings.json"))
+        #expect(h.set.writeRemoveScript() == nil)
+        #expect(FileManager.default.fileExists(atPath: h.script.path))
+        let r = try zap(h)
+        #expect(r.status == 0, "\(r.out)")
+        #expect(r.out.contains("is kept in \(kept(h.claude).path)"), "\(r.out)")
+        #expect(String(decoding: try Data(contentsOf: kept(h.claude)), as: UTF8.self).contains("echo mine"))
+    }
+
+    /// R9-1: the app's Remove and remove.sh count the same folders: one whose saved status line is left after the hook
+    /// script went is cleared by Remove, and then drops out of remove.sh.
+    @Test func removeAndTheScriptCountTheSameFolders() throws {
+        let h = try installed()
+        let hook = h.set.hooks[0]
+        try Data(#"{"theme":"dark"}"#.utf8).write(to: h.claude.appendingPathComponent("settings.json"))
+        try FileManager.default.removeItem(at: hook.hookPath)
+        #expect(h.set.writeRemoveScript() == nil)
+        #expect(FileManager.default.fileExists(atPath: h.script.path))
+        try h.set.uninstall(previousCommand: { _ in nil }, previousRefresh: { _ in nil })
+        #expect(!FileManager.default.fileExists(atPath: hook.backupPath.path))
+        #expect(!FileManager.default.fileExists(atPath: h.script.path))
+    }
+
     @Test func aCopyAlreadyThereIsNeverWrittenOver() throws {
         let h = try installed()
         let other = Data("{\"statusLine\":{\"type\":\"command\",\"command\":\"echo older\"}}".utf8)
