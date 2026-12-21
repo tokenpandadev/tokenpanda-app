@@ -118,41 +118,23 @@ public struct LiveSession: Sendable, Equatable {
 /// (time, size or file number), and whether its process runs is checked every time. The same sessions as a fresh read.
 public struct LiveSessionCache: Sendable {
     struct Stamp: Equatable { var modified: Date; var size: Int; var fileNumber: Int }
-    var parsed: [String: (stamp: Stamp, session: LiveSession?)] = [:]   // by path
+    typealias Entry = (stamp: Stamp, session: LiveSession?)
+    var parsed: [String: Entry] = [:]   // by path
     public private(set) var parseCount = 0   // files parsed, for the tests
 
     public init() {}
 
     public mutating func read(settingsFolders: [URL],
                               running: RunningCheck = { $0.isRunning(fileWritten: $1) }) -> [LiveSession] {
-        let fm = FileManager.default
         var out: [LiveSession] = []
         var seen = Set<Int32>()
-        var next: [String: (stamp: Stamp, session: LiveSession?)] = [:]
+        var next: [String: Entry] = [:]
         for f in settingsFolders {
-            let dir = f.appendingPathComponent("sessions", isDirectory: true)
-            guard let names = try? fm.contentsOfDirectory(atPath: dir.path) else { continue }
-            for n in names where n.hasSuffix(".json") {
-                let url = dir.appendingPathComponent(n)
-                let attrs = try? fm.attributesOfItem(atPath: url.path)
-                let session: LiveSession?
-                if let attrs, attrs[.type] as? FileAttributeType == .typeRegular, let mtime = attrs[.modificationDate] as? Date {
-                    let stamp = Stamp(modified: mtime, size: (attrs[.size] as? NSNumber)?.intValue ?? -1,
-                                      fileNumber: (attrs[.systemFileNumber] as? NSNumber)?.intValue ?? -1)
-                    if let p = parsed[url.path] ?? next[url.path], p.stamp == stamp {
-                        session = p.session
-                    } else {
-                        parseCount += 1
-                        session = SafeFile.read(url, maxBytes: 64 * 1024 - 1).flatMap(LiveSession.parse)
-                    }
-                    next[url.path] = (stamp, session)
-                } else {
-                    // a link or anything else: read as LiveSession.read does, never kept
-                    parseCount += 1
-                    session = SafeFile.read(url, maxBytes: 64 * 1024 - 1).flatMap(LiveSession.parse)
-                }
+            for url in Self.sessionFiles(in: f) {
+                let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
                 let modified = attrs?[.modificationDate] as? Date
-                guard var s = session, !seen.contains(s.pid), running(s, modified) else { continue }
+                guard var s = cachedSession(at: url, attrs: attrs, next: &next), !seen.contains(s.pid),
+                      running(s, modified) else { continue }
                 seen.insert(s.pid)
                 s.settingsFolder = f.path
                 out.append(s)
@@ -160,6 +142,42 @@ public struct LiveSessionCache: Sendable {
         }
         parsed = next
         return out
+    }
+
+    /// The .json files in a settings folder's sessions folder, in the order the folder lists them; none without one.
+    private static func sessionFiles(in folder: URL) -> [URL] {
+        let dir = folder.appendingPathComponent("sessions", isDirectory: true)
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return [] }
+        return names.filter { $0.hasSuffix(".json") }.map { dir.appendingPathComponent($0) }
+    }
+
+    /// A plain file's time, size and file number; nil for a link or anything else, which is never kept.
+    private static func stamp(_ attrs: [FileAttributeKey: Any]?) -> Stamp? {
+        guard let attrs, attrs[.type] as? FileAttributeType == .typeRegular,
+              let mtime = attrs[.modificationDate] as? Date else { return nil }
+        return Stamp(modified: mtime, size: (attrs[.size] as? NSNumber)?.intValue ?? -1,
+                     fileNumber: (attrs[.systemFileNumber] as? NSNumber)?.intValue ?? -1)
+    }
+
+    /// The file's session: the kept parse while its stamp holds, else a new parse, kept in next by its stamp. A link or
+    /// anything else is read as LiveSession.read does and never kept.
+    private mutating func cachedSession(at url: URL, attrs: [FileAttributeKey: Any]?,
+                                        next: inout [String: Entry]) -> LiveSession? {
+        guard let stamp = Self.stamp(attrs) else { return parse(url) }
+        let session: LiveSession?
+        if let p = parsed[url.path] ?? next[url.path], p.stamp == stamp {
+            session = p.session
+        } else {
+            session = parse(url)
+        }
+        next[url.path] = (stamp, session)
+        return session
+    }
+
+    /// One parse of a session file, counted.
+    private mutating func parse(_ url: URL) -> LiveSession? {
+        parseCount += 1
+        return SafeFile.read(url, maxBytes: 64 * 1024 - 1).flatMap(LiveSession.parse)
     }
 }
 
