@@ -157,6 +157,80 @@ struct FeedCacheTests {
         #expect(cache.read(settingsFolders: [folder]).isEmpty)
     }
 
+    /// Every path of the cached read against a fresh read: sessions in several folders, a folder without sessions, a pid
+    /// in two folders (the first running one counts), an unparsable file kept as such, a link parsed on each pass and
+    /// never kept, a file that is not .json, a session that does not run, and a file whose time alone changed.
+    @Test func liveSessionCacheMatchesAFreshReadOnEveryPath() throws {
+        let fm = FileManager.default
+        let root = TestTemp.root.appendingPathComponent("tokenpanda-live-paths-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+        let a = root.appendingPathComponent("a", isDirectory: true), b = root.appendingPathComponent("b", isDirectory: true)
+        let none = root.appendingPathComponent("none", isDirectory: true)
+        for f in [a, b] { try fm.createDirectory(at: f.appendingPathComponent("sessions"), withIntermediateDirectories: true) }
+        try fm.createDirectory(at: none, withIntermediateDirectories: true)
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        func sid(_ n: Int) -> String { "3f1a9c2e-0000-4000-8000-\(String(format: "%012d", n))" }
+        func put(_ folder: URL, _ file: String, _ body: Data, at time: Date) throws {
+            let url = folder.appendingPathComponent("sessions/\(file)")
+            let tmp = folder.appendingPathComponent("sessions/x.tmp")
+            try body.write(to: tmp)
+            try fm.setAttributes([.modificationDate: time], ofItemAtPath: tmp.path)
+            _ = rename(tmp.path, url.path)
+        }
+        func session(_ pid: Int, _ n: Int) throws -> Data {
+            try JSONSerialization.data(withJSONObject: ["pid": pid, "sessionId": sid(n), "cwd": "/w/\(n)",
+                                                        "kind": "interactive", "entrypoint": "cli"])
+        }
+        try put(a, "100.json", session(100, 1), at: t)
+        try put(a, "200.json", session(200, 2), at: t.addingTimeInterval(1))
+        try put(a, "500.json", session(500, 5), at: t)           // does not run here; the same pid in b does
+        try put(a, "bad.json", Data("not json".utf8), at: t)
+        try put(a, "note.txt", session(700, 7), at: t)           // not a session file
+        try fm.createSymbolicLink(at: a.appendingPathComponent("sessions/link.json"),
+                                  withDestinationURL: a.appendingPathComponent("sessions/100.json"))
+        try put(b, "100.json", session(100, 3), at: t)           // the pid a already gave
+        try put(b, "300.json", session(300, 4), at: t)           // does not run
+        try put(b, "500.json", session(500, 6), at: t.addingTimeInterval(2))
+        let folders = [a, none, b]
+        var asked: [String: Date?] = [:]
+        let running: RunningCheck = { s, written in
+            asked[s.sessionId] = written
+            return s.sessionId != sid(5) && s.pid != 300
+        }
+        func ids(_ list: [LiveSession]) -> [String] { list.map(\.sessionId) }
+        var cache = LiveSessionCache()
+        let first = cache.read(settingsFolders: folders, running: running)
+        #expect(first == LiveSession.read(settingsFolders: folders, running: running))
+        #expect(Set(ids(Array(first.prefix(2)))) == [sid(1), sid(2)])
+        #expect(ids(Array(first.dropFirst(2))) == [sid(6)])
+        #expect(first.map(\.settingsFolder) == [a.path, a.path, b.path])
+        #expect(first.first { $0.pid == 200 }?.folder == "/w/2")
+        #expect(cache.parseCount == 8)                          // five in a, three in b
+        #expect(asked[sid(2)] == t.addingTimeInterval(1) && asked[sid(6)] == t.addingTimeInterval(2))
+        #expect(asked[sid(3)] == nil)                           // a pid already read is not asked again
+        // nothing changed: only the link is parsed again, the unparsable file stays unparsable
+        #expect(cache.read(settingsFolders: folders, running: running) == first)
+        #expect(cache.parseCount == 9)
+        // none runs: nothing is read, nothing parsed but the link
+        #expect(cache.read(settingsFolders: folders, running: { _, _ in false }).isEmpty)
+        #expect(cache.parseCount == 10)
+        // the unparsable file is written as a session; 200.json's time alone moves
+        try put(a, "bad.json", session(600, 8), at: t)
+        try fm.setAttributes([.modificationDate: t.addingTimeInterval(60)], ofItemAtPath: a.appendingPathComponent("sessions/200.json").path)
+        let next = cache.read(settingsFolders: folders, running: running)
+        #expect(next == LiveSession.read(settingsFolders: folders, running: running))
+        #expect(Set(ids(next)) == [sid(1), sid(2), sid(8), sid(6)])
+        #expect(cache.parseCount == 13)
+        #expect(asked[sid(2)] == t.addingTimeInterval(60))
+        // a removed file is gone, and written again it is parsed again
+        try fm.removeItem(at: b.appendingPathComponent("sessions/500.json"))
+        #expect(ids(cache.read(settingsFolders: folders, running: running)).contains(sid(6)) == false)
+        #expect(cache.parseCount == 14)
+        try put(b, "500.json", session(500, 6), at: t.addingTimeInterval(2))
+        #expect(ids(cache.read(settingsFolders: folders, running: running)).last == sid(6))
+        #expect(cache.parseCount == 16)
+    }
+
     /// The feed watch: a write is an event; after the folder is deleted and made again (the hook script makes it), a write
     /// in the new folder is still one. The watch never makes the folder itself (0.1.16).
     /// Audit F-14: with no folder for good (before Install, after Remove) the tries thin out to one a minute.
