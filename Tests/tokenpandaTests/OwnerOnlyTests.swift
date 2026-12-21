@@ -78,6 +78,24 @@ struct OwnerOnlyTests {
         #expect(try mode(hook.sessionsDir) == 0o700)
     }
 
+    /// Install fails after hook.sh is written (the settings folder refuses the temporary file): the data folder is
+    /// already 0700 then, so a change that sets the mode after the writes leaves it open here (code review of 0.1.21,
+    /// round 7, R7-1).
+    @Test func theDataFolderIsOwnerOnlyWhenInstallFailsAfterHookShIsWritten() throws {
+        let b = base(), data = b.appendingPathComponent("data")
+        let claude = b.appendingPathComponent("home/.claude")
+        try FileManager.default.createDirectory(at: claude, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
+        try Data("{}".utf8).write(to: claude.appendingPathComponent("settings.json"))
+        let hook = Hook(settingsURL: claude.appendingPathComponent("settings.json"), dataDir: data)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: claude.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: claude.path) }
+        #expect(throws: (any Error).self) { try hook.install() }
+        #expect(FileManager.default.fileExists(atPath: hook.hookPath.path))
+        #expect(try mode(data) == 0o700)
+        #expect(try mode(hook.sessionsDir) == 0o700)
+    }
+
     /// The launch step while an entry is installed: an upgrade from 0.1.20 finds the data folder and sessions/ 0755 and
     /// leaves them 0700 (code review of 0.1.21, round 6, R6-2; write keys 4a4734107a23 and 70eafd502cfd).
     @Test func theLaunchStepClosesAnOpenDataFolderAndSessionsFolder() throws {
