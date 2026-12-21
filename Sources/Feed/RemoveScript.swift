@@ -69,10 +69,13 @@ extension HookSet {
           [ "$r" = 1 ] && return 0
           D=$(/usr/bin/dirname "$1"); K="$D/statusline-before-tokenpanda.json"
           if [ -e "$K" ] || [ -L "$K" ]; then
-            if [ -f "$K" ] && [ ! -L "$K" ] && /usr/bin/cmp -s "$2" "$K"; then
-              echo "tokenpanda: the status line you had before Install is kept in $K"
-              return 0
-            fi
+            # an equal copy there, also one an earlier run made under another name, is named and no other made (R9-4)
+            for X in "$K" "$D"/statusline-before-tokenpanda-*.json; do
+              if [ -f "$X" ] && [ ! -L "$X" ] && /usr/bin/cmp -s "$2" "$X"; then
+                echo "tokenpanda: the status line you had before Install is kept in $X"
+                return 0
+              fi
+            done
             K="$D/statusline-before-tokenpanda-$$.json"
           fi
           if (set -C; umask 077; : > "$K") 2>/dev/null; then

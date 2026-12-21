@@ -118,6 +118,12 @@ struct RemoveScriptSavedTests {
         let second = h.claude.appendingPathComponent(try #require(names.first))
         #expect(r.out.contains("is kept in \(second.path)"))
         #expect(String(decoding: try Data(contentsOf: second), as: UTF8.self).contains("echo mine"))
+        // R9-4: a rerun names the copy it made before and makes no other
+        let again = try zap(h)
+        #expect(again.status == 0 && again.out.contains("is kept in \(second.path)"), "\(again.out)")
+        let after = try FileManager.default.contentsOfDirectory(atPath: h.claude.path)
+            .filter { $0.hasPrefix("statusline-before-tokenpanda-") }
+        #expect(after == names)
     }
 
     @Test func nothingIsKeptWhenThereWasNoStatusLineBefore() throws {
