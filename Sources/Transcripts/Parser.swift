@@ -61,7 +61,8 @@ public enum TranscriptParser {
     public static let maxCount = 1 << 40
 
     /// Decodes one line. Returns nil for anything that is not an assistant line with a usage object,
-    /// for a synthetic model, and for a line that cannot be read.
+    /// for a synthetic model, and for a line that cannot be read. Any change to what it returns needs
+    /// CacheFormat.version raised (TranscriptParserPinTests, code review R9-5).
     public static func parse(line: Data, file: TranscriptFile) -> Parsed? {
         guard let raw = try? JSONDecoder().decode(RawLine.self, from: line) else { return nil }
         guard raw.type == "assistant", let m = raw.message, let id = m.id, let model = m.model, model != "<synthetic>",

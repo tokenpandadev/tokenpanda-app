@@ -31,6 +31,7 @@ public struct TranscriptCache: Sendable {
 enum CacheFormat {
     static let magic = Array("TPTC".utf8)
     /// Moves with any change of the parser, the record or this layout: a cache of another version is read as none.
+    /// TranscriptParserPinTests pins the parser's output; when it has to change, this goes up with it (R9-5).
     static let version: UInt32 = 1
 
     struct Entry: Equatable {

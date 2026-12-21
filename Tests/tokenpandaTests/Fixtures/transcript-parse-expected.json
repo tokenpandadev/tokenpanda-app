@@ -1,0 +1,10 @@
+[
+  {"line": 1, "id": "m1", "time": "2026-12-01T10:00:00.123Z", "model": "claude-model-a", "project": "alpha", "session": "s-1",
+   "agent": false, "input": 10, "output": 20, "cacheRead": 30, "cacheWrite": 40, "cacheWrite5m": 15, "cacheWrite1h": 25},
+  {"line": 2, "id": "m2", "time": "2026-12-01T10:05:00.000Z", "model": "claude-model-b", "project": "beta", "session": "file-session",
+   "agent": true, "input": 1, "output": 2, "cacheRead": 0, "cacheWrite": 0, "cacheWrite5m": null, "cacheWrite1h": null},
+  {"line": 7, "id": "m3", "time": "2026-12-01T10:10:00.000Z", "model": "claude-model-a", "project": "alpha", "session": "s-1",
+   "agent": false, "input": 0, "output": 1099511627776, "cacheRead": 0, "cacheWrite": 0, "cacheWrite5m": null, "cacheWrite1h": 7},
+  {"line": 12, "id": "m4", "time": "2026-12-01T11:00:00.500Z", "model": "claude-model-c", "project": "gamma", "session": "s-2",
+   "agent": false, "input": 3, "output": 4, "cacheRead": 5, "cacheWrite": 6, "cacheWrite5m": null, "cacheWrite1h": null}
+]
