@@ -13,6 +13,7 @@
 - The zip holds no ._ files any more. Unzipped with unzip in Terminal, the app used to fail codesign --verify with "a sealed resource is missing or invalid".
 - A session's context keeps its decimal on a round figure ("194.0k"), so the percent after it no longer shifts.
 - VoiceOver follows the first arrow key after the panel opens again.
+- Settings no longer says notifications are off when the permission question went unanswered; the question comes at most once a launch.
 
 ## 0.1.20, 2026-12-05
 

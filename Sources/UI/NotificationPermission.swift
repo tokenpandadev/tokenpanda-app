@@ -62,7 +62,10 @@ public final class PermissionReader {
         return state != before
     }
 
-    /// Asks only when the user was never asked; otherwise takes what System Settings says now.
+    /// Whether this launch asked already: an app whose request went unanswered is not asked at every nudge.
+    public private(set) var asked = false
+
+    /// Asks only when the user was never asked, once a launch; otherwise takes what System Settings says now.
     public func authorize(now: Date = Date()) async {
         lastRead = now
         ticket += 1
@@ -70,10 +73,16 @@ public final class PermissionReader {
         let read = await read()
         // a refresh that started later and answered first is newer: this read is dropped (0.1.19, review; spec 9)
         if mine == ticket { state = read }
-        guard state == .undecided else { return }
+        guard state == .undecided, !asked else { return }
+        asked = true
         let ok = await ask()
         ticket += 1   // the answer is newer than any read that started while the prompt was up
-        state = ok ? .allowed : .denied
+        if ok { state = .allowed; return }
+        // a "no" is a denial only when the system says so: a request that failed, or a prompt that went away
+        // unanswered, leaves the app undecided, and "Notifications are off" would not be true (S2d, VM runs of 0.1.21)
+        let mineAfter = ticket
+        let after = await self.read()
+        if mineAfter == ticket { state = after }
     }
 }
 

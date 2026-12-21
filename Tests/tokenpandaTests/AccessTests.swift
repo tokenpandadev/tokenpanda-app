@@ -852,6 +852,41 @@ extension AccessTests {
         #expect(reader.state == .denied)
     }
 
+    /// S2d (VM runs 77b46cf, dbeccb6, 383bc78): a fresh home showed "Notifications are off in System Settings" while
+    /// the system held no decision for the app. The prompt's answer alone never makes the state denied: after a "no"
+    /// (the request failed, or the prompt went away unanswered) the system is read again and decides; and the app asks
+    /// once a launch, so a nudge every pass never asks again.
+    @Test @MainActor func anUnansweredPromptIsNotADenial() async {
+        @MainActor final class Center {
+            var permission = NotificationPermission.undecided   // never asked: notDetermined
+            var asks = 0
+            var answer = false
+            var decides: NotificationPermission? = nil          // what the user picks while the prompt is up
+        }
+        let center = Center()
+        let reader = PermissionReader(read: { center.permission },
+                                      ask: { center.asks += 1; if let d = center.decides { center.permission = d }; return center.answer })
+        await reader.authorize()
+        #expect(center.asks == 1)
+        #expect(reader.state == .undecided)              // the system holds no decision: no "off" note
+        await reader.authorize()
+        #expect(center.asks == 1)                        // asked once this launch
+        // the user allows later in the banner's Options: the next read takes it
+        center.permission = .allowed
+        #expect(await reader.refresh())
+        #expect(reader.state == .allowed)
+        // Don't Allow in the prompt: the read after the answer says denied
+        let no = Center(); no.decides = .denied
+        let r2 = PermissionReader(read: { no.permission }, ask: { no.asks += 1; if let d = no.decides { no.permission = d }; return no.answer })
+        await r2.authorize()
+        #expect(no.asks == 1 && r2.state == .denied)
+        // Allow: allowed at once
+        let yes = Center(); yes.answer = true; yes.decides = .allowed
+        let r3 = PermissionReader(read: { yes.permission }, ask: { yes.asks += 1; if let d = yes.decides { yes.permission = d }; return yes.answer })
+        await r3.authorize()
+        #expect(yes.asks == 1 && r3.state == .allowed)
+    }
+
     // MARK: a nudge is spent only when it was posted (0.1.15, flow test 04.10)
 
     @MainActor final class Marks { var stored: [String: Double] = [:] }
