@@ -433,13 +433,13 @@ window.FLOWS = [
   "steps": [
    {
     "n": "1",
-    "text": "Permission is asked when the first nudge is due or Nudge is ticked, not at launch.",
+    "text": "Permission is asked when the first nudge is due or Nudge is ticked, not at launch, and at most once a launch: a banner that goes away unanswered leaves the question open and no note (0.1.21, spec 25.77).",
     "screens": [
      "pop-settings"
     ],
     "do": "Allow.",
     "now": "works",
-    "ev": "Notifier.postAsking and requestIfNeeded.",
+    "ev": "Notifier.postAsking and requestIfNeeded; test anUnansweredPromptIsNotADenial.",
     "walk": "start"
    },
    {
@@ -477,7 +477,7 @@ window.FLOWS = [
    },
    {
     "n": "5",
-    "text": "Notifications denied: \"Notifications are off in System Settings\" under Nudge, and under Reopen while it is on, in the accent, a link the keyboard and VoiceOver reach, said once.",
+    "text": "Notifications denied (the system says so, not a banner left unanswered): \"Notifications are off in System Settings\" under Nudge, and under Reopen while it is on, in the accent, a link the keyboard and VoiceOver reach, said once.",
     "screens": [
      "pop-settings-denied"
     ],
@@ -786,6 +786,17 @@ window.FLOWS = [
    },
    {
     "n": "6",
+    "text": "A start reads only the transcript bytes added since the last run: the token figures come from transcripts.cache in the data folder (owner only) plus what is new, about 0.25 s instead of 11 s of one core at 150,000 lines (0.1.21, spec 25.79); a changed, cut or replaced file is read from its start.",
+    "screens": [
+     "pop-sessions"
+    ],
+    "do": "Quit and open the app again.",
+    "now": "works",
+    "ev": "TranscriptStore, Cache.swift; tests in TranscriptCacheTests and AppTranscriptCacheTests. By hand: timing on the signed build.",
+    "walk": "click"
+   },
+   {
+    "n": "7",
     "text": "The statusLine entry removed by hand: the app notices the settings.json change on the next tick and offers Install again.",
     "screens": [
      "pop-nohook"
@@ -793,7 +804,7 @@ window.FLOWS = [
     "do": "Install again or not.",
     "now": "works",
     "ev": "Controller.refreshFeed, settingsModified.",
-    "walk": "click"
+    "walk": "next"
    }
   ]
  },
@@ -1179,7 +1190,7 @@ window.FLOWS = [
    },
    {
     "n": "5",
-    "text": "brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes. It writes settings.json to a temporary file beside it and renames it over, so a link stays a link and the mode stays, keeps the final line break and a byte order mark as they were, and when it cannot write, says the entry is still there and exits 1. From 0.1.20 the cask runs it with must_succeed: true, so brew stops with that error before the app and the data folder are removed, and a second zap finishes once the cause is gone (settings.json made readable and writable, or another writer done with it); the login item of the removed app can stay in macOS's list (flow-test-0.1.20-signed C3 to C5 and C7).",
+    "text": "brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes. It writes settings.json to a temporary file beside it and renames it over, so a link stays a link and the mode stays, keeps the final line break and a byte order mark as they were, and when it cannot write, says the entry is still there and exits 1. From 0.1.20 the cask runs it with must_succeed: true, so brew stops with that error before the app and the data folder are removed, and a second zap finishes once the cause is gone (settings.json made readable and writable, or another writer done with it); when settings.json no longer holds the entry, the status line saved at install is copied beside it as statusline-before-tokenpanda.json (owner only, never over a file already there) and the zap says where, so the trash step does not take it (0.1.21, spec 25.78); the login item of the removed app can stay in macOS's list (flow-test-0.1.20-signed C3 to C5 and C7).",
     "screens": [
      "term-zap"
     ],
@@ -1279,7 +1290,7 @@ window.FLOWS = [
     ],
     "do": "Click a row, then press Space twice.",
     "now": "works",
-    "ev": "LineView.moveFocus and panelClosed (0.1.20, e5c9b24; spec 24.73); test spaceAfterAClickOnATabOrAReopenPressesNothingUnseen; VM run of 04.12.2026 at e5c9b24, H25a to H25c, and of 05.12.2026 at 404d020, H25a and H25b: the first Space after a click or a reopen left settings.json and hook.sh unchanged, the second pressed Remove. Until then it pressed the hidden control (VM run of 04.12.2026 at 0b51f47, H25). The first arrow after a reopen: spec 25.50, test theFirstArrowAfterAReopenOnlyShowsTheRing; VM run of 20.12.2026 at dbeccb6, the first Down after a reopen showed the ring on Copy, the second moved it (docs/proof/a11y-2026-12-20-dbeccb6.json); VoiceOver stayed on the header meanwhile (A21-1, friction).",
+    "ev": "LineView.moveFocus and panelClosed (0.1.20, e5c9b24; spec 24.73); test spaceAfterAClickOnATabOrAReopenPressesNothingUnseen; VM run of 04.12.2026 at e5c9b24, H25a to H25c, and of 05.12.2026 at 404d020, H25a and H25b: the first Space after a click or a reopen left settings.json and hook.sh unchanged, the second pressed Remove. Until then it pressed the hidden control (VM run of 04.12.2026 at 0b51f47, H25). The first arrow after a reopen: spec 25.50, test theFirstArrowAfterAReopenOnlyShowsTheRing; from 0.1.21 a control reads as focused for VoiceOver only while the ring shows, so that first arrow is a focus change VoiceOver follows (spec 25.73, test theFirstArrowAfterAReopenIsAFocusChangeVoiceOverFollows); VM run of 20.12.2026 at dbeccb6, the first Down after a reopen showed the ring on Copy, the second moved it (docs/proof/a11y-2026-12-20-dbeccb6.json); VoiceOver stayed on the header meanwhile (A21-1, friction).",
     "walk": "click"
    },
    {

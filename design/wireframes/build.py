@@ -275,7 +275,7 @@ def two_lines(title, a, b2=None):
 
 # (name filler cells, model filler cells, hue, context %, figure)
 S_TWO = [(9, 9, TOK['magenta'], 41, '405.6k of 1M'), (7, 8, TOK['yellow'], 9, '88.4k of 1M')]
-S_ONE = [(9, 9, TOK['magenta'], 18, '180k of 1M')]
+S_ONE = [(9, 9, TOK['magenta'], 18, '180.0k of 1M')]
 
 
 def sessions(rows=S_TWO, waiting=False, tipline=False, more=0):

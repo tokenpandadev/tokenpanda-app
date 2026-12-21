@@ -47,7 +47,7 @@ Status words: met, partly, open, n/a. Open rows name the gap.
 | (2)(j) Limited attack surface | met | No network, no URL scheme in Info.plist (scripts/build-app.sh), no web view (docs/audit.html, V3.2.1). |
 | (2)(k) Exploitation mitigation | met | Hardened runtime with no entitlements (scripts/build-app.sh:69-72). Not sandboxed, with the reason (docs/spec.html:74). |
 | (2)(l) Recording of relevant internal activity, with opt-out | partly | Reopen steps go to the macOS log, with no ids or paths (README, Privacy). No opt-out in the app. The log inventory in the docs leaves out lines the code writes (audit F-113, open). |
-| (2)(m) Remove all data and settings | met | `brew uninstall --zap` puts the previous status line back, then trashes the data folder and the preferences (Casks/tokenpanda.rb, zap). Remove in Settings for a plain uninstall (README). Edge cases accepted in the audit: F-100, F-101, F-102, F-103, F-110. Transfer: n/a, nothing to transfer. |
+| (2)(m) Remove all data and settings | met | `brew uninstall --zap` puts the previous status line back, then trashes the data folder and the preferences (Casks/tokenpanda.rb, zap). Remove in Settings for a plain uninstall (README). Edge cases accepted in the audit: F-100, F-101, F-102, F-103; F-110 (a status line kept beside settings.json when the entry is gone) fixed in 0.1.21. Transfer: n/a, nothing to transfer. |
 
 ## Annex I Part II, vulnerability handling
 

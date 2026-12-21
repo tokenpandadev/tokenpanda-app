@@ -8,9 +8,11 @@ flowchart TD
   S3["3. Use on the web, in the Claude app or on another<br/>Mac shows only with the next Claude Code reply<br/>on this Mac; the stale note says so.<br/><i>friction</i>"]:::friction
   S4["4. Sessions on an API key, Bedrock or Vertex:<br/>'these sessions carry no plan limits'.<br/><i>works</i>"]:::works
   S5["5. No transcripts folder: 'No transcripts in<br/>~/.claude/projects' in the token section; a<br/>read error shows its own message.<br/><i>works</i>"]:::works
-  S6["6. The statusLine entry removed by hand: the app<br/>notices the settings.json change on the next<br/>tick and offers Install again.<br/><i>works</i>"]:::works
+  S6["6. A start reads only the transcript bytes added<br/>since the last run: the token figures come from<br/>transcripts.cache in the data folder (owner<br/>only) plus what is new, about 0.25 s instead of<br/>11 s of one core at 150,000 lines (0.1.21, spec<br/>25.79); a changed, cut or replaced file is read<br/>from its start.<br/><i>works</i>"]:::works
+  S7["7. The statusLine entry removed by hand: the app<br/>notices the settings.json change on the next<br/>tick and offers Install again.<br/><i>works</i>"]:::works
   S1 --> S2
   S2 --> S3
   S3 --> S4
   S4 --> S5
   S5 --> S6
+  S6 --> S7

@@ -57,11 +57,11 @@ Diagram: 03-read-the-panel.mmd
 
 Diagram: 04-nudges.mmd
 
-1. Permission is asked when the first nudge is due or Nudge is ticked, not at launch.
+1. Permission is asked when the first nudge is due or Nudge is ticked, not at launch, and at most once a launch: a banner that goes away unanswered leaves the question open and no note (0.1.21, spec 25.77).
 2. The weekly passes 80% while a session feeds: "Weekly at 80%" (the percentage when it fires) with the countdown and the landing time, once per weekly window.
 3. 15 minutes before the 5h reset: "5h window ends in 15 min" with the percentage, once per window.
 4. No 5h nudge from a window the plan no longer has.
-5. Notifications denied: "Notifications are off in System Settings" under Nudge, and under Reopen while it is on, in the accent, a link the keyboard and VoiceOver reach, said once.
+5. Notifications denied (the system says so, not a banner left unanswered): "Notifications are off in System Settings" under Nudge, and under Reopen while it is on, in the accent, a link the keyboard and VoiceOver reach, said once.
 6. The click opens System Settings, Notifications, at tokenpanda.
 7. Notifications turned on in System Settings count at once: the note goes at the next open of the popover, and the next nudge is posted, no restart.
 8. No nudge comes from stale figures: an hour without a session and the nudges wait.
@@ -102,7 +102,8 @@ Diagram: 07-stale-or-missing-feed.mmd
 3. Use on the web, in the Claude app or on another Mac shows only with the next Claude Code reply on this Mac; the stale note says so.
 4. Sessions on an API key, Bedrock or Vertex: "these sessions carry no plan limits".
 5. No transcripts folder: "No transcripts in ~/.claude/projects" in the token section; a read error shows its own message.
-6. The statusLine entry removed by hand: the app notices the settings.json change on the next tick and offers Install again.
+6. A start reads only the transcript bytes added since the last run: the token figures come from transcripts.cache in the data folder (owner only) plus what is new, about 0.25 s instead of 11 s of one core at 150,000 lines (0.1.21, spec 25.79); a changed, cut or replaced file is read from its start.
+7. The statusLine entry removed by hand: the app notices the settings.json change on the next tick and offers Install again.
 
 ## 08 The Mac tab
 
@@ -164,7 +165,7 @@ Diagram: 13-uninstall.mmd
 2. A settings.json Install created is deleted on Remove; when it is a link whose file Install created, the file goes and the link stays.
 3. Quit and move the app to the Bin.
 4. Moved to the Bin without Remove: the script deletes its folder's session files that stopped changing over a minute ago, so the leftover stays small.
-5. brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes. It writes settings.json to a temporary file beside it and renames it over, so a link stays a link and the mode stays, keeps the final line break and a byte order mark as they were, and when it cannot write, says the entry is still there and exits 1. From 0.1.20 the cask runs it with must_succeed: true, so brew stops with that error before the app and the data folder are removed, and a second zap finishes once the cause is gone (settings.json made readable and writable, or another writer done with it); the login item of the removed app can stay in macOS's list (flow-test-0.1.20-signed C3 to C5 and C7).
+5. brew uninstall --zap runs remove.sh, which puts the previous status line back, the same way through a link (readlink -f), before the data folder goes. It writes settings.json to a temporary file beside it and renames it over, so a link stays a link and the mode stays, keeps the final line break and a byte order mark as they were, and when it cannot write, says the entry is still there and exits 1. From 0.1.20 the cask runs it with must_succeed: true, so brew stops with that error before the app and the data folder are removed, and a second zap finishes once the cause is gone (settings.json made readable and writable, or another writer done with it); when settings.json no longer holds the entry, the status line saved at install is copied beside it as statusline-before-tokenpanda.json (owner only, never over a file already there) and the zap says where, so the trash step does not take it (0.1.21, spec 25.78); the login item of the removed app can stay in macOS's list (flow-test-0.1.20-signed C3 to C5 and C7).
 6. Delete Application Support and the preferences file by hand; nothing else was created.
 7. Settings, a settings.json that may still hold the entry but that the app cannot read (not valid JSON with the entry in it, a folder on the way closed, no read right): Remove stays offered, with no Install row for that folder, and the line under it says why before any click ("settings.json is not valid JSON; fix the file, then click Remove", "cannot open ~/.claude, on the way to settings.json; allow access, then click Remove"), with several settings folders the folder first. A refused Remove touches nothing and the line stands in for its error when the error met that folder, so the cause is said once; an error from another settings folder shows under it as well. With several folders Install names only the folders it can reach and puts the entry in each, going on past one that fails. A settings folder that links into a closed folder names that folder. The hook script, the saved entry and remove.sh stay. Once access is back or the file fixed, the line goes at the next feed tick or open. Copy a problem report says the same state ("the entry is there, settings.json is not valid JSON").
 
