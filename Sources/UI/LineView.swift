@@ -641,14 +641,18 @@ public final class LineView: NSView {
         }
     }
 
-    /// The pointer over the view now: in a shown window, where it is if still inside the visible part; offscreen (the
-    /// tests' views have no window) the last point it moved to. A closed panel gets no exit event, so the window decides.
+    /// The pointer over the view now: in a shown window, where it is if still inside the visible part; offscreen (a
+    /// view with no window) the last point it moved to. A closed panel gets no exit event, so the window decides.
     func livePointer() -> NSPoint? {
         guard let p = pointer else { return nil }
         guard let w = window else { return p }
-        let now = convert(w.mouseLocationOutsideOfEventStream, from: nil)
-        return w.isVisible && visibleRect.contains(now) ? now : nil
+        guard let at = windowPointer(w) else { return nil }
+        let now = convert(at, from: nil)
+        return visibleRect.contains(now) ? now : nil
     }
+    /// The pointer in a window's own coordinates while the window shows, nil while it is hidden; a test puts the
+    /// pointer where it needs it (CR3-2).
+    var windowPointer: (NSWindow) -> NSPoint? = { $0.isVisible ? $0.mouseLocationOutsideOfEventStream : nil }
 
     public override func mouseExited(with event: NSEvent) {
         pointer = nil; keyboardMovedLast = false
