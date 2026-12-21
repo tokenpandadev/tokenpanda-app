@@ -46,7 +46,22 @@ def strip(src):
             o.append(c);i+=1
     return ''.join(o),cl
 DEC=re.compile(r'\b(if|guard|for|while|repeat|case|catch)\b|&&|\|\||\?\?|\?(?=\s)')
-FN=re.compile(r'\b(func\s+[A-Za-z_][\w]*|(?<![.\w])init[?!]?|var\s+body\s*:\s*some\s+View|subscript)\s*[^{;]*?\{',re.S)
+FN=re.compile(r'\b(func\s+[A-Za-z_][\w]*|(?<![.\w])init[?!]?|var\s+body\s*:\s*some\s+View|subscript)')
+def body_open(s,at,kind):
+    # the brace that opens the body: the first one after the closing parenthesis of the parameter list, so a closure
+    # default argument in the signature (`= { _ in nil }`) is not taken for the body; -1 when there is no body
+    p=s.find('(',at); k=s.find('{',at); e=s.find(';',at)
+    if not kind.startswith('var') and p!=-1 and (k==-1 or p<k) and (e==-1 or p<e):
+        d=0;j=p
+        while j<len(s):
+            if s[j]=='(': d+=1
+            elif s[j]==')':
+                d-=1
+                if d==0: break
+            j+=1
+        at=j
+        k=s.find('{',at); e=s.find(';',at)
+    return -1 if k==-1 or (e!=-1 and e<k) else k
 res={'files':[],'funcs':[]}
 for part,dirs in [('src',['Sources']),('tests',['Tests'])]:
     for f in files(dirs):
@@ -56,8 +71,12 @@ for part,dirs in [('src',['Sources']),('tests',['Tests'])]:
         rel=os.path.relpath(f,root)
         res['files'].append(dict(part=part,file=rel,debug=src.lstrip().startswith('#if DEBUG'),lines=len(lines),code=code,comment=len(cl)))
         if part!='src': continue
+        pos=0
         for m in FN.finditer(s):
-            start=m.end()-1; d=0; j=start
+            if m.start()<pos: continue
+            start=body_open(s,m.end(),m.group(1))
+            if start<0: continue
+            pos=start+1; d=0; j=start
             while j<len(s):
                 if s[j]=='{': d+=1
                 elif s[j]=='}':
