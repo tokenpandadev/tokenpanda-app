@@ -232,36 +232,38 @@ public struct Hook: Sendable {
         if !settingsReachable() { throw HookError.cannotReadSettings(Self.unreadable(settingsURL)) }
         if settingsIsFile() {
             guard let text = readSettingsText() else { throw HookError.cannotReadSettings(Self.unreadable(settingsURL)) }
-            var settings = text.settings
-            let current = settings["statusLine"] as? [String: Any]
+            let current = text.settings["statusLine"] as? [String: Any]
             if let cmd = current?["command"] as? String, isOurs(cmd) {
-                let created = (readBackupFile()?["createdSettings"] as? Bool) ?? false
-                if let backup = readBackup() {
-                    if let before = backup { settings["statusLine"] = before } else { settings.removeValue(forKey: "statusLine") }
-                } else if let previousCommand, var sl = current {
-                    sl["command"] = previousCommand
-                    if let r = previousRefresh, r.isFinite {
-                        if let whole = Int(exactly: r) { sl["refreshInterval"] = whole } else { sl["refreshInterval"] = r }
-                    }
-                    settings["statusLine"] = sl
-                } else {
-                    settings.removeValue(forKey: "statusLine")
-                }
-                if created, settings.isEmpty {
-                    // Install made this file and nothing else was added since: it goes, instead of an empty {} left behind.
-                    // Through a link (a dotfiles folder whose file did not exist yet) the file Install wrote goes and the
-                    // link stays as the user had it; deleting the link left the entry in the file it pointed at (to 0.1.13).
-                    let target = (try? SettingsFile.resolve(settingsURL)) ?? settingsURL
-                    try unchangedSinceRead(text.data)
-                    do { try fm.removeItem(at: target) } catch { throw HookError.cannotWriteSettings(error.localizedDescription, cause: error) }
-                } else {
-                    try writeSettings(settings, original: text.data)
-                }
+                try putBack(text, current: current, previousCommand: previousCommand, previousRefresh: previousRefresh)
             } else { try keepSaved() }   // not ours: the saved status line is kept beside the file, as the zap does
         } else { try keepSaved() }       // no file (or a folder by that name): the same
         if removeSessions { try? fm.removeItem(at: sessionsDir) }
         try? fm.removeItem(at: hookPath)
         try? fm.removeItem(at: backupPath)
+    }
+
+    /// The entry is ours: the status line from before goes back (or the key goes), and a file Install made that is
+    /// empty again is deleted.
+    func putBack(_ text: (data: Data, settings: [String: Any]), current: [String: Any]?, previousCommand: String?,
+                 previousRefresh: Double?) throws {
+        let fm = FileManager.default
+        var settings = text.settings
+        let created = (readBackupFile()?["createdSettings"] as? Bool) ?? false
+        if let before = restored(current: current, previousCommand: previousCommand, previousRefresh: previousRefresh) {
+            settings["statusLine"] = before
+        } else {
+            settings.removeValue(forKey: "statusLine")
+        }
+        if created, settings.isEmpty {
+            // Install made this file and nothing else was added since: it goes, instead of an empty {} left behind.
+            // Through a link (a dotfiles folder whose file did not exist yet) the file Install wrote goes and the
+            // link stays as the user had it; deleting the link left the entry in the file it pointed at (to 0.1.13).
+            let target = (try? SettingsFile.resolve(settingsURL)) ?? settingsURL
+            try unchangedSinceRead(text.data)
+            do { try fm.removeItem(at: target) } catch { throw HookError.cannotWriteSettings(error.localizedDescription, cause: error) }
+        } else {
+            try writeSettings(settings, original: text.data)
+        }
     }
 
     /// settings.json must still hold the bytes it was read with (nil: it did not exist), checked just before the write or

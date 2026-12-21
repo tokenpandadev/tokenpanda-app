@@ -16,6 +16,17 @@ public struct KeepSavedError: LocalizedError, CustomStringConvertible {
 }
 
 extension Hook {
+    /// The statusLine to put back: the saved one (nil when there was none), else the fallback command and refresh.
+    func restored(current: [String: Any]?, previousCommand: String?, previousRefresh: Double?) -> [String: Any]? {
+        if let backup = readBackup() { return backup }
+        guard let previousCommand, var sl = current else { return nil }
+        sl["command"] = previousCommand
+        if let r = previousRefresh, r.isFinite {
+            if let whole = Int(exactly: r) { sl["refreshInterval"] = whole } else { sl["refreshInterval"] = r }
+        }
+        return sl
+    }
+
     /// The copy's name beside settings.json, the same remove.sh writes.
     static let keptName = "statusline-before-tokenpanda"
 
@@ -68,6 +79,12 @@ extension Hook {
         var ok = false
         defer { close(fd); if !ok { unlink(url.path) } }
         guard fchmod(fd, 0o600) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        try writeAll(fd, data)
+        ok = true
+    }
+
+    /// Every byte to the descriptor, through short writes and interrupts.
+    static func writeAll(_ fd: Int32, _ data: Data) throws {
         try data.withUnsafeBytes { buf in
             guard let base = buf.baseAddress else { return }
             var done = 0
@@ -77,6 +94,5 @@ extension Hook {
                 done += n
             }
         }
-        ok = true
     }
 }
