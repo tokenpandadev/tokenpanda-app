@@ -46,7 +46,7 @@ def strip(src):
             o.append(c);i+=1
     return ''.join(o),cl
 DEC=re.compile(r'\b(if|guard|for|while|repeat|case|catch)\b|&&|\|\||\?\?|\?(?=\s)')
-FN=re.compile(r'\b(func\s+[A-Za-z_][\w]*|(?<![.\w])init[?!]?|var\s+body\s*:\s*some\s+View|subscript)')
+FN=re.compile(r'\b(func\s+[A-Za-z_][\w]*|(?<![.\w])init[?!]?(?!\w)|var\s+body\s*:\s*some\s+View|subscript\b)')
 def body_open(s,at,kind):
     # the brace that opens the body: the first one after the closing parenthesis of the parameter list, so a closure
     # default argument in the signature (`= { _ in nil }`) is not taken for the body; -1 when there is no body
@@ -61,7 +61,15 @@ def body_open(s,at,kind):
             j+=1
         at=j
         k=s.find('{',at); e=s.find(';',at)
-    return -1 if k==-1 or (e!=-1 and e<k) else k
+    if k==-1 or (e!=-1 and e<k): return -1
+    # a declaration with no body (a protocol requirement) ends at its line end: the next brace is then another
+    # declaration's, so a brace counts only when no line break ends the declaration before it
+    j=at
+    while True:
+        nl=s.find('\n',j,k)
+        if nl==-1: return k
+        if not re.search(r'(->|\bwhere|,|\()\s*$',s[j:nl]) and not re.match(r'\s*(->|throws\b|rethrows\b|async\b|where\b)',s[nl+1:k+1]): return -1
+        j=nl+1
 res={'files':[],'funcs':[]}
 for part,dirs in [('src',['Sources']),('tests',['Tests'])]:
     for f in files(dirs):

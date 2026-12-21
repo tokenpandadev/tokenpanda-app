@@ -33,7 +33,27 @@ def test_a_function_without_a_body_is_skipped():
     assert "func need" not in _funcs("protocol P {\n    func need(x: Int) -> Int\n}\n")
 
 
+def test_a_brace_after_a_requirement_is_not_its_body():
+    f = _funcs("protocol P {\n    func need(x: Int) -> Int\n    func more()\n}\n"
+               "extension S: P {}\nstruct S {\n    func real() {\n" + BODY + "    }\n}\n")
+    assert "func need" not in f and "func more" not in f
+    assert f["func real"]["len"] == 6 and f["func real"]["cc"] == 4
+
+
+def test_a_local_named_initial_is_not_an_init():
+    f = _funcs("struct S {\n    func a() {\n        let initial = 3\n    }\n    func b() {\n" + BODY + "    }\n}\n")
+    assert "init" not in f and f["func b"]["cc"] == 4
+
+
+def test_a_return_type_on_the_next_line_still_finds_the_body():
+    f = _funcs("struct S {\n    func a(x: Int)\n        -> Int? {\n" + BODY + "    }\n}\n")
+    assert f["func a"]["len"] == 7
+
+
 if __name__ == "__main__":
     test_a_closure_default_argument_does_not_hide_the_body()
     test_a_function_without_a_body_is_skipped()
+    test_a_brace_after_a_requirement_is_not_its_body()
+    test_a_local_named_initial_is_not_an_init()
+    test_a_return_type_on_the_next_line_still_finds_the_body()
     print("ok")
