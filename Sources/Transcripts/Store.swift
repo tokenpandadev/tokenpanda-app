@@ -139,13 +139,7 @@ public actor TranscriptStore {
         var error: String? = nil   // this pass only: a later pass without an error clears it
         var cause: (any Error)? = nil
         for f in found {
-            var st = files[f.id] ?? FileState(url: f.url)
-            // truncated or rewritten, or the id now names a file at another path: start over
-            if f.size < st.offset || st.url != f.url { st = FileState(url: f.url); version += 1 }
-            if f.size > st.offset {
-                do { try read(f, into: &st, chunk: chunk, maxLine: maxLine) } catch let e { error = e.localizedDescription; cause = e }
-            }
-            files[f.id] = st
+            if let e = update(f, chunk: chunk, maxLine: maxLine) { error = e.localizedDescription; cause = e }
         }
         lastError = error
         fileCount = found.count
@@ -154,6 +148,18 @@ public actor TranscriptStore {
         lastReportedVersion = version
         let all = unchanged ? [] : counted()
         return Result(records: all, fileCount: found.count, rootsExist: rootsExist, error: error, cause: cause, version: version, sequence: sequence)
+    }
+
+    /// One file of a pass: started over when it was cut or another path now names it, then read from its offset.
+    /// Returns the error of a read that failed.
+    func update(_ f: TranscriptFile, chunk: Int, maxLine: Int) -> (any Error)? {
+        var st = files[f.id] ?? FileState(url: f.url)
+        // truncated or rewritten, or the id now names a file at another path: start over
+        if f.size < st.offset || st.url != f.url { st = FileState(url: f.url); version += 1 }
+        defer { files[f.id] = st }
+        guard f.size > st.offset else { return nil }
+        do { try read(f, into: &st, chunk: chunk, maxLine: maxLine) } catch { return error }
+        return nil
     }
 
     /// Every record kept, each message id once: the files of the first root first (the usual places come first), then by
@@ -188,13 +194,7 @@ public actor TranscriptStore {
             if n < 0 { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [NSLocalizedDescriptionKey: String(cString: strerror(errno))]) }
             if n == 0 { break }
             buffer.append(contentsOf: piece[0..<n])
-            if st.skipping {
-                // the rest of a line past the limit: drop it up to its newline
-                guard let nl = buffer.firstIndex(of: 0x0A) else { pass(buffer.count, of: buffer, &st); buffer.removeAll(keepingCapacity: true); continue }
-                pass(nl + 1, of: buffer, &st)
-                buffer.removeFirst(nl + 1)
-                st.skipping = false
-            }
+            if st.skipping, !skipRest(&buffer, &st) { continue }
             var start = 0
             buffer.withUnsafeBufferPointer { ptr in
                 guard let base = ptr.baseAddress else { return }
@@ -214,6 +214,20 @@ public actor TranscriptStore {
             }
         }
         // whatever is left has no newline yet; the offset stays before it and the line is read whole next time
+    }
+
+    /// The rest of a line past the limit: dropped up to its newline. False when the buffer held no newline, all of it
+    /// dropped, and the next piece is to be read.
+    func skipRest(_ buffer: inout [UInt8], _ st: inout FileState) -> Bool {
+        guard let nl = buffer.firstIndex(of: 0x0A) else {
+            pass(buffer.count, of: buffer, &st)
+            buffer.removeAll(keepingCapacity: true)
+            return false
+        }
+        pass(nl + 1, of: buffer, &st)
+        buffer.removeFirst(nl + 1)
+        st.skipping = false
+        return true
     }
 
     /// The offset moves past the first n bytes of the buffer, and they go into the file's hash: the offset and the

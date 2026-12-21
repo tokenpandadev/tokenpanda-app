@@ -96,18 +96,20 @@ enum CacheFormat {
         guard let rn = r.count() else { return nil }
         var ids: [String] = [], records: [UsageRecord] = []
         for _ in 0..<rn {
-            guard let id = r.string(), let t = r.u64(), let m = r.u32(), let p = r.u32(), let s = r.u32(), let agent = r.u8(),
+            guard let id = r.string(), let t = r.u64(), let m = r.u32(), let p = r.u32(), let s = r.u32(),
+                  let agent = r.u8(),
                   Int(m) < names.count, Int(p) < names.count, Int(s) < names.count,
                   let i = r.int(), let o = r.int(), let cr = r.int(), let cw = r.int(),
                   let f5 = r.u8(), let v5 = r.int(), let f1 = r.u8(), let v1 = r.int() else { return nil }
             let usage = Usage(input: i, output: o, cacheRead: cr, cacheWrite: cw, cacheWrite5m: f5 == 1 ? v5 : nil,
                               cacheWrite1h: f1 == 1 ? v1 : nil)
             ids.append(id)
-            records.append(UsageRecord(timestamp: Date(timeIntervalSinceReferenceDate: Double(bitPattern: t)), model: names[Int(m)],
-                                       project: names[Int(p)], session: names[Int(s)], isAgent: agent == 1, usage: usage))
+            let at = Date(timeIntervalSinceReferenceDate: Double(bitPattern: t))
+            records.append(UsageRecord(timestamp: at, model: names[Int(m)], project: names[Int(p)],
+                                       session: names[Int(s)], isAgent: agent == 1, usage: usage))
         }
-        return Entry(path: path, device: device, inode: inode, offset: offset, skipping: skip == 1, digest: digest, ids: ids,
-                     records: records)
+        return Entry(path: path, device: device, inode: inode, offset: offset, skipping: skip == 1, digest: digest,
+                     ids: ids, records: records)
     }
 
     struct Writer {
@@ -171,7 +173,8 @@ extension TranscriptStore {
                   e.ids.count == e.records.count, let hasher = Self.prefixHash(f.url, upTo: e.offset),
                   Array(hasher.finalize()) == e.digest else { continue }
             files[f.id] = FileState(url: f.url, offset: e.offset, ids: Set(e.ids), records: e.records,
-                                    recordIds: e.ids.map(\.hashValue), messageIds: e.ids, skipping: e.skipping, hasher: hasher)
+                                    recordIds: e.ids.map(\.hashValue), messageIds: e.ids, skipping: e.skipping,
+                                    hasher: hasher)
             version += 1
             cacheSeeded += 1
         }
@@ -190,8 +193,9 @@ extension TranscriptStore {
     func cacheData() -> Data {
         let entries = files.compactMap { id, st -> CacheFormat.Entry? in
             guard let url = st.url else { return nil }
-            return CacheFormat.Entry(path: url.path, device: id.device, inode: id.inode, offset: st.offset, skipping: st.skipping,
-                                     digest: Array(st.hasher.finalize()), ids: st.messageIds, records: st.records)
+            return CacheFormat.Entry(path: url.path, device: id.device, inode: id.inode, offset: st.offset,
+                                     skipping: st.skipping, digest: Array(st.hasher.finalize()), ids: st.messageIds,
+                                     records: st.records)
         }.sorted { $0.path < $1.path }
         return CacheFormat.encode(entries)
     }
@@ -202,11 +206,13 @@ extension TranscriptStore {
         guard fd >= 0 else { return nil }
         defer { close(fd) }
         var st = stat()
-        guard fstat(fd, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG, st.st_size <= TranscriptCache.maxSize else { return nil }
+        guard fstat(fd, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG, st.st_size <= TranscriptCache.maxSize else {
+            return nil
+        }
         var out = Data(count: Int(st.st_size))
         var got = 0
         let ok = out.withUnsafeMutableBytes { buf -> Bool in
-            guard let base = buf.baseAddress else { return buf.count == 0 }
+            guard let base = buf.baseAddress else { return buf.isEmpty }
             while got < buf.count {
                 let n = Darwin.read(fd, base + got, buf.count - got)
                 if n < 0, errno == EINTR { continue }

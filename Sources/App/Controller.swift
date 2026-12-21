@@ -98,6 +98,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     let queue = DispatchQueue(label: "dev.tokenpanda.timers", qos: .utility)
     var transcriptGate = PassGate()             // one transcript pass at a time; one asked for meanwhile runs after it
     var transcriptOrder = RefreshOrder()        // an older pass's summary never replaces a newer one
+    var timeZoneObserver: (any NSObjectProtocol)?   // the time zone change, kept for the life of the app
 
     init(places: AppPlaces = .today, seams: AppSeams = AppSeams()) {
         self.places = places; self.seams = seams
@@ -109,9 +110,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         // the transcripts of every settings folder found, besides the usual places
         let usual = TranscriptLocator.roots(home: places.home, environment: places.environment)
         transcriptRoots = ConfigFolders.transcriptRoots(usual: usual, folders: found.transcripts)
-        store = TranscriptStore(roots: transcriptRoots, cache: TranscriptCache(url: places.transcriptCacheFile) { url, data in
+        let cache = TranscriptCache(url: places.transcriptCacheFile) { url, data in
             try OwnerOnly.write(to: url, data)   // 0600 in the 0700 data folder
-        })
+        }
+        store = TranscriptStore(roots: transcriptRoots, cache: cache)
         super.init()
         _ = folderClock.due(now: Date())   // the look just made counts: the next one a minute on
     }
@@ -179,7 +181,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     /// The process keeps the time zone it started with until told: a change in System Settings (or travel) resets it,
     /// so reset times and the clock are drawn in the new zone at once (a test drives it, CR-2).
     func observeTimeZone() {
-        NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { [weak self] _ in
+        let center = NotificationCenter.default, name = Notification.Name.NSSystemTimeZoneDidChange
+        timeZoneObserver = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
             NSTimeZone.resetSystemTimeZone()
             MainActor.assumeIsolated { self?.render() }
         }
@@ -420,7 +423,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                   listPrice: Settings.bool(Settings.listPriceEquivalent), nudgeNote: notifier.noteForSettings, hookError: hookError,
                   keepAwake: Settings.bool(Settings.keepAwake),
                   keepAwakeWhileOpen: Settings.bool(Settings.keepAwakeWhileOpen), awake: awake, login: login, loginError: loginError,
-                  restoreSessions: Settings.bool(Settings.restoreSessions), warn: warning, tab: tab, section: section, now: seams.now(), timeZone: zone, calendar: seams.calendar(zone),
+                  restoreSessions: Settings.bool(Settings.restoreSessions), warn: warning, tab: tab, section: section,
+                  now: seams.now(), timeZone: zone, calendar: seams.calendar(zone),
                   version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
         i.sessionNames = sessionNames
         i.removeScriptError = removeScriptError

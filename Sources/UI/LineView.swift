@@ -49,9 +49,9 @@ final class PanelElement: NSAccessibilityElement {
         return MainActor.assumeIsolated { v.press(c) }
     }
 
-    /// Only while the ring shows: a focus kept hidden (after a click or a reopen) is no focus VoiceOver is told of, so
-    /// the first arrow, which shows the ring, is a change it follows (A21-1; it answered true while hidden, and VoiceOver
-    /// passed over the post for an element already focused).
+    /// Only while the ring shows: a focus kept hidden (after a click or a reopen) is no focus VoiceOver is told of,
+    /// so the first arrow, which shows the ring, is a change it follows (A21-1; it answered true while hidden, and
+    /// VoiceOver passed over the post for an element already focused).
     override func isAccessibilityFocused() -> Bool {
         guard let v = view, let c = control else { return false }
         return MainActor.assumeIsolated { v.focus == c && v.focusVisible && v.window?.firstResponder === v }

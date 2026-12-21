@@ -930,10 +930,10 @@ public struct HookSet: Sendable {
             keepsaved "$2" "$4"
           fi
         }
-        # $1 no longer holds tokenpanda's entry (gone, another command, or a file broken without it), so the entry saved
-        # at install in $2 is not put back, and the zap would trash it with the data folder: a copy goes beside $1, owner
-        # only, a file already there is never written over, and the run says where (audit F-110). Nothing when the
-        # saved file holds no status line; when the copy cannot be made the data folder stays and the zap stops.
+        # $1 no longer holds tokenpanda's entry (gone, another command, or a file broken without it), so the entry
+        # saved at install in $2 is not put back, and the zap would trash it with the data folder: a copy goes beside
+        # $1, owner only, a file already there is never written over, and the run says where (audit F-110). Nothing
+        # when the saved file holds no status line; when the copy cannot be made the data folder stays, the zap stops.
         keepsaved() {
           [ -f "$2" ] || return 0
           savedof "$2" >/dev/null; r=$?
@@ -948,12 +948,14 @@ public struct HookSet: Sendable {
           fi
           if (set -C; umask 077; : > "$K") 2>/dev/null; then
             if /bin/cat "$2" >> "$K" 2>/dev/null; then
-              echo "tokenpanda: the status line you had before Install is kept in $K; put its statusLine back into $1 to use it again"
+              echo "tokenpanda: the status line you had before Install is kept in $K;" \
+                "put its statusLine back into $1 to use it again"
               return 0
             fi
             /bin/rm -f "$K" 2>/dev/null
           fi
-          echo "tokenpanda: could not keep the status line you had before Install beside $1, it stays in $2; make $D writable and run the zap again" >&2
+          echo "tokenpanda: could not keep the status line you had before Install beside $1, it stays in $2;" \
+            "make $D writable and run the zap again" >&2
           FAIL=1
         }
         """
@@ -1013,9 +1015,8 @@ public struct HookSet: Sendable {
         }
         """
 
-    public static func removeScript(_ hooks: [Hook]) -> String {
-        func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
-        var out = """
+    /// remove.sh's start: what it does, the edit, the readers and the clean up (apart so removeScript stays short).
+    static let removeHead = """
         #!/bin/sh
         # tokenpanda's Remove without the app, written by the app at Install and Remove. brew uninstall --zap runs it
         # before it trashes this folder. For each settings.json: only while its statusLine still runs tokenpanda's script,
@@ -1034,6 +1035,10 @@ public struct HookSet: Sendable {
         cleanup() { [ -z "$RD" ] || /bin/rm -f "$RD" 2>/dev/null; [ -z "$NW" ] || /bin/rm -f "$NW" 2>/dev/null; RD=""; NW=""; }
         trap cleanup EXIT
         trap 'cleanup; exit 1' INT TERM HUP
+        """
+
+    /// The start of remove.sh's restore(): the checks before an edit and the copy it checks against.
+    static let removeRestore = """
         restore() {
           S="$1"; OURS="$2"; B="$3"
           if [ ! -f "$S" ]; then
@@ -1076,6 +1081,10 @@ public struct HookSet: Sendable {
             FAIL=1; return 0
           fi
           same() { /usr/bin/cmp -s "$RD" "$T"; }
+        """
+
+    /// The middle of remove.sh's restore(): the edit to a string, then one new file renamed over the old.
+    static let removeWrite = """
           # after-read
           # the JavaScript edit, or else plutil's, both only to a string: the file itself is written once, below
           if OUT=$(/usr/bin/osascript -l JavaScript -e "$EDIT" "$T" "$J" 2>/dev/null) && [ -n "$OUT" ]; then
@@ -1124,9 +1133,11 @@ public struct HookSet: Sendable {
               if [ -z "$ok" ]; then /bin/rm -f "$N" 2>/dev/null; NW=""; fi
             fi
           fi
-        \(removeVerdict)
-
         """
+
+    public static func removeScript(_ hooks: [Hook]) -> String {
+        func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+        var out = removeHead + "\n" + removeRestore + "\n" + removeWrite + "\n" + removeVerdict + "\n"
         for h in hooks { out += "restore \(q(h.settingsURL.path)) \(q(h.hookCommand)) \(q(h.backupPath.path))\n" }
         return out + "exit $FAIL\n"
     }
