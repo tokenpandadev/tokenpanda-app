@@ -89,4 +89,48 @@ struct RemoveKeepsSavedTests {
         #expect(!FileManager.default.fileExists(atPath: h.claude.path))
         #expect(!FileManager.default.fileExists(atPath: h.set.hooks[0].backupPath.path))
     }
+
+    /// R9b-1: a second Remove in the same run, with its numbered name already taken by a different copy, takes the
+    /// next free name instead of failing.
+    @Test func aSecondRemoveInOneRunTakesTheNextFreeName() throws {
+        let h = try saved.installed()
+        let other = Data(#"{"statusLine":{"type":"command","command":"echo older"}}"#.utf8)
+        try other.write(to: saved.kept(h.claude))
+        try Data(#"{"statusLine":{"type":"command","command":"echo other"}}"#.utf8).write(to: settings(h))
+        try remove(h)
+        _ = try h.set.install()
+        try Data(#"{"statusLine":{"type":"command","command":"echo third"}}"#.utf8).write(to: settings(h))
+        try remove(h)
+        let pid = getpid()
+        let want = ["statusline-before-tokenpanda-\(pid)-2.json", "statusline-before-tokenpanda-\(pid).json",
+                    "statusline-before-tokenpanda.json"]
+        #expect(try copies(h) == want)
+        let second = h.claude.appendingPathComponent("statusline-before-tokenpanda-\(pid)-2.json")
+        #expect(String(decoding: try Data(contentsOf: second), as: UTF8.self).contains("echo other"))
+        #expect(!FileManager.default.fileExists(atPath: h.set.hooks[0].backupPath.path))
+    }
+
+    /// R9b-2: Install over another command writes that command into the saved file; the status line saved by the
+    /// first Install is kept beside settings.json first, never written over. The same command again keeps no copy.
+    @Test func installOverAnotherCommandKeepsTheStatusLineSavedBefore() throws {
+        let h = try saved.installed()
+        try Data(#"{"statusLine":{"type":"command","command":"echo other"}}"#.utf8).write(to: settings(h))
+        _ = try h.set.install()
+        #expect(String(decoding: try Data(contentsOf: saved.kept(h.claude)), as: UTF8.self).contains("echo mine"))
+        let backup = String(decoding: try Data(contentsOf: h.set.hooks[0].backupPath), as: UTF8.self)
+        #expect(backup.contains("echo other"))
+        let g = try saved.installed()
+        try Data(RemoveScriptSavedTests.mine.utf8).write(to: settings(g))
+        _ = try g.set.install()
+        #expect(try copies(g).isEmpty)
+    }
+
+    /// R9b-5: a copy that fails after it was made is taken back, so no part of it is left.
+    @Test func aCopyThatFailsAfterItWasMadeIsTakenBack() throws {
+        let h = try saved.installed()
+        let url = h.claude.appendingPathComponent("statusline-before-tokenpanda.json")
+        struct Refused: Error {}
+        #expect(throws: Refused.self) { try Hook.createNew(url, Data("{}".utf8), write: { _, _ in throw Refused() }) }
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
 }

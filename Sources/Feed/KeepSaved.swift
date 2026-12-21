@@ -5,12 +5,14 @@
 // cannot be put back, and deleting it with the data folder's backup would lose the user's own status line.
 import Foundation
 
-/// The saved status line could not be copied beside settings.json; Remove stops and the saved file stays.
+/// The saved status line could not be copied beside settings.json; Remove (or Install) stops and the saved file stays.
 public struct KeepSavedError: LocalizedError, CustomStringConvertible {
     public let settings: String, saved: String, cause: any Error
+    /// The button to click again: "Remove", or "Install" when Install would write over the saved file (R9b-2).
+    public var button = "Remove"
     public var description: String {
         "could not keep the status line you had before Install beside \(settings), it stays in \(saved); "
-            + "make its folder writable and click Remove again"
+            + "make its folder writable and click \(button) again"
     }
     public var errorDescription: String? { description }
 }
@@ -46,15 +48,38 @@ extension Hook {
         guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
             return nil
         }
-        var target = folder.appendingPathComponent(Self.keptName + ".json")
-        if Self.exists(target) {
-            if let equal = Self.equalCopy(of: saved, in: folder, first: target) { return equal }
-            target = folder.appendingPathComponent("\(Self.keptName)-\(getpid()).json")
-        }
-        do { try Self.createNew(target, saved) } catch {
+        let plain = folder.appendingPathComponent(Self.keptName + ".json")
+        if Self.exists(plain), let equal = Self.equalCopy(of: saved, in: folder, first: plain) { return equal }
+        do { return try Self.createFree(Self.exists(plain) ? Self.numbered(in: folder) : [plain], saved) } catch {
             throw KeepSavedError(settings: settingsURL.path, saved: backupPath.path, cause: error)
         }
-        return target
+    }
+
+    /// The numbered names in turn: -<pid>.json, then -<pid>-2.json and on, so a second copy in the same run (the same
+    /// process id) takes the next free one (R9b-1).
+    static func numbered(in folder: URL) -> [URL] {
+        (1...100).map { folder.appendingPathComponent("\(keptName)-\(getpid())" + ($0 == 1 ? "" : "-\($0)") + ".json") }
+    }
+
+    /// The first of the names that can be made new; a name already taken goes on to the next, any other error stops.
+    static func createFree(_ names: [URL], _ data: Data) throws -> URL {
+        for (i, url) in names.enumerated() {
+            do {
+                try createNew(url, data)
+                return url
+            } catch let e as POSIXError where e.code == .EEXIST && i < names.count - 1 { continue }
+        }
+        throw POSIXError(.EEXIST)
+    }
+
+    /// Before Install writes the entry it finds over the saved file: a different status line saved there is kept
+    /// beside settings.json first, so a second Install never loses the one from before the first (R9b-2).
+    func keepSavedBeforeInstall(existing: [String: Any]?, alreadyOurs: Bool) throws {
+        guard !alreadyOurs, FileManager.default.fileExists(atPath: backupPath.path) else { return }
+        if case .some(let before) = readBackup(), NSDictionary(dictionary: before ?? [:]).isEqual(to: existing ?? [:]) {
+            return
+        }
+        do { try keepSaved() } catch var e as KeepSavedError { e.button = "Install"; throw e }
     }
 
     /// Anything at the path, a link to nothing included.
@@ -73,13 +98,13 @@ extension Hook {
     }
 
     /// A new file, 0600, never over one already there or through a link; a part written is taken back on failure.
-    static func createNew(_ url: URL, _ data: Data) throws {
+    static func createNew(_ url: URL, _ data: Data, write: (Int32, Data) throws -> Void = writeAll) throws {
         let fd = open(url.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
         guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         var ok = false
         defer { close(fd); if !ok { unlink(url.path) } }
         guard fchmod(fd, 0o600) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        try writeAll(fd, data)
+        try write(fd, data)
         ok = true
     }
 

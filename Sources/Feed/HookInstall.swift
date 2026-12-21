@@ -25,6 +25,7 @@ extension Hook {
         let script = HookScript.render(sessionsDir: sessionsDir.path, previousCommand: previous)
         // checked before anything is written too, so a change made by now leaves the script and the backup untouched
         try unchangedSinceRead(found.original)
+        try keepSavedBeforeInstall(existing: existing, alreadyOurs: alreadyOurs)
         do {
             let backup: [String: Any]?? = alreadyOurs ? nil : .some(existing)
             try writeScriptAndBackup(script, backup: backup, createdSettings: found.created)
