@@ -120,6 +120,37 @@ struct RemoveScriptSavedTests {
         #expect(!FileManager.default.fileExists(atPath: h.script.path))
     }
 
+    /// F-133: a settings folder whose name ends in a line break is that folder, not the one without it: the zap takes
+    /// the entry out there, and keeps the saved status line there when the entry is gone or the file is gone. A folder
+    /// of the shorter name is there too and must stay untouched.
+    @Test(arguments: ["ours", "other", "gone"])
+    func aFolderNameEndingInALineBreakIsThatFolder(_ state: String) throws {
+        let base = TestTemp.root.appendingPathComponent("saved-nl-\(UUID().uuidString)", isDirectory: true)
+        let home = base.appendingPathComponent("home"), data = base.appendingPathComponent("data")
+        let folder = home.appendingPathComponent(".claude-work\n")
+        let shorter = home.appendingPathComponent(".claude-work")
+        for f in [folder, shorter, data] {
+            try FileManager.default.createDirectory(at: f, withIntermediateDirectories: true)
+        }
+        let file = folder.appendingPathComponent("settings.json")
+        try Data(Self.mine.utf8).write(to: file)
+        let set = HookSet(folders: [folder], dataDir: data, home: home)
+        _ = try set.install()
+        #expect(set.writeRemoveScript() == nil)
+        let script = try #require(set.removeScriptPath)
+        if state == "other" { try Data(#"{"theme":"dark"}"#.utf8).write(to: file) }
+        if state == "gone" { try FileManager.default.removeItem(at: file) }
+        let r = try RemoveScriptKeepTests().runZap(script, tmp: home.appendingPathComponent("tmp"))
+        #expect(r.status == 0, "\(r.out)")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: shorter.path).isEmpty)
+        if state == "ours" {
+            #expect(try String(contentsOf: file, encoding: .utf8).contains("echo mine"))
+        } else {
+            let copy = kept(folder)
+            #expect(String(decoding: try Data(contentsOf: copy), as: UTF8.self).contains("echo mine"))
+        }
+    }
+
     @Test func aCopyAlreadyThereIsNeverWrittenOver() throws {
         let h = try installed()
         let other = Data("{\"statusLine\":{\"type\":\"command\",\"command\":\"echo older\"}}".utf8)

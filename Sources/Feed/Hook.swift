@@ -125,15 +125,6 @@ public struct Hook: Sendable {
 
     func isOurs(_ command: String) -> Bool { command == hookCommand || command == hookPath.path }
 
-    /// The folder counts for Remove and for remove.sh: the entry is ours or may be, or the hook script or the status
-    /// line saved at install is still there. A launch after the user changed settings.json keeps the folder in
-    /// remove.sh while the saved status line is there, so the zap still keeps its copy (code review R9-1).
-    public var counts: Bool {
-        let st = status(), fm = FileManager.default
-        return st.installed || st.scriptMissing || mayBeOurs
-            || fm.fileExists(atPath: hookPath.path) || fm.fileExists(atPath: backupPath.path)
-    }
-
     /// Why settings.json could not be read as settings.
     static func unreadable(_ url: URL) -> String {
         // the cause the system gives when the path cannot be looked at, as a folder on the way closed to search
@@ -902,15 +893,17 @@ public struct HookSet: Sendable {
         # no command read from $2: nothing to do, unless the file cannot be read (closed, or JSON that neither plutil nor
         # JSON.parse takes) while it may hold the entry $3, as is or with its slashes escaped; then the zap stops (recheck
         # 01.12.2026)
-        # the folder the file at the end of a chain of links lies in (the file's own folder when it is no link); 1 for a loop
+        # a path's folder into UP, from its text: $(dirname) drops a line break that ends a folder's name (F-133)
+        parent() { case "$1" in */*) UP="${1%/*}"; [ -n "$UP" ] || UP=/ ;; *) UP=. ;; esac; }
+        # the folder of the file at the end of a chain of links (its own when no link) into LD, 1 for a loop;
+        # readlink -n and the x keep a line break that ends a link's target
         linkdir() {
-          D=$(/usr/bin/dirname "$1"); F="$1"; n=0
-          while L=$(/usr/bin/readlink "$F" 2>/dev/null); do
-            n=$((n + 1)); [ "$n" -le 32 ] || return 1
-            case "$L" in /*) F="$L" ;; *) F="$D/$L" ;; esac
-            D=$(/usr/bin/dirname "$F")
+          parent "$1"; LD="$UP"; LF="$1"; LN=0
+          while LL=$(/usr/bin/readlink -n "$LF" 2>/dev/null && printf x); do
+            LL="${LL%x}"; LN=$((LN + 1)); [ "$LN" -le 32 ] || return 1
+            case "$LL" in /*) LF="$LL" ;; *) LF="$LD/$LL" ;; esac
+            parent "$LF"; LD="$UP"
           done
-          printf '%s' "$D"
         }
         # the file is gone, or there: 1 when the system cannot say (a loop on the way, a folder closed to search, also in
         # the links of the folders above it), as Remove reads stat's error; only the end of the message is matched, as
@@ -939,7 +932,7 @@ public struct HookSet: Sendable {
           [ -f "$2" ] || return 0
           savedof "$2" >/dev/null; r=$?
           [ "$r" = 1 ] && return 0
-          D=$(/usr/bin/dirname "$1"); K="$D/\(Hook.keptName).json"
+          parent "$1"; D="$UP"; K="$D/\(Hook.keptName).json"
           if [ -e "$K" ] || [ -L "$K" ]; then
             # an equal copy there, also one an earlier run made under another name, is named and no other made (R9-4)
             for X in "$K" "$D"/\(Hook.keptName)-*.json; do
@@ -995,11 +988,13 @@ public struct HookSet: Sendable {
             FAIL=1
             return 0
           fi
-          if [ -z "$ok" ] && [ ! -w "$(/usr/bin/dirname "$T")" ]; then
+          parent "$T"
+          if [ -z "$ok" ] && [ ! -w "$UP" ]; then
             # the edit always goes through a new file renamed over the old one, never a write over the file in place,
             # so a stop or a full disk can never leave it cut short; a folder closed to writing takes no new file
             # (recheck 30.11.2026)
-            echo "tokenpanda: could not write $S, its folder is closed to writing; its status line entry is still there. Make $(/usr/bin/dirname "$T") writable and run the zap again" >&2
+            echo "tokenpanda: could not write $S, its folder is closed to writing;" \\
+              "its status line entry is still there. Make $UP writable and run the zap again" >&2
             FAIL=1
             return 0
           fi
@@ -1010,7 +1005,7 @@ public struct HookSet: Sendable {
           fi
           if [ -f "$B" ] && [ "$(/usr/bin/plutil -extract createdSettings raw -o - "$B" 2>/dev/null)" = "true" ] \\
              && [ "$(/usr/bin/plutil -convert json -o - "$S" 2>/dev/null)" = "{}" ]; then
-            T=$(/usr/bin/readlink -f "$S" 2>/dev/null) || T="$S"
+            T=$(/usr/bin/readlink -fn "$S" 2>/dev/null) || T="$S"
             # before-delete
             # still the empty object just checked, not a file another writer filled meanwhile
             [ "$(/usr/bin/plutil -convert json -o - "$T" 2>/dev/null)" = "{}" ] && rm -f "$T"
@@ -1051,16 +1046,19 @@ public struct HookSet: Sendable {
             # (rechecks 28.11 and 30.11.2026)
             # a link: the folder its last target lies in, which may be closed to search while the link's own is not (audit
             # F-97 and its recheck); a loop of links stops the zap, as it stops the app's Remove
-            if ! P=$(linkdir "$S"); then echo "tokenpanda: could not read $S, a status line entry in it may still be there" >&2; FAIL=1; return 0; fi
-            while [ ! -e "$P" ] && [ "$P" != "/" ] && [ "$P" != "." ]; do P=$(/usr/bin/dirname "$P"); done
+            if ! linkdir "$S"; then
+              echo "tokenpanda: could not read $S, a status line entry in it may still be there" >&2; FAIL=1; return 0
+            fi
+            P="$LD"
+            while [ ! -e "$P" ] && [ "$P" != "/" ] && [ "$P" != "." ]; do parent "$P"; P="$UP"; done
             if { [ -e "$S" ] && [ ! -d "$S" ]; } || { [ -d "$P" ] && [ ! -x "$P" ]; } || ! gone "$S"; then
               echo "tokenpanda: could not read $S, a status line entry in it may still be there" >&2
               FAIL=1
-            elif [ -d "$(/usr/bin/dirname "$S")" ]; then
+            elif parent "$S"; [ -d "$UP" ]; then
               # no entry to take out, but the status line saved at install would go with the data folder (R9-3)
               keepsaved "$S" "$B"
             elif [ -f "$B" ] && { savedof "$B" >/dev/null; [ "$?" != 1 ]; }; then
-              echo "tokenpanda: $(/usr/bin/dirname "$S") is gone, so the status line you had before Install is not" \
+              echo "tokenpanda: $UP is gone, so the status line you had before Install is not" \
                 "kept beside it; it was saved in $B, which goes to the Trash with the data folder"
             fi
             return 0
@@ -1068,10 +1066,10 @@ public struct HookSet: Sendable {
           cmd=$(cmdof "$S") || { nocmd "$?" "$S" "$OURS" "$B"; return 0; }
           [ "$cmd" = "$OURS" ] || { keepsaved "$S" "$B"; return 0; }
           J=""; if [ -f "$B" ]; then J=$(savedof "$B") || { [ "$?" = 1 ] || { unsaved "$B" "$S"; return 0; }; J=""; }; fi
-          T=$(/usr/bin/readlink -f "$S" 2>/dev/null) || T="$S"
+          T=$(/usr/bin/readlink -fn "$S" 2>/dev/null) || T="$S"
           ok=""
           # a short name of its own: the file's name plus a suffix can go over the 255 byte limit (recheck 30.11.2026)
-          N="$(/usr/bin/dirname "$T")/.tokenpanda-zap-$$"
+          parent "$T"; N="$UP/.tokenpanda-zap-$$"
           # the bytes as read: each write below goes ahead only while the file still holds them, so a change Claude Code
           # or an editor makes meanwhile is left as it is (audit F-95)
           RD=$(/usr/bin/mktemp "${TMPDIR:-/tmp}/tokenpanda-zap.XXXXXX" 2>/dev/null) \

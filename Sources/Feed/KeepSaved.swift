@@ -18,6 +18,15 @@ public struct KeepSavedError: LocalizedError, CustomStringConvertible {
 }
 
 extension Hook {
+    /// The folder counts for Remove and for remove.sh: the entry is ours or may be, or the hook script or the status
+    /// line saved at install is still there. A launch after the user changed settings.json keeps the folder in
+    /// remove.sh while the saved status line is there, so the zap still keeps its copy (code review R9-1).
+    public var counts: Bool {
+        let st = status(), fm = FileManager.default
+        return st.installed || st.scriptMissing || mayBeOurs
+            || fm.fileExists(atPath: hookPath.path) || fm.fileExists(atPath: backupPath.path)
+    }
+
     /// The statusLine to put back: the saved one (nil when there was none), else the fallback command and refresh.
     func restored(current: [String: Any]?, previousCommand: String?, previousRefresh: Double?) -> [String: Any]? {
         if let backup = readBackup() { return backup }
