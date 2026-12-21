@@ -15,6 +15,7 @@
 - VoiceOver follows the first arrow key after the panel opens again.
 - Settings no longer says notifications are off when the permission question went unanswered; the question comes at most once a launch.
 - brew uninstall --zap keeps your status line from before Install in statusline-before-tokenpanda.json beside settings.json when settings.json no longer holds tokenpanda's entry or is gone, also after the app has run since, instead of trashing it with the data folder; running the zap again makes no second copy.
+- Remove the status line entry in Settings keeps your status line from before Install the same way, beside settings.json, when settings.json no longer holds tokenpanda's entry or is gone; it used to delete it.
 - A start reads only the transcript lines added since the last run, from a small cache in the app's data folder, instead of the whole month again (about 0.25 s instead of 11 s of one core at 150,000 lines).
 
 ## 0.1.20, 2026-12-05

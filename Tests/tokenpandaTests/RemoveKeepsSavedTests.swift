@@ -1,0 +1,92 @@
+// SPDX-FileCopyrightText: 2026 tokenpanda
+// SPDX-License-Identifier: MIT
+import Testing
+import Foundation
+@testable import Feed
+
+/// Remove in Settings keeps the status line saved at install beside settings.json when the file no longer holds
+/// tokenpanda's entry, by the zap's rules (spec 25.86): owner only, never over a file already there, an equal copy
+/// named instead of a new one, nothing when the folder is gone. Throwaway homes under TestTemp.root, made as in
+/// RemoveScriptSavedTests.
+struct RemoveKeepsSavedTests {
+    let saved = RemoveScriptSavedTests()
+    typealias Home = (home: URL, claude: URL, set: HookSet, script: URL)
+
+    func remove(_ h: Home) throws { try h.set.uninstall(previousCommand: { _ in nil }, previousRefresh: { _ in nil }) }
+    func settings(_ h: Home) -> URL { h.claude.appendingPathComponent("settings.json") }
+    func copies(_ h: Home) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: h.claude.path)
+            .filter { $0.hasPrefix("statusline-before") }.sorted()
+    }
+
+    @Test(arguments: [#"{"theme":"dark"}"#, #"{"statusLine":{"type":"command","command":"echo other"}}"#, ""])
+    func removeWithoutTheEntryKeepsTheSavedStatusLineBesideTheFile(_ text: String) throws {
+        let h = try saved.installed()
+        let backup = h.set.hooks[0].backupPath
+        let bytes = try Data(contentsOf: backup)
+        if text.isEmpty {
+            try FileManager.default.removeItem(at: settings(h))
+        } else {
+            try Data(text.utf8).write(to: settings(h))
+        }
+        try remove(h)
+        let copy = saved.kept(h.claude)
+        #expect(try Data(contentsOf: copy) == bytes)
+        #expect(saved.mode(copy) == 0o600)
+        #expect(!FileManager.default.fileExists(atPath: backup.path))
+        if text.isEmpty { #expect(!FileManager.default.fileExists(atPath: settings(h).path)) }
+        else { #expect(try String(contentsOf: settings(h), encoding: .utf8) == text) }
+    }
+
+    @Test func aFileThereIsNeverWrittenOverAndAnEqualCopyIsNamed() throws {
+        let h = try saved.installed()
+        let bytes = try Data(contentsOf: h.set.hooks[0].backupPath)
+        let other = Data(#"{"statusLine":{"type":"command","command":"echo older"}}"#.utf8)
+        try other.write(to: saved.kept(h.claude))
+        try bytes.write(to: h.claude.appendingPathComponent("statusline-before-tokenpanda-77.json"))
+        try Data(#"{"theme":"dark"}"#.utf8).write(to: settings(h))
+        try remove(h)
+        #expect(try Data(contentsOf: saved.kept(h.claude)) == other)
+        #expect(try copies(h) == ["statusline-before-tokenpanda-77.json", "statusline-before-tokenpanda.json"])
+        // without the equal copy a new name is made, never the plain one
+        let g = try saved.installed()
+        try other.write(to: saved.kept(g.claude))
+        try Data(#"{"theme":"dark"}"#.utf8).write(to: settings(g))
+        try remove(g)
+        #expect(try copies(g) == ["statusline-before-tokenpanda-\(getpid()).json", "statusline-before-tokenpanda.json"])
+        #expect(try Data(contentsOf: saved.kept(g.claude)) == other)
+    }
+
+    @Test func nothingIsKeptWithoutAStatusLineBeforeOrWhenTheEntryIsPutBack() throws {
+        let h = try saved.installed(before: "{}")
+        try Data(#"{"theme":"dark"}"#.utf8).write(to: settings(h))
+        try remove(h)
+        #expect(try copies(h).isEmpty)
+        let g = try saved.installed()
+        try remove(g)
+        #expect(try copies(g).isEmpty)
+        #expect(try String(contentsOf: settings(g), encoding: .utf8).contains("echo mine"))
+    }
+
+    @Test func aFolderClosedToWritingStopsRemoveAndKeepsTheSavedFile() throws {
+        let h = try saved.installed()
+        try Data(#"{"theme":"dark"}"#.utf8).write(to: settings(h))
+        chmod(h.claude.path, 0o500)
+        defer { chmod(h.claude.path, 0o755) }
+        #expect(throws: KeepSavedError.self) { try remove(h) }
+        #expect(FileManager.default.fileExists(atPath: h.set.hooks[0].backupPath.path))
+        #expect(FileManager.default.fileExists(atPath: h.set.hooks[0].hookPath.path))
+        #expect(try copies(h).isEmpty)
+        do { try remove(h) } catch {
+            #expect("\(error)".contains("could not keep the status line you had before Install"))
+        }
+    }
+
+    @Test func aFolderGoneKeepsNothingAndRemoveGoesOn() throws {
+        let h = try saved.installed()
+        try FileManager.default.removeItem(at: h.claude)
+        try remove(h)
+        #expect(!FileManager.default.fileExists(atPath: h.claude.path))
+        #expect(!FileManager.default.fileExists(atPath: h.set.hooks[0].backupPath.path))
+    }
+}
