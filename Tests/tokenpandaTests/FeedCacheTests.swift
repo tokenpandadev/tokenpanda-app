@@ -231,6 +231,60 @@ struct FeedCacheTests {
         #expect(cache.parseCount == 16)
     }
 
+    /// Audit R8-1: each part of the stamp counts alone. A file rewritten in place (same file number, same time, other
+    /// size) and a file replaced by one of the same size (other file number, same time) are each parsed again; a link's
+    /// own time, not its target's, goes to the running check.
+    @Test func eachPartOfTheStampAloneForcesAParseAndALinkHandsItsOwnTime() throws {
+        let fm = FileManager.default
+        let root = TestTemp.root.appendingPathComponent("tokenpanda-live-stamp-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+        let dir = root.appendingPathComponent("sessions", isDirectory: true)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        func sid(_ n: Int) -> String { "3f1a9c2e-0000-4000-8000-\(String(format: "%012d", n))" }
+        func body(_ pid: Int, _ n: Int, _ cwd: String) throws -> Data {
+            try JSONSerialization.data(withJSONObject: ["pid": pid, "sessionId": sid(n), "cwd": cwd,
+                                                        "kind": "interactive", "entrypoint": "cli"])
+        }
+        let file = dir.appendingPathComponent("100.json")
+        try body(100, 1, "/w/one").write(to: file)
+        try fm.setAttributes([.modificationDate: t], ofItemAtPath: file.path)
+        var asked: [String: Date] = [:]
+        var askedNil: Set<String> = []
+        let running: RunningCheck = { s, written in
+            if let written { asked[s.sessionId] = written } else { askedNil.insert(s.sessionId) }
+            return true
+        }
+        var cache = LiveSessionCache()
+        #expect(cache.read(settingsFolders: [root], running: running).first?.folder == "/w/one")
+        #expect(cache.parseCount == 1)
+        // rewritten in place: same file number, time set back, other size
+        try body(100, 1, "/w/in-place-longer").write(to: file)
+        try fm.setAttributes([.modificationDate: t], ofItemAtPath: file.path)
+        #expect(cache.read(settingsFolders: [root], running: running).first?.folder == "/w/in-place-longer")
+        #expect(cache.parseCount == 2)
+        // replaced by a file of the same size through a rename, time set back: other file number
+        let tmp = dir.appendingPathComponent("x.tmp")
+        try body(100, 1, "/w/swapped-in-plac").write(to: tmp)
+        try fm.setAttributes([.modificationDate: t], ofItemAtPath: tmp.path)
+        let sizeBefore = (try fm.attributesOfItem(atPath: file.path))[.size] as? NSNumber
+        let sizeTmp = (try fm.attributesOfItem(atPath: tmp.path))[.size] as? NSNumber
+        #expect(sizeBefore == sizeTmp)
+        _ = rename(tmp.path, file.path)
+        #expect(cache.read(settingsFolders: [root], running: running).first?.folder == "/w/swapped-in-plac")
+        #expect(cache.parseCount == 3)
+        // a link: its own time goes to the running check, never nil and not its target's
+        let target = root.appendingPathComponent("target.dat")
+        try body(300, 3, "/w/linked").write(to: target)
+        try fm.setAttributes([.modificationDate: t], ofItemAtPath: target.path)
+        try fm.createSymbolicLink(at: dir.appendingPathComponent("link.json"), withDestinationURL: target)
+        let linkTime = (try fm.attributesOfItem(atPath: dir.appendingPathComponent("link.json").path))[.modificationDate] as? Date
+        #expect(linkTime != nil && linkTime != t)
+        _ = cache.read(settingsFolders: [root], running: running)
+        #expect(askedNil.isEmpty)
+        #expect(asked[sid(3)] == linkTime)
+    }
+
     /// The feed watch: a write is an event; after the folder is deleted and made again (the hook script makes it), a write
     /// in the new folder is still one. The watch never makes the folder itself (0.1.16).
     /// Audit F-14: with no folder for good (before Install, after Remove) the tries thin out to one a minute.
