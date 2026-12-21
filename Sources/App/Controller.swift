@@ -157,12 +157,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                                                queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.scroll.scrollerStyle = .overlay }
         }
-        // the process keeps the time zone it started with until told: a change in System Settings (or travel) resets it,
-        // so reset times and the clock are drawn in the new zone at once
-        NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { [weak self] _ in
-            NSTimeZone.resetSystemTimeZone()
-            MainActor.assumeIsolated { self?.render() }
-        }
+        observeTimeZone()
         scroll.documentView = lineView
         root.addSubview(scroll)
         // pinned to the root on all four edges: the popover shrinks and grows while open as lines come and go,
@@ -177,6 +172,15 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let vc = NSViewController(); vc.view = root
         popover.contentViewController = vc
         lineView.onAction = { [weak self] a in self?.perform(a) }
+    }
+
+    /// The process keeps the time zone it started with until told: a change in System Settings (or travel) resets it,
+    /// so reset times and the clock are drawn in the new zone at once (a test drives it, CR-2).
+    func observeTimeZone() {
+        NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { [weak self] _ in
+            NSTimeZone.resetSystemTimeZone()
+            MainActor.assumeIsolated { self?.render() }
+        }
     }
 
     #if DEBUG
@@ -408,12 +412,13 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     // MARK: rendering
 
     var input: LiveInput {
+        let zone = seams.timeZone()
         var i = LiveInput(feed: feedState, hook: hookStatus, tokens: tokens, transcriptsRootsExist: transcriptsRootsExist, transcriptsError: transcriptsError,
                   mac: mac, weeks: weeks, macInBar: Settings.bool(Settings.macFiguresInBar), nudges: Settings.bool(Settings.nudges),
                   listPrice: Settings.bool(Settings.listPriceEquivalent), nudgeNote: notifier.noteForSettings, hookError: hookError,
                   keepAwake: Settings.bool(Settings.keepAwake),
                   keepAwakeWhileOpen: Settings.bool(Settings.keepAwakeWhileOpen), awake: awake, login: login, loginError: loginError,
-                  restoreSessions: Settings.bool(Settings.restoreSessions), warn: warning, tab: tab, section: section, now: Date(),
+                  restoreSessions: Settings.bool(Settings.restoreSessions), warn: warning, tab: tab, section: section, now: seams.now(), timeZone: zone, calendar: seams.calendar(zone),
                   version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
         i.sessionNames = sessionNames
         i.removeScriptError = removeScriptError
@@ -442,7 +447,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 button.setAccessibilityTitle(said)
             }
         }
-        if popover.isShown {
+        if panelShown {
             let screen = ScreenBuilder.screen(i)
             guard screen != lastScreen else { return }
             lastScreen = screen
@@ -458,7 +463,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func fitPanel() -> NSSize {
         let full = lineView.contentHeight
         lineView.setFrameSize(NSSize(width: LineView.width, height: full))
-        var visible = (item.button?.window?.screen ?? NSScreen.main)?.visibleFrame.height
+        var visible = (item?.button?.window?.screen ?? NSScreen.main)?.visibleFrame.height
         #if DEBUG
         // --panel-screen-height N: a small screen, for the scroll check
         let args = CommandLine.arguments

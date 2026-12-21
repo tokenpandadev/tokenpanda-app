@@ -116,4 +116,10 @@ struct AppSeams {
     var openPanel: (() -> Void)?
     /// The timers: nil starts the real ones at Rules.timers(open:).
     var timers: ((Bool) -> Void)?
+    /// The clock and the time zone a render draws in: the Mac's, read at each render (a fake clock and zone in a test,
+    /// CR-2).
+    var now: () -> Date = { Date() }
+    var timeZone: () -> TimeZone = { .current }
+    /// The calendar of a render, in the zone it draws in.
+    func calendar(_ zone: TimeZone) -> Calendar { var c = Calendar.current; c.timeZone = zone; return c }
 }
