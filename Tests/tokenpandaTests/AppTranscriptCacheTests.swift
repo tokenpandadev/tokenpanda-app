@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import Testing
 import Foundation
-import Transcripts
+@testable import Transcripts
 @testable import tokenpanda
 
 extension AppSuite {
@@ -24,12 +24,21 @@ extension AppSuite {
             try await Rig.with { rig in
                 let project = rig.claude.appendingPathComponent("projects/-w-proj", isDirectory: true)
                 try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
-                let ts = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-600))
+                // the clock through the seams: a fixed now, the reply 10 minutes before it (R9-6)
+                let now = Date(timeIntervalSince1970: 1_748_779_200)   // 01.06.2025 12:00 UTC
+                var seams = rig.seams
+                seams.now = { now }
+                @MainActor func controller() -> Controller {
+                    let c = Controller(places: rig.places, seams: seams)
+                    rig.controllers.append(c)
+                    return c
+                }
+                let ts = ISO8601DateFormatter().string(from: now.addingTimeInterval(-600))
                 let text = #"{"type":"assistant","timestamp":"\#(ts)","cwd":"/w/proj","sessionId":"s","message":{"id":"m1","model":"claude-opus-5-5","usage":{"input_tokens":40,"output_tokens":2}}}"# + "\n"
                 try Data(text.utf8).write(to: project.appendingPathComponent("s.jsonl"))
                 Settings.register()
                 let before = Self.listing(rig.root)
-                let c = rig.controller()
+                let c = controller()
                 await c.transcriptPass()
                 let file = rig.data.appendingPathComponent("transcripts.cache")
                 #expect(c.places.transcriptCacheFile == file)
@@ -41,8 +50,9 @@ extension AppSuite {
                 for (p, m) in before where p != "data" { #expect(after[p] == m, "\(p) changed") }   // data is made 0700
                 #expect(c.tokens?.tokens30d == 42)
                 // a second start over the same home: the same figures, the file taken from the cache
-                let again = rig.controller()
+                let again = controller()
                 await again.transcriptPass()
+                #expect(await again.store.cacheSeeded == 1)
                 #expect(again.tokens == c.tokens)
             }
         }

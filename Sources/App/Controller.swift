@@ -297,11 +297,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func transcriptPass() async {
-        let now = Date()
+        let now = seams.now()   // Date() in the app, a fixed clock in tests (R9-6)
         // the aggregate moves with new records, a new day (the "today" window) and a record crossing the 7 or 30 day
         // edge (0.1.15). Then the records are needed even when no transcript changed: an unchanged pass returns none,
         // and summing none emptied every row after midnight until the next transcript write (0.1.0 to 0.1.13).
-        let day = Calendar.current.startOfDay(for: now)
+        let day = seams.calendar(seams.timeZone()).startOfDay(for: now)
         let plan = TokenRefresh.plan(lastDay: tokensDay, today: day, haveTokens: tokens != nil, now: now, nextEdge: tokens?.nextEdge)
         let result = await store.refresh(now: now, onlyIfChanged: plan.onlyIfChanged)
         transcriptsRootsExist = result.rootsExist
