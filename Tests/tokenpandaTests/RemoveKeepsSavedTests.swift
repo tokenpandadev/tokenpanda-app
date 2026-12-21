@@ -152,4 +152,17 @@ struct RemoveKeepsSavedTests {
         #expect(try [hook.backupPath, hook.hookPath, settings(h)].map { try Data(contentsOf: $0) } == before)
         #expect(try copies(h).isEmpty)
     }
+
+    /// R9c-2: a reinstall over tokenpanda's own entry (the hook script gone) keeps no copy: the saved file stays the
+    /// status line from before the first Install, nothing is written over it.
+    @Test func aReinstallOverTheOwnEntryKeepsNoCopy() throws {
+        let h = try saved.installed()
+        let hook = h.set.hooks[0]
+        let bytes = try Data(contentsOf: hook.backupPath)
+        try FileManager.default.removeItem(at: hook.hookPath)
+        _ = try h.set.install()
+        #expect(try copies(h).isEmpty)
+        #expect(try Data(contentsOf: hook.backupPath) == bytes)
+    }
 }
+
