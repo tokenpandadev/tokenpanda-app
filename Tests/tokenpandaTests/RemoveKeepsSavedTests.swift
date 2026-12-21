@@ -164,4 +164,26 @@ struct RemoveKeepsSavedTests {
         #expect(try copies(h).isEmpty)
         #expect(try Data(contentsOf: hook.backupPath) == bytes)
     }
+
+    /// F-132: a saved status line that does not read (mode 000) stops Remove and stays, as remove.sh stops; one over
+    /// the 1 MB cap of the app's JSON reads is still copied, byte for byte.
+    @Test func aSavedFileThatDoesNotReadStopsRemoveAndABigOneIsCopied() throws {
+        let h = try saved.installed()
+        let hook = h.set.hooks[0]
+        try Data(#"{"statusLine":{"type":"command","command":"echo other"}}"#.utf8).write(to: settings(h))
+        chmod(hook.backupPath.path, 0o000)
+        defer { chmod(hook.backupPath.path, 0o600) }
+        #expect(throws: KeepSavedError.self) { try remove(h) }
+        #expect(FileManager.default.fileExists(atPath: hook.backupPath.path))
+        #expect(FileManager.default.fileExists(atPath: hook.hookPath.path))
+        #expect(try copies(h).isEmpty)
+
+        let g = try saved.installed()
+        let pad = String(repeating: " ", count: 1_100_000)
+        let big = Data(#"{"statusLine":{"type":"command","command":"echo mine"},"pad":"\#(pad)"}"#.utf8)
+        try big.write(to: g.set.hooks[0].backupPath)
+        try Data(#"{"theme":"dark"}"#.utf8).write(to: settings(g))
+        try remove(g)
+        #expect(try Data(contentsOf: saved.kept(g.claude)) == big)
+    }
 }

@@ -29,6 +29,9 @@ extension Hook {
         return sl
     }
 
+    /// The largest saved file read for a copy; a larger one stops Remove as one that does not read.
+    static let savedLimit = 64 << 20
+
     /// The copy's name beside settings.json, the same remove.sh writes.
     static let keptName = "statusline-before-tokenpanda"
 
@@ -38,7 +41,13 @@ extension Hook {
     /// Returns the copy kept, or throws when it cannot be made, before anything is deleted.
     @discardableResult
     func keepSaved() throws -> URL? {
-        guard let saved = SafeFile.read(backupPath) else { return nil }
+        // nothing there (or no regular file, as remove.sh's -f) is nothing to keep; one there that does not read stops,
+        // and is kept, as remove.sh stops; the app's own file is read past the 1 MB cap of its JSON reads (F-132)
+        guard SafeFile.isRegularFile(backupPath.path) else { return nil }
+        guard let saved = SafeFile.read(backupPath, maxBytes: Self.savedLimit) else {
+            throw KeepSavedError(settings: settingsURL.path, saved: backupPath.path,
+                                 cause: POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO))
+        }
         // a file that reads without a status line had none before Install; one that does not read is copied as it is
         if let obj = (try? JSONSerialization.jsonObject(with: saved)) as? [String: Any], obj["statusLine"] == nil {
             return nil
