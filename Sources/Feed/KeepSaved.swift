@@ -50,17 +50,7 @@ extension Hook {
     /// Returns the copy kept, or throws when it cannot be made, before anything is deleted.
     @discardableResult
     func keepSaved() throws -> URL? {
-        // nothing there (or no regular file, as remove.sh's -f) is nothing to keep; one there that does not read stops,
-        // and is kept, as remove.sh stops; the app's own file is read past the 1 MB cap of its JSON reads (F-132)
-        guard SafeFile.isRegularFile(backupPath.path) else { return nil }
-        guard let saved = SafeFile.read(backupPath, maxBytes: Self.savedLimit) else {
-            throw KeepSavedError(settings: settingsURL.path, saved: backupPath.path,
-                                 cause: POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO))
-        }
-        // a file that reads without a status line had none before Install; one that does not read is copied as it is
-        if let obj = (try? JSONSerialization.jsonObject(with: saved)) as? [String: Any], obj["statusLine"] == nil {
-            return nil
-        }
+        guard let saved = try savedToKeep() else { return nil }
         let folder = settingsURL.deletingLastPathComponent()
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
@@ -98,6 +88,22 @@ extension Hook {
             return
         }
         do { try keepSaved() } catch var e as KeepSavedError { e.button = "Install"; throw e }
+    }
+
+    /// The saved file's bytes when there is a status line in it to keep. Nothing there (or no regular file, as
+    /// remove.sh's -f) is nothing to keep; one there that does not read throws, so Remove stops and it stays, as
+    /// remove.sh stops; the app's own file is read past the 1 MB cap of its JSON reads (F-132).
+    func savedToKeep() throws -> Data? {
+        guard SafeFile.isRegularFile(backupPath.path) else { return nil }
+        guard let saved = SafeFile.read(backupPath, maxBytes: Self.savedLimit) else {
+            throw KeepSavedError(settings: settingsURL.path, saved: backupPath.path,
+                                 cause: POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO))
+        }
+        // a file that reads without a status line had none before Install; one that does not parse is kept as it is
+        if let obj = (try? JSONSerialization.jsonObject(with: saved)) as? [String: Any], obj["statusLine"] == nil {
+            return nil
+        }
+        return saved
     }
 
     /// Anything at the path, a link to nothing included.
