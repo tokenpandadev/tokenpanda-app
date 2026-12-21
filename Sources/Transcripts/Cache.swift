@@ -203,11 +203,14 @@ extension TranscriptStore {
 
     /// The cache file's bytes: a regular file, not a link, at most TranscriptCache.maxSize; nil otherwise.
     static func readCache(_ url: URL) -> Data? {
-        let fd = open(url.path, O_RDONLY | O_NOFOLLOW)
+        // O_NONBLOCK: a FIFO there opens at once instead of waiting for a writer, and is then refused as not a
+        // regular file; the descriptor goes back to blocking reads for the file itself (pentest F-134)
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         guard fd >= 0 else { return nil }
         defer { close(fd) }
         var st = stat()
-        guard fstat(fd, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG, st.st_size <= TranscriptCache.maxSize else {
+        guard fstat(fd, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG, st.st_size <= TranscriptCache.maxSize,
+              fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) & ~O_NONBLOCK) == 0 else {
             return nil
         }
         var out = Data(count: Int(st.st_size))

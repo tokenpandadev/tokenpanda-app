@@ -211,6 +211,34 @@ struct TranscriptCacheTests {
         #expect(log.count == 2)
     }
 
+    /// F-134: a FIFO (or anything but a regular file) at the cache's path is read as no cache at once; opening it
+    /// used to wait for a writer, which held the first transcript pass.
+    @Test func aFifoAtTheCachePathIsReadAsNoneWithoutWaiting() throws {
+        let dir = TestTemp.root.appendingPathComponent("tcache-fifo-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let fifo = dir.appendingPathComponent("transcripts.cache")
+        #expect(mkfifo(fifo.path, 0o600) == 0)
+        let done = DispatchSemaphore(value: 0)
+        let result = Box()
+        Thread.detachNewThread {
+            result.value = TranscriptStore.readCache(fifo)
+            done.signal()
+        }
+        let timedOut = done.wait(timeout: .now() + 2) == .timedOut
+        #expect(!timedOut, "readCache waited on the FIFO")
+        if timedOut {   // let the blocked open go: a writer on the other end
+            let w = open(fifo.path, O_WRONLY | O_NONBLOCK)
+            if w >= 0 { close(w) }
+            _ = done.wait(timeout: .now() + 2)
+        }
+        #expect(result.value == nil)
+        let folder = dir.appendingPathComponent("folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        #expect(TranscriptStore.readCache(folder) == nil)
+    }
+
+    final class Box: @unchecked Sendable { var value: Data? }
+
     /// R9-7: the privacy page names every field CacheFormat.encode writes, each in the page's words, and keeps saying
     /// no transcript text is stored. A field added to the encoder goes on this list and onto the page.
     @Test func thePrivacyPageNamesEveryFieldTheCacheHolds() throws {
