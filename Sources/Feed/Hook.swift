@@ -926,7 +926,35 @@ public struct HookSet: Sendable {
               || /usr/bin/grep -qF -- "$F" "$2"; } 2>/dev/null; }; then
             echo "tokenpanda: could not read $2, a status line entry in it may still be there" >&2
             FAIL=1
+          else
+            keepsaved "$2" "$4"
           fi
+        }
+        # $1 no longer holds tokenpanda's entry (gone, another command, or a file broken without it), so the entry saved
+        # at install in $2 is not put back, and the zap would trash it with the data folder: a copy goes beside $1, owner
+        # only, a file already there is never written over, and the run says where (audit F-110). Nothing when the
+        # saved file holds no status line; when the copy cannot be made the data folder stays and the zap stops.
+        keepsaved() {
+          [ -f "$2" ] || return 0
+          savedof "$2" >/dev/null; r=$?
+          [ "$r" = 1 ] && return 0
+          D=$(/usr/bin/dirname "$1"); K="$D/statusline-before-tokenpanda.json"
+          if [ -e "$K" ] || [ -L "$K" ]; then
+            if [ -f "$K" ] && [ ! -L "$K" ] && /usr/bin/cmp -s "$2" "$K"; then
+              echo "tokenpanda: the status line you had before Install is kept in $K"
+              return 0
+            fi
+            K="$D/statusline-before-tokenpanda-$$.json"
+          fi
+          if (set -C; umask 077; : > "$K") 2>/dev/null; then
+            if /bin/cat "$2" >> "$K" 2>/dev/null; then
+              echo "tokenpanda: the status line you had before Install is kept in $K; put its statusLine back into $1 to use it again"
+              return 0
+            fi
+            /bin/rm -f "$K" 2>/dev/null
+          fi
+          echo "tokenpanda: could not keep the status line you had before Install beside $1, it stays in $2; make $D writable and run the zap again" >&2
+          FAIL=1
         }
         """
 
@@ -946,6 +974,7 @@ public struct HookSet: Sendable {
           if [ -n "$changed" ] && [ "$now" != "$OURS" ]; then
             # another writer changed the file after it was read and took the entry out itself: nothing left to do
             echo "tokenpanda: status line entry no longer in $S (another writer changed the file meanwhile)"
+            keepsaved "$S" "$B"
             return 0
           fi
           if [ -n "$changed" ]; then
@@ -1021,8 +1050,8 @@ public struct HookSet: Sendable {
             fi
             return 0
           fi
-          cmd=$(cmdof "$S") || { nocmd "$?" "$S" "$OURS"; return 0; }
-          [ "$cmd" = "$OURS" ] || return 0
+          cmd=$(cmdof "$S") || { nocmd "$?" "$S" "$OURS" "$B"; return 0; }
+          [ "$cmd" = "$OURS" ] || { keepsaved "$S" "$B"; return 0; }
           J=""; if [ -f "$B" ]; then J=$(savedof "$B") || { [ "$?" = 1 ] || { unsaved "$B" "$S"; return 0; }; J=""; }; fi
           T=$(/usr/bin/readlink -f "$S" 2>/dev/null) || T="$S"
           ok=""

@@ -124,7 +124,7 @@
 <li>Quit the app and move it to the Bin, or <code>brew uninstall tokenpanda</code>. <code>brew uninstall --zap tokenpanda</code> does step 1 by itself, then the deletes of step 4.</li>
 <li>Delete <code>~/Library/Application Support/dev.tokenpanda.app</code> and <code>~/Library/Preferences/dev.tokenpanda.app.plist</code>.</li>
 </ol>
-<p>Nothing else was created, with one exception: when <code>~/.claude</code> did not exist, Install made it to hold <code>settings.json</code>, and it stays, as Claude Code uses it. The Reopen scripts live in the data folder of step 4, so deleting it removes them.</p>
+<p>Nothing else was created, with two exceptions: when <code>~/.claude</code> did not exist, Install made it to hold <code>settings.json</code>, and it stays, as Claude Code uses it; and when <code>brew uninstall --zap</code> finds that <code>settings.json</code> no longer holds tokenpanda's entry, so it cannot put your status line from before Install back, it leaves a copy of it beside that file, <code>statusline-before-tokenpanda.json</code>, readable only by you, and says so. You can put its <code>statusLine</code> back into <code>settings.json</code> or delete it. The Reopen scripts live in the data folder of step 4, so deleting it removes them.</p>
 
 <h2 id="anthropic">10  What Anthropic says</h2>
 <p>Anthropic's documentation describes the status line feed as input for any shell script you configure. Its legal page says developers "may not collect, store, or intermediate Claude.ai credentials or session tokens"; this app does none of that. Anthropic has written nothing either way about a local tool reading the transcripts on your own Mac. That is silence, not permission.</p>

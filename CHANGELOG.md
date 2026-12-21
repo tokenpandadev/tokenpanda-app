@@ -14,6 +14,7 @@
 - A session's context keeps its decimal on a round figure ("194.0k"), so the percent after it no longer shifts.
 - VoiceOver follows the first arrow key after the panel opens again.
 - Settings no longer says notifications are off when the permission question went unanswered; the question comes at most once a launch.
+- brew uninstall --zap keeps your status line from before Install in statusline-before-tokenpanda.json beside settings.json when settings.json no longer holds tokenpanda's entry, instead of trashing it with the data folder.
 
 ## 0.1.20, 2026-12-05
 
