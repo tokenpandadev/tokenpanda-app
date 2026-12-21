@@ -9,10 +9,11 @@ import Feed
 
 /// Snapshots of the real panel: each part of the line grammar drawn by LineView offscreen, through
 /// cacheDisplay into a 2x bitmap, in dark and light, compared with the reference PNGs in Snapshots/.
-/// Sample data only (Fixtures). TP_RECORD_SNAPSHOTS=1 writes the references anew; a missing reference is written
-/// and the test fails once, so a new part is looked at before it counts. On CI (another Mac, another font build) the
-/// parts are still drawn and measured, the pixels are not compared. The same holds on a Mac whose macOS major version
-/// is not the one the references were recorded on (Snapshots/macos.txt): text is drawn a little differently there.
+/// Sample data only (Fixtures). TP_RECORD_SNAPSHOTS=1 writes the references anew, and only it writes them or
+/// macos.txt; a missing reference fails the run and its render is kept in the temp folder, so a new part is looked at
+/// before it counts. On CI (another Mac, another font build) the parts are still drawn and measured, the pixels are
+/// not compared. The same holds on a Mac whose macOS major version is not the one the references were recorded on
+/// (Snapshots/macos.txt): text is drawn a little differently there, and each skipped compare is a known issue.
 /// macos.txt holds the version of the set on its first line and a line "name version" for each reference recorded on
 /// another (spec 25.56).
 @MainActor
@@ -21,13 +22,7 @@ struct PanelSnapshotTests {
     static let env = ProcessInfo.processInfo.environment
     static var record: Bool { env["TP_RECORD_SNAPSHOTS"] == "1" }
     static var onCI: Bool { env["CI"] != nil }
-    static let macOSFile = dir.appendingPathComponent("macos.txt")
     static var thisMacOS: Int { ProcessInfo.processInfo.operatingSystemVersion.majorVersion }
-    /// The reference comes from another macOS major version than this Mac's.
-    static func otherMacOS(_ name: String) -> Bool {
-        let text = try? String(contentsOf: macOSFile, encoding: .utf8)
-        return recordedOn(name, in: text).map { $0 != thisMacOS } ?? false
-    }
 
     /// The macOS major version a reference was recorded on: its own line in macos.txt, else the file's first line.
     nonisolated static func recordedOn(_ name: String, in text: String?) -> Int? {
@@ -185,24 +180,51 @@ struct PanelSnapshotTests {
         try Self.compare(rep, name)
     }
 
-    /// Compares a render with its reference PNG, or writes the reference when there is none (or when recording).
-    static func compare(_ rep: NSBitmapImageRep, _ name: String) throws {
-        let png = try #require(rep.representation(using: .png, properties: [:]))
-        let url = dir.appendingPathComponent(name + ".png")
-        let exists = FileManager.default.fileExists(atPath: url.path)
-        let write = record ? true : !exists && !onCI
-        if write {
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try png.write(to: url)
-            // every reference written notes the version it was drawn on, a new part alone too (review 03.12, item 3)
+    /// Where and how a compare runs: the live references and this Mac, or a throwaway folder in a test (CR3-3).
+    struct Place {
+        var dir: URL
+        var record: Bool
+        var onCI: Bool
+        var thisMacOS: Int
+        var macOSFile: URL { dir.appendingPathComponent("macos.txt") }
+        @MainActor static var live: Place {
+            Place(dir: PanelSnapshotTests.dir, record: PanelSnapshotTests.record, onCI: PanelSnapshotTests.onCI,
+                  thisMacOS: PanelSnapshotTests.thisMacOS)
+        }
+        /// The reference comes from another macOS major version than this Mac's.
+        func otherMacOS(_ name: String) -> Bool {
             let text = try? String(contentsOf: macOSFile, encoding: .utf8)
-            try noting(name, thisMacOS, in: text).write(to: macOSFile, atomically: true, encoding: .utf8)
-            if !record { Issue.record("Recorded the new reference \(name).png; look at it, then run the tests again") }
+            return PanelSnapshotTests.recordedOn(name, in: text).map { $0 != thisMacOS } ?? false
+        }
+    }
+
+    /// A compare skipped on another macOS major version, said through Swift Testing as a known issue: the run shows it
+    /// and still passes (CR3-3; it was a printed line only).
+    nonisolated static func reportSkip(_ text: String) {
+        withKnownIssue(Comment(rawValue: text)) { Issue.record(Comment(rawValue: text)) }
+    }
+
+    /// Compares a render with its reference PNG. Only a recording (TP_RECORD_SNAPSHOTS=1) writes references and
+    /// macos.txt; a missing reference outside one fails and keeps the render in the temp folder for a look (CR3-3).
+    static func compare(_ rep: NSBitmapImageRep, _ name: String, at place: Place = .live,
+                        skipped: (String) -> Void = reportSkip) throws {
+        let png = try #require(rep.representation(using: .png, properties: [:]))
+        let url = place.dir.appendingPathComponent(name + ".png")
+        if place.record {
+            try FileManager.default.createDirectory(at: place.dir, withIntermediateDirectories: true)
+            try png.write(to: url)
+            // every reference written notes the version it was drawn on (review 03.12, item 3)
+            let text = try? String(contentsOf: place.macOSFile, encoding: .utf8)
+            try noting(name, place.thisMacOS, in: text).write(to: place.macOSFile, atomically: true, encoding: .utf8)
             return
         }
-        if onCI { return }
-        if otherMacOS(name) {
-            print("\(name): references are from another macOS major version than \(thisMacOS) (Snapshots/macos.txt); pixels not compared")
+        if place.onCI { return }
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            Issue.record("No reference \(name).png; record the set with TP_RECORD_SNAPSHOTS=1 and look at it")
+            return keep(png, name)
+        }
+        if place.otherMacOS(name) {
+            skipped("\(name): references are from another macOS major version than \(place.thisMacOS) (Snapshots/macos.txt); pixels not compared")
             return
         }
         let actual = try #require(NSBitmapImageRep(data: png)?.cgImage)
@@ -217,6 +239,33 @@ struct PanelSnapshotTests {
         }
         #expect(differing <= allowed, "\(name): \(differing) pixels differ from the reference")
         if differing > allowed { keep(png, name) }
+    }
+
+    /// CR3-3: a compare on another macOS major version says so through Swift Testing, as a known issue, not a printed
+    /// line; a reference that is missing outside a recording is not written (the render is kept in the temp folder), so
+    /// macos.txt and the references change only with TP_RECORD_SNAPSHOTS=1.
+    @Test func aSkippedCompareIsReportedAndOnlyARecordingWrites() throws {
+        let dir = TestTemp.root.appendingPathComponent("snapshots-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let rep = try Self.render(Grammar.header(line: "x", tab: 0, warn: false), light: false, prepare: { _ in })
+        func listing() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).sorted() }
+        // a missing reference in a plain run: a failure, nothing written
+        withKnownIssue("a missing reference fails the run") {
+            try Self.compare(rep, "new-part", at: Place(dir: dir, record: false, onCI: false, thisMacOS: 27))
+        }
+        #expect(listing().isEmpty)
+        // a recording writes the reference and notes its version
+        try Self.compare(rep, "a-part", at: Place(dir: dir, record: true, onCI: false, thisMacOS: 26))
+        #expect(listing() == ["a-part.png", "macos.txt"])
+        let noted = try String(contentsOf: dir.appendingPathComponent("macos.txt"), encoding: .utf8)
+        #expect(noted == "26\n")
+        // on another major version the pixels are not compared, and the skip is reported, by default as a known issue
+        var said: [String] = []
+        try Self.compare(rep, "a-part", at: Place(dir: dir, record: false, onCI: false, thisMacOS: 27)) { said.append($0) }
+        #expect(said.count == 1 && said[0].contains("pixels not compared"))
+        try Self.compare(rep, "a-part", at: Place(dir: dir, record: false, onCI: false, thisMacOS: 27))
+        #expect(listing() == ["a-part.png", "macos.txt"])
+        #expect(try String(contentsOf: dir.appendingPathComponent("macos.txt"), encoding: .utf8) == noted)
     }
 
     @Test func aReferenceKeepsTheMacOSItWasRecordedOn() {
