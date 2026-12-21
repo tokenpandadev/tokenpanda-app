@@ -18,7 +18,7 @@ How the tests prove it. The file tests run in a throwaway tree under TestTemp.ro
 | `7a184bc203b6` | data folder: sessions/ on Install, mode 0700 | `hookInstallMakesTheDataFolderOwnerOnlyBeforeItWrites`, `installMakesTheDataFolderAndTheSessionsFolderOwnerOnly`, `installAndRemoveTouchOnlyTheirOwnFiles` | OwnerOnlyTests.swift, WritePlacesTests.swift |
 | `72792d4d7604` | data folder: hook.sh on Install, in the data folder made 0700 | `installAndRemoveTouchOnlyTheirOwnFiles`, `hookInstallMakesTheDataFolderOwnerOnlyBeforeItWrites` | WritePlacesTests.swift, OwnerOnlyTests.swift |
 | `e862e50d3ed4` | data folder: hook.sh on repair (an installed script from an earlier version brought to the current one) | `installAndRemoveTouchOnlyTheirOwnFiles`, `anInstalledOlderScriptIsBroughtToTheCurrentOneKeepingItsCommand` | WritePlacesTests.swift, FeedTests.swift |
-| `091c14b0ac5d` | settings folder: settings.json, deleted on Remove only when Install created it and nothing else is in it | `removeDeletesTheSettingsFileInstallCreated`, `aDanglingLinkStaysALinkAfterRemoveInTheAppAndInTheScript` | AccessTests.swift |
+| `6206a5a7c70a` | settings folder: settings.json, deleted on Remove only when Install created it and nothing else is in it | `removeDeletesTheSettingsFileInstallCreated`, `aDanglingLinkStaysALinkAfterRemoveInTheAppAndInTheScript` | AccessTests.swift |
 | `bacd61a58dce` | data folder: sessions/ on Remove | `installAndRemoveTouchOnlyTheirOwnFiles` | WritePlacesTests.swift |
 | `67b8c0ab38c4` | data folder: hook.sh on Remove | `installAndRemoveTouchOnlyTheirOwnFiles` | WritePlacesTests.swift |
 | `a6f1275e3222` | data folder: statusline-before.json on Remove | `installAndRemoveTouchOnlyTheirOwnFiles` | WritePlacesTests.swift |

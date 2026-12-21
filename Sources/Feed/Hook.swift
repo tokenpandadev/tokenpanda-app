@@ -230,16 +230,19 @@ public struct Hook: Sendable {
         // no file only when the system says so: a file, or a link's target, behind a folder closed to search may still
         // hold the entry, and the script and the saved entry are not deleted then (audit F-97)
         if !settingsReachable() { throw HookError.cannotReadSettings(Self.unreadable(settingsURL)) }
-        if settingsIsFile() {
-            guard let text = readSettingsText() else { throw HookError.cannotReadSettings(Self.unreadable(settingsURL)) }
-            let current = text.settings["statusLine"] as? [String: Any]
-            if let cmd = current?["command"] as? String, isOurs(cmd) {
-                try putBack(text, current: current, previousCommand: previousCommand, previousRefresh: previousRefresh)
-            } else { try keepSaved() }   // not ours: the saved status line is kept beside the file, as the zap does
-        } else { try keepSaved() }       // no file (or a folder by that name): the same
+        try putBackOrKeep(previousCommand: previousCommand, previousRefresh: previousRefresh)
         if removeSessions { try? fm.removeItem(at: sessionsDir) }
         try? fm.removeItem(at: hookPath)
         try? fm.removeItem(at: backupPath)
+    }
+
+    /// The entry still ours goes back; otherwise the saved status line is kept beside the file, as the zap does.
+    func putBackOrKeep(previousCommand: String?, previousRefresh: Double?) throws {
+        guard settingsIsFile() else { try keepSaved(); return }   // no file (or a folder by that name)
+        guard let text = readSettingsText() else { throw HookError.cannotReadSettings(Self.unreadable(settingsURL)) }
+        let current = text.settings["statusLine"] as? [String: Any]
+        guard let cmd = current?["command"] as? String, isOurs(cmd) else { try keepSaved(); return }
+        try putBack(text, current: current, previousCommand: previousCommand, previousRefresh: previousRefresh)
     }
 
     /// The entry is ours: the status line from before goes back (or the key goes), and a file Install made that is
@@ -260,7 +263,9 @@ public struct Hook: Sendable {
             // link stays as the user had it; deleting the link left the entry in the file it pointed at (to 0.1.13).
             let target = (try? SettingsFile.resolve(settingsURL)) ?? settingsURL
             try unchangedSinceRead(text.data)
-            do { try fm.removeItem(at: target) } catch { throw HookError.cannotWriteSettings(error.localizedDescription, cause: error) }
+            do { try fm.removeItem(at: target) } catch {
+                throw HookError.cannotWriteSettings(error.localizedDescription, cause: error)
+            }
         } else {
             try writeSettings(settings, original: text.data)
         }
