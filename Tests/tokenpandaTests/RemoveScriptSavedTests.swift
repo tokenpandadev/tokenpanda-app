@@ -86,6 +86,25 @@ struct RemoveScriptSavedTests {
         #expect(!FileManager.default.fileExists(atPath: h.script.path))
     }
 
+    /// R9-3: settings.json gone since Install: the saved status line is kept beside where it was; with its folder gone
+    /// too, the run says where it was saved and goes on.
+    @Test func aSettingsFileGoneKeepsTheSavedStatusLineBesideIt() throws {
+        let h = try installed()
+        try FileManager.default.removeItem(at: h.claude.appendingPathComponent("settings.json"))
+        let r = try zap(h)
+        #expect(r.status == 0, "\(r.out)")
+        #expect(r.out.contains("is kept in \(kept(h.claude).path)"), "\(r.out)")
+        #expect(String(decoding: try Data(contentsOf: kept(h.claude)), as: UTF8.self).contains("echo mine"))
+
+        let g = try installed()
+        try FileManager.default.removeItem(at: g.claude)
+        let s = try zap(g)
+        #expect(s.status == 0, "\(s.out)")
+        #expect(s.out.contains("\(g.claude.path) is gone"), "\(s.out)")
+        #expect(s.out.contains("it was saved in \(g.set.hooks[0].backupPath.path)"), "\(s.out)")
+        #expect(!FileManager.default.fileExists(atPath: g.claude.path))
+    }
+
     @Test func aCopyAlreadyThereIsNeverWrittenOver() throws {
         let h = try installed()
         let other = Data("{\"statusLine\":{\"type\":\"command\",\"command\":\"echo older\"}}".utf8)

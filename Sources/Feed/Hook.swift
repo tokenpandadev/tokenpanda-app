@@ -1061,6 +1061,12 @@ public struct HookSet: Sendable {
             if { [ -e "$S" ] && [ ! -d "$S" ]; } || { [ -d "$P" ] && [ ! -x "$P" ]; } || ! gone "$S"; then
               echo "tokenpanda: could not read $S, a status line entry in it may still be there" >&2
               FAIL=1
+            elif [ -d "$(/usr/bin/dirname "$S")" ]; then
+              # no entry to take out, but the status line saved at install would go with the data folder (R9-3)
+              keepsaved "$S" "$B"
+            elif [ -f "$B" ] && { savedof "$B" >/dev/null; [ "$?" != 1 ]; }; then
+              echo "tokenpanda: $(/usr/bin/dirname "$S") is gone, so the status line you had before Install is not" \
+                "kept beside it; it was saved in $B, which goes to the Trash with the data folder"
             fi
             return 0
           fi
