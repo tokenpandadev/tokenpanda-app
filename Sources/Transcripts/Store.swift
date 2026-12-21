@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 tokenpanda
 // SPDX-License-Identifier: MIT
 import Foundation
+import CryptoKit
 
 /// When the token aggregate must be built from every record, not only when a transcript moved: the first time, on a
 /// new day (the "today" window), and once a record has crossed the edge of the 7 or 30 day window (TokenSummary.nextEdge),
@@ -74,7 +75,9 @@ public actor TranscriptStore {
         var records: [UsageRecord] = []
         var recordIds: [Int] = []     // the hash of each record's message id, for the count across files: a set of
                                       // numbers per pass, where a set of 150,000 strings took most of a pass (0.1.19)
+        var messageIds: [String] = [] // each record's message id, in order, for the cache (0.1.21)
         var skipping = false      // inside a line past maxLine: dropped up to its newline, also across reads
+        var hasher = SHA256()     // the bytes before offset, for the cache's check of the file at the next start
     }
 
     /// A transcript line longer than this is skipped. Claude Code's lines are kilobytes, a pasted image a few megabytes.
@@ -84,11 +87,21 @@ public actor TranscriptStore {
     var files: [FileID: FileState] = [:]
     public private(set) var lastError: String?
     public private(set) var fileCount = 0
-    public private(set) var version = 0      // moves when a record was added or a file was read again
+    public internal(set) var version = 0     // moves when a record was added or a file was read again
 
     var sequence = 0
 
-    public init(roots: [URL]) { self.roots = TranscriptLocator.unique(roots) }
+    /// Where the state is kept across starts, if anywhere (TranscriptCache, 0.1.21); the app gives its data folder.
+    let cache: TranscriptCache?
+    var cacheLoaded = false
+    var cacheSavedVersion = -1
+    var cacheSavedAt: Date?
+    var cacheSeeded = 0      // files the last start took from the cache
+
+    public init(roots: [URL], cache: TranscriptCache? = nil) {
+        self.roots = TranscriptLocator.unique(roots)
+        self.cache = cache
+    }
 
     /// A new set of roots, for a settings folder made after launch. Files already read keep their offsets and records;
     /// a file under no root any more drops out at the next refresh. Returns whether the set changed (0.1.19).
@@ -122,6 +135,7 @@ public actor TranscriptStore {
         let found = TranscriptLocator.files(under: roots, now: now)
         let present = Set(found.map(\.id))
         for id in files.keys where !present.contains(id) { files.removeValue(forKey: id); version += 1 }
+        if cache != nil, !cacheLoaded { cacheLoaded = true; seed(found) }
         var error: String? = nil   // this pass only: a later pass without an error clears it
         var cause: (any Error)? = nil
         for f in found {
@@ -135,6 +149,7 @@ public actor TranscriptStore {
         }
         lastError = error
         fileCount = found.count
+        saveCacheIfDue(now: now)
         let unchanged = onlyIfChanged && version == lastReportedVersion
         lastReportedVersion = version
         let all = unchanged ? [] : counted()
@@ -175,8 +190,8 @@ public actor TranscriptStore {
             buffer.append(contentsOf: piece[0..<n])
             if st.skipping {
                 // the rest of a line past the limit: drop it up to its newline
-                guard let nl = buffer.firstIndex(of: 0x0A) else { st.offset += UInt64(buffer.count); buffer.removeAll(keepingCapacity: true); continue }
-                st.offset += UInt64(nl + 1)
+                guard let nl = buffer.firstIndex(of: 0x0A) else { pass(buffer.count, of: buffer, &st); buffer.removeAll(keepingCapacity: true); continue }
+                pass(nl + 1, of: buffer, &st)
                 buffer.removeFirst(nl + 1)
                 st.skipping = false
             }
@@ -189,16 +204,24 @@ public actor TranscriptStore {
                     start = nl + 1
                 }
             }
-            st.offset += UInt64(start)
+            pass(start, of: buffer, &st)
             buffer.removeFirst(start)
             if buffer.count > maxLine {
                 // a line past the limit without its newline yet: it is never decoded, and never held whole
-                st.offset += UInt64(buffer.count)
+                pass(buffer.count, of: buffer, &st)
                 buffer.removeAll(keepingCapacity: true)
                 st.skipping = true
             }
         }
         // whatever is left has no newline yet; the offset stays before it and the line is read whole next time
+    }
+
+    /// The offset moves past the first n bytes of the buffer, and they go into the file's hash: the offset and the
+    /// hash always cover the same bytes (the cache's check, 0.1.21).
+    func pass(_ n: Int, of buffer: [UInt8], _ st: inout FileState) {
+        guard n > 0 else { return }
+        buffer.withUnsafeBytes { st.hasher.update(bufferPointer: UnsafeRawBufferPointer(rebasing: $0[0..<n])) }
+        st.offset += UInt64(n)
     }
 
     static let marker = Array("\"type\":\"assistant\"".utf8)
@@ -223,6 +246,7 @@ public actor TranscriptStore {
         st.ids.insert(p.messageId)
         st.records.append(p.record)
         st.recordIds.append(p.messageId.hashValue)
+        st.messageIds.append(p.messageId)
         version += 1
     }
 }

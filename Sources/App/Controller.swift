@@ -109,7 +109,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         // the transcripts of every settings folder found, besides the usual places
         let usual = TranscriptLocator.roots(home: places.home, environment: places.environment)
         transcriptRoots = ConfigFolders.transcriptRoots(usual: usual, folders: found.transcripts)
-        store = TranscriptStore(roots: transcriptRoots)
+        store = TranscriptStore(roots: transcriptRoots, cache: TranscriptCache(url: places.transcriptCacheFile) { url, data in
+            try OwnerOnly.write(to: url, data)   // 0600 in the 0700 data folder
+        })
         super.init()
         _ = folderClock.due(now: Date())   // the look just made counts: the next one a minute on
     }

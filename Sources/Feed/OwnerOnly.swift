@@ -5,7 +5,7 @@
 // restore.json was briefly the default mode before its 0600.
 import Foundation
 
-enum OwnerOnly {
+public enum OwnerOnly {
     /// Makes the folder, and any folder above it that is missing, with mode 0700, and sets 0700 on it also when it was
     /// there already (as the Reopen folder, Launch.swift).
     static func createDirectory(_ dir: URL) throws {
@@ -16,7 +16,7 @@ enum OwnerOnly {
 
     /// Writes the file with mode 0600 from the start: a temporary file in the same folder made 0600, then renamed over
     /// the file. The folder is made owner only first.
-    static func write(to url: URL, _ data: Data) throws {
+    public static func write(to url: URL, _ data: Data) throws {
         let dir = url.deletingLastPathComponent()
         try createDirectory(dir)
         let tmp = dir.appendingPathComponent(".tokenpanda-\(UUID().uuidString)")

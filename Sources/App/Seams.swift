@@ -25,6 +25,8 @@ struct AppPlaces: Sendable {
 
     var weeksFile: URL { dataDir.appendingPathComponent("weeks.json") }
     var restoreFile: URL { dataDir.appendingPathComponent("restore.json") }
+    /// The transcript store's state across starts, so a start reads only what was added since (0.1.21, spec 25.79).
+    var transcriptCacheFile: URL { dataDir.appendingPathComponent("transcripts.cache") }
     /// The Reopen folders, under the data folder so the zap's trash takes a leftover with it (0.1.19, audit F-54).
     var reopenDir: URL { Reopen.baseFolder(dataDir: dataDir) }
 }
