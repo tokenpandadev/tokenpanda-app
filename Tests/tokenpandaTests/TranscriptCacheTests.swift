@@ -210,6 +210,27 @@ struct TranscriptCacheTests {
         _ = await s.refresh(now: now.addingTimeInterval(320))
         #expect(log.count == 2)
     }
+
+    /// R9-7: the privacy page names every field CacheFormat.encode writes, each in the page's words, and keeps saying
+    /// no transcript text is stored. A field added to the encoder goes on this list and onto the page.
+    @Test func thePrivacyPageNamesEveryFieldTheCacheHolds() throws {
+        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let page = try String(contentsOf: repo.appendingPathComponent("docs/privacy.html"), encoding: .utf8)
+        let start = try #require(page.range(of: "dev.tokenpanda.app/transcripts.cache</code>"))
+        let end = try #require(page.range(of: "</li>", range: start.upperBound..<page.endIndex))
+        let item = String(page[start.upperBound..<end.lowerBound])
+        let fields = [
+            "format mark", "version number", "checksum of the file itself",             // magic, version, trailer
+            "its path", "its device and inode numbers", "the read position",            // path, device, inode, offset
+            "whether a line too long to read was being skipped",                       // skipping
+            "SHA-256 checksum of the part read",                                        // digest
+            "message id", "time", "model", "project name", "session id", "whether it came from a subagent",
+            "six token counts", "input", "output", "cache read", "cache write", "for 5 minutes and for 1 hour",
+            "Never a prompt, a reply or any other text from the transcripts",
+        ]
+        for f in fields { #expect(item.contains(f), "privacy page, transcripts.cache: \(f)") }
+    }
 }
 
 /// SHA-256 of bytes, for a test that writes a cache of another version with a valid checksum.
