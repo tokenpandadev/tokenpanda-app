@@ -345,7 +345,8 @@ public final class LineView: NSView {
 
     /// The focused control's element while the ring shows, as isAccessibilityFocused answers (A21-1).
     public override var accessibilityFocusedUIElement: Any? {
-        (focusVisible ? focusedElement : nil) ?? super.accessibilityFocusedUIElement
+        let visible = MainActor.assumeIsolated { focusVisible }
+        return (visible ? focusedElement : nil) ?? super.accessibilityFocusedUIElement
     }
 
     public override func resetCursorRects() {

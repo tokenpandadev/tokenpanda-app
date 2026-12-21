@@ -26,7 +26,7 @@ extension AppSuite {
                 rig.controllers.append(c)
                 c.observeTimeZone()   // as makeItemAndPanel does at launch, without the status item
                 Settings.register()
-                c.feedState = try #require(Fixtures.input().feed)
+                c.feedState = Fixtures.input().feed
                 rig.shown = true
                 c.render()
                 let before = try #require(c.lastScreen)
