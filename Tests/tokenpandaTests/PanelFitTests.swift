@@ -102,6 +102,19 @@ struct PanelFitTests {
 
     // MARK: 2 figures
 
+    /// A round thousand keeps its decimal, as the model rows do: "194.0k" between "193.7k" and "194.3k", so the percent
+    /// after it stays in its cells (flow test 0.1.21 at 383bc78, finding 6). The window size keeps none.
+    @Test func contextFiguresKeepTheirDecimalOnARoundThousand() {
+        #expect(Format.contextTokens(193_700) == "193.7k")
+        #expect(Format.contextTokens(194_000) == "194.0k")
+        #expect(Format.contextTokens(194_300) == "194.3k")
+        #expect(Format.contextTokens(10_000) == "10.0k")
+        #expect(Format.contextTokens(2_000_000) == "2.0M")
+        #expect(Format.contextTokens(200_000, decimal: false) == "200k")
+        let widths = [193_700, 194_000, 194_300].map { Format.contextTokens($0).count }
+        #expect(Set(widths).count == 1)
+    }
+
     @Test func tokenFiguresPickTheUnitAfterRounding() {
         #expect(Format.tokens(999_999_999) == "1.00B")
         #expect(Format.tokens(99_960) == "100k")
@@ -109,9 +122,9 @@ struct PanelFitTests {
         #expect(Format.tokens(99_960_000) == "100M")
         #expect(Format.tokens(999) == "999")
         #expect(Format.tokens(999_995_000_000) == "1.00T")
-        #expect(Format.contextTokens(999_960) == "1M")
+        #expect(Format.contextTokens(999_960) == "1.0M")
         #expect(Format.contextTokens(999_600, decimal: false) == "1M")
-        #expect(Format.contextTokens(99_960) == "100k")
+        #expect(Format.contextTokens(99_960) == "100.0k")
         #expect(Format.tokenScale(999_999_999) == .billions)
         #expect(Format.tokenScale(999_950) == .millions)
         #expect(Format.tokens(99_960_000, scale: Format.tokenScale(99_960_000)) == "100M")

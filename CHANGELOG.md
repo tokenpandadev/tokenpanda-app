@@ -11,6 +11,7 @@
 - When settings.json is broken but still holds the status line entry, Settings offers Remove, not Install, and says why it cannot remove it yet before you click.
 - When Remove cannot reach settings.json because a folder on the way is closed, Remove stays offered and the line under it names that folder.
 - The zip holds no ._ files any more. Unzipped with unzip in Terminal, the app used to fail codesign --verify with "a sealed resource is missing or invalid".
+- A session's context keeps its decimal on a round figure ("194.0k"), so the percent after it no longer shifts.
 
 ## 0.1.20, 2026-12-05
 

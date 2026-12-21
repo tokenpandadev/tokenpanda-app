@@ -202,8 +202,10 @@ public enum Format {
         return (v * 10).rounded() / 10 < 100 ? String(format: "%.1f", v) + s : String(format: "%.0f", v) + s
     }
 
-    /// Context figures: "405.6k", "88.4k", "1.2M"; the window size without a decimal: "1M", "200k". A figure that rounds
-    /// to 1000 in its unit takes the next one: 999,960 is "1M", never "1000k" (0.1.19). The units run on to B and T as
+    /// Context figures: "405.6k", "88.4k", "1.2M", and a round figure keeps its decimal as the model rows do: "194.0k",
+    /// so the figure keeps its width (0.1.21, flow test finding 6; until then ".0" was cut and "194k" moved the percent
+    /// after it). The window size without a decimal: "1M", "200k". A figure that rounds to 1000 in its unit takes the
+    /// next one: 999,960 is "1.0M", never "1000.0k" (0.1.19). The units run on to B and T as
     /// the token figures do, and a figure past 999T reads ">999T", so even Int.max fits the session's figure column
     /// (0.1.19; it ran on in millions, "9223372036854.8M", and was cut mid number).
     public static func contextTokens(_ n: Int, decimal: Bool = true) -> String {
@@ -212,15 +214,13 @@ public enum Format {
         for u in units {
             let v = d / u.div
             if decimal {
-                if (v * 10).rounded() / 10 < 1000 { return trim(String(format: "%.1f", v) + u.suffix) }
+                if (v * 10).rounded() / 10 < 1000 { return String(format: "%.1f", v) + u.suffix }
             } else if v.rounded() < 1000 {
                 return String(format: "%.0f", v) + u.suffix
             }
         }
         return ">999T"
     }
-
-    private static func trim(_ s: String) -> String { s.replacingOccurrences(of: ".0", with: "") }
 
     /// The used percent as the panel writes it: rounded, but never 100 before the window is full. 99.5 reads 99 while a
     /// projection still runs; only a raw 100 reads 100 (0.1.19).

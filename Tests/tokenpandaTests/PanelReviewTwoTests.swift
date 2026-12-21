@@ -375,7 +375,7 @@ struct PanelReviewTwoTests {
         #expect(Format.contextTokens(Int.max) == ">999T")
         #expect(Format.contextTokens(Int.max, decimal: false) == ">999T")
         #expect(Format.contextTokens(1_234_000_000) == "1.2B")
-        #expect(Format.contextTokens(999_960_000) == "1B")
+        #expect(Format.contextTokens(999_960_000) == "1.0B")
         #expect(Format.contextTokens(12_300_000_000_000) == "12.3T")
         var i = Fixtures.input()
         var s = i.feed.sessions[0].snapshot
