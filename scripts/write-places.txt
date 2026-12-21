@@ -23,7 +23,7 @@ a6f1275e3222 data folder: statusline-before.json on Remove
 c2aea25fafab data folder: remove.sh when nothing is installed
 4604236a8f45 data folder: remove.sh folder, mode 0700
 244aa58826d8 data folder: remove.sh
-remove-sh-keepsaved settings folder: statusline-before-tokenpanda.json (or -<pid>.json when another file has that name), written by remove.sh during the zap, owner only, never over a file already there, only when settings.json no longer holds the entry and the entry saved at install holds a status line (audit F-110)
+remove-sh-keepsaved settings folder: statusline-before-tokenpanda.json (or -<pid>.json when another file has that name), written by remove.sh during the zap, owner only, never over a file already there, only when settings.json no longer holds the entry or is gone and the entry saved at install holds a status line (audit F-110, R9-3)
 2142234466f8 data folder: sessions/ after the last Remove
 db2984d16e1c temp folder (0.1.18 leftovers, at launch) or data folder reopen/: a script that never ran or an expired stub inside a tokenpanda-reopen-* folder (Reopen.removeLeftovers)
 01d034f8a185 temp folder (0.1.18 leftovers, at launch) or data folder reopen/: the delete inside the Reopen cleanup (Reopen.removeLeftovers)
