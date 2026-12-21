@@ -133,4 +133,23 @@ struct RemoveKeepsSavedTests {
         #expect(throws: Refused.self) { try Hook.createNew(url, Data("{}".utf8), write: { _, _ in throw Refused() }) }
         #expect(!FileManager.default.fileExists(atPath: url.path))
     }
+
+    /// R9c-1: when the copy cannot be made, Install stops before it writes anything and names its own button.
+    @Test func installStopsWhenTheCopyCannotBeMade() throws {
+        let h = try saved.installed()
+        let hook = h.set.hooks[0]
+        try Data(#"{"statusLine":{"type":"command","command":"echo other"}}"#.utf8).write(to: settings(h))
+        let before = try [hook.backupPath, hook.hookPath, settings(h)].map { try Data(contentsOf: $0) }
+        chmod(h.claude.path, 0o500)
+        defer { chmod(h.claude.path, 0o755) }
+        do {
+            _ = try h.set.install()
+            Issue.record("Install went on")
+        } catch {
+            let e = try #require(error as? KeepSavedError, "\(error)")
+            #expect(e.description.hasSuffix("make its folder writable and click Install again"), "\(e.description)")
+        }
+        #expect(try [hook.backupPath, hook.hookPath, settings(h)].map { try Data(contentsOf: $0) } == before)
+        #expect(try copies(h).isEmpty)
+    }
 }
