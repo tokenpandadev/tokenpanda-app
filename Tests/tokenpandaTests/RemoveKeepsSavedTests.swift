@@ -165,4 +165,3 @@ struct RemoveKeepsSavedTests {
         #expect(try Data(contentsOf: hook.backupPath) == bytes)
     }
 }
-
