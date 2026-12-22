@@ -4,25 +4,120 @@
   "where": "tart VM, clone of ghcr.io/cirruslabs/macos-tahoe-base (f747a198), macOS 26.6.2 (25G83), 1024 x 768 points, the signed and notarised tokenpanda-0.1.21.zip 50c358b7 built from 5036cdc, installed fresh with ditto",
   "by": "independent flow test 22.12.2026, VoiceOver read by its AppleScript (vo cursor and last phrase), keys sent through the VNC bridge; raw outputs kept with the private flow test report of 5036cdc",
   "voiceover": [
-    {"screen": "Menu bar item", "step": "VO M, then VO M again (keys through the bridge)", "heard": "first read: empty (last phrase: VoiceOver on application), then: tokenpanda, Weekly 90% used, over pace, resets Sunday 06:54 status menu", "result": "pass"},
-    {"screen": "Menu bar item", "step": "from the item VO Right three times, VO Left three times, VO Left once more", "heard": "Search Spotlight Search status menu; Control Center status menu; Tue Dec 22 11:08 AM Clock status menu; Control Center status menu; Search Spotlight Search status menu; tokenpanda, Weekly 90% used, over pace, resets Sunday 06:54 status menu; the same again (the leftmost status item)", "result": "pass"},
-    {"screen": "Menu bar item", "step": "VO Space on the item", "heard": "the panel opened on the Settings tab (the last one used), the VoiceOver cursor on the header: Live from Claude Code (a first VO Space came after my own VO Right onto Spotlight and opened Spotlight; redone from the item)", "result": "pass"},
-    {"screen": "Claude tab", "step": "VO Right from the header, 16 stops", "heard": "Tabs tab group; Weekly, all models. 90% used. Resets Sunday 06:54, in 4 days 19 hours. Over pace, limit Tuesday 17:00 at this rate. 0.1% an hour left.; 5h window. 30% used. Resets 13:52, in 2 hours 42 minutes. Ahead, 65% by reset at this rate. 26% an hour left.; Open sessions; beta-project-with-a-long-name, Opus 5.5, context 155.3 thousand of 200 thousand, 78% used; alpha, Sonnet 5.5, context 105.3 thousand of 200 thousand, 53% used; Tokens by model 7 days; Token sections tab group; Opus 5.5, 60.0 thousand tokens, 50% of 7 days; Sonnet 5.5, 40.0 thousand tokens, 33% of 7 days; Haiku 4.5, 20.0 thousand tokens, 17% of 7 days; 0% by subagents, 7 days; today 100 thousand, 7 days 120 thousand, 30 days 120 thousand; Week over week; Week of 21 December, 90%, so far; Esc closes Tab switches m p s sections", "result": "pass"},
-    {"screen": "Mac tab", "step": "VO Right from the header, 10 stops", "heard": "Tabs tab group; CPU 13%, user 7%, system 7%, 4 cores; Memory 4.6 of 8 gigabytes, 57%, free 3.4 gigabytes, swap 0.0 gigabytes, pressure normal image; Processes by CPU; five process rows (VoiceOver, MauiAUSP, tokenpanda, loginwindow, distnoted with CPU and memory); Esc closes Tab switches", "result": "pass"},
-    {"screen": "Mac tab", "step": "VoiceOver on the last process row while the rows reorder (churn.sh), read about every second for 16 s, then 3 right and 4 left", "heard": "stayed on that place while the label changed (distnoted, cfprefsd, loginwindow, Python); never the tab group or an empty stop; right went on to the footer, the four left moves stayed among the rows (loginwindow, loginwindow, tokenpanda, MauiAUSP)", "result": "pass"},
-    {"screen": "Settings tab", "step": "VO Right from the header, 17 stops", "heard": "Tabs tab group; Open at login checked checkbox; Mac figures in the bar checked checkbox; Nudge at 80% and before the 5h end checked checkbox; Notifications are off in System Settings, open System Settings button; List price equivalent unchecked checkbox; Keep the Mac awake while Claude works checked checkbox; also while a session waits for you checked checkbox; Reopen sessions after a restart checked checkbox; Notifications are off in System Settings, open System Settings button; Terminal Open sessions in Terminal pop up button; Remove the status line entry button; Copy a problem report button; This app makes no network calls. Usage comes from Claude Code's own status feed on this Mac.; tokenpanda 0.1.21; Quit, command Q button; Esc closes Tab switches", "result": "pass"},
-    {"screen": "Settings tab", "step": "VoiceOver on Copy a problem report, Return", "heard": "Copy a problem report button, then: copied (11:11:52.573); the clipboard held the report", "result": "pass"},
-    {"screen": "Settings tab", "step": "VoiceOver on List price equivalent, VO Space twice", "heard": "List price equivalent checked checkbox, then List price equivalent unchecked checkbox; listPriceEquivalent 1 then 0 in the defaults", "result": "pass"},
-    {"screen": "Settings tab", "step": "ring on Quit, Esc, reopen by click, first Down (A21-1)", "heard": "after the reopen: Live from Claude Code; Down 1: the ring on Quit and VoiceOver on it, spoken at 11:09:52.174: Quit, command Q button; Down 2: Quit, command Q button (the last stop); Up 1: Copy a problem report button", "result": "pass"}
+    {
+      "screen": "Menu bar item",
+      "step": "VO M, then VO M again (keys through the bridge)",
+      "heard": "first read: empty (last phrase: VoiceOver on application), then: tokenpanda, Weekly 90% used, over pace, resets Sunday 06:54 status menu",
+      "result": "pass"
+    },
+    {
+      "screen": "Menu bar item",
+      "step": "from the item VO Right three times, VO Left three times, VO Left once more",
+      "heard": "Search Spotlight Search status menu; Control Center status menu; Tue Dec 22 11:08 AM Clock status menu; Control Center status menu; Search Spotlight Search status menu; tokenpanda, Weekly 90% used, over pace, resets Sunday 06:54 status menu; the same again (the leftmost status item)",
+      "result": "pass"
+    },
+    {
+      "screen": "Menu bar item",
+      "step": "VO Space on the item",
+      "heard": "the panel opened on the Settings tab (the last one used), the VoiceOver cursor on the header: Live from Claude Code (a first VO Space came after my own VO Right onto Spotlight and opened Spotlight; redone from the item)",
+      "result": "pass"
+    },
+    {
+      "screen": "Claude tab",
+      "step": "VO Right from the header, 16 stops",
+      "heard": "Tabs tab group; Weekly, all models. 90% used. Resets Sunday 06:54, in 4 days 19 hours. Over pace, limit Tuesday 17:00 at this rate. 0.1% an hour left.; 5h window. 30% used. Resets 13:52, in 2 hours 42 minutes. Ahead, 65% by reset at this rate. 26% an hour left.; Open sessions; beta-project-with-a-long-name, Opus 5.5, context 155.3 thousand of 200 thousand, 78% used; alpha, Sonnet 5.5, context 105.3 thousand of 200 thousand, 53% used; Tokens by model 7 days; Token sections tab group; Opus 5.5, 60.0 thousand tokens, 50% of 7 days; Sonnet 5.5, 40.0 thousand tokens, 33% of 7 days; Haiku 4.5, 20.0 thousand tokens, 17% of 7 days; 0% by subagents, 7 days; today 100 thousand, 7 days 120 thousand, 30 days 120 thousand; Week over week; Week of 21 December, 90%, so far; Esc closes Tab switches m p s sections",
+      "result": "pass"
+    },
+    {
+      "screen": "Mac tab",
+      "step": "VO Right from the header, 10 stops",
+      "heard": "Tabs tab group; CPU 13%, user 7%, system 7%, 4 cores; Memory 4.6 of 8 gigabytes, 57%, free 3.4 gigabytes, swap 0.0 gigabytes, pressure normal image; Processes by CPU; five process rows (VoiceOver, MauiAUSP, tokenpanda, loginwindow, distnoted with CPU and memory); Esc closes Tab switches",
+      "result": "pass"
+    },
+    {
+      "screen": "Mac tab",
+      "step": "VoiceOver on the last process row while the rows reorder (churn.sh), read about every second for 16 s, then 3 right and 4 left",
+      "heard": "stayed on that place while the label changed (distnoted, cfprefsd, loginwindow, Python); never the tab group or an empty stop; right went on to the footer, the four left moves stayed among the rows (loginwindow, loginwindow, tokenpanda, MauiAUSP)",
+      "result": "pass"
+    },
+    {
+      "screen": "Settings tab",
+      "step": "VO Right from the header, 17 stops",
+      "heard": "Tabs tab group; Open at login checked checkbox; Mac figures in the bar checked checkbox; Nudge at 80% and before the 5h end checked checkbox; Notifications are off in System Settings, open System Settings button; List price equivalent unchecked checkbox; Keep the Mac awake while Claude works checked checkbox; also while a session waits for you checked checkbox; Reopen sessions after a restart checked checkbox; Notifications are off in System Settings, open System Settings button; Terminal Open sessions in Terminal pop up button; Remove the status line entry button; Copy a problem report button; This app makes no network calls. Usage comes from Claude Code's own status feed on this Mac.; tokenpanda 0.1.21; Quit, command Q button; Esc closes Tab switches",
+      "result": "pass"
+    },
+    {
+      "screen": "Settings tab",
+      "step": "VoiceOver on Copy a problem report, Return",
+      "heard": "Copy a problem report button, then: copied (11:11:52.573); the clipboard held the report",
+      "result": "pass"
+    },
+    {
+      "screen": "Settings tab",
+      "step": "VoiceOver on List price equivalent, VO Space twice",
+      "heard": "List price equivalent checked checkbox, then List price equivalent unchecked checkbox; listPriceEquivalent 1 then 0 in the defaults",
+      "result": "pass"
+    },
+    {
+      "screen": "Settings tab",
+      "step": "ring on Quit, Esc, reopen by click, first Down (A21-1)",
+      "heard": "after the reopen: Live from Claude Code; Down 1: the ring on Quit and VoiceOver on it, spoken at 11:09:52.174: Quit, command Q button; Down 2: Quit, command Q button (the last stop); Up 1: Copy a problem report button",
+      "result": "pass"
+    }
   ],
   "keyboard": [
-    {"screen": "Menu bar item", "key": "VO M, VO M, VO Left, VO Space (VoiceOver on)", "got": "the item reached and named, the panel opened", "result": "pass"},
-    {"screen": "Menu bar item", "key": "Control F8 then Right, Right, Space (VoiceOver off, keyboard navigation on, AppleKeyboardUIMode 3)", "got": "no status item took focus; the panel did not open", "result": "fail"},
-    {"screen": "Menu bar item", "key": "click on the item, then Tab, Tab, Shift Tab, Left, Left, Down five times, Esc", "got": "the key monitor took every key: Tab, Tab showed Claude, Mac, Shift Tab back to Claude, Left kept the ring on Claude, Down moved it to Mac, Settings, Weekly, 5h window and the first session row; Esc closed the panel, no window left", "result": "pass"},
-    {"screen": "Claude tab", "key": "p, s, m; ring on the Models section tab, Esc, reopen, Right, Right", "got": "p, s, m switched the token sections; after a reopen no ring, Right 1 put it on Models, Right 2 on Projects", "result": "pass"},
-    {"screen": "Settings tab", "key": "Down, Space twice on Nudge, Return on the pop-up, Esc, Return on Copy, keypad Enter twice on List price, Cmd Z, Shift Cmd Z, Cmd Q", "got": "Space turned Nudge off and on; Return opened the pop-up (Terminal checked, iTerm and Ghostty dimmed), Esc closed only the menu; Return on Copy copied; keypad Enter turned List price on and off; Cmd Z and Shift Cmd Z after each switch, Install and Remove changed neither settings.json nor the defaults; Cmd Q quit", "result": "pass"},
-    {"screen": "Settings tab", "key": "a click on the privacy line, then Space on Remove and Return on the pop-up", "got": "the first key brought the ring back and pressed nothing (settings.json unchanged then and 3 s later); Space 2 removed, Space 3 installed; Return 2 opened the menu, Esc closed only the menu", "result": "pass"},
-    {"screen": "Settings tab", "key": "at 800 x 600: Tab to Settings, Down 16 times, then the scroll wheel", "got": "the ring scrolled the tab to Quit at its end; the wheel scrolled it back to the top", "result": "pass"},
-    {"screen": "Hidden icon window", "key": "Return", "got": "Open Menu Bar Settings pressed: System Settings in front on Menu Bar, the app ran on", "result": "pass"}
+    {
+      "screen": "Menu bar item",
+      "key": "VO M, VO M, VO Left, VO Space (VoiceOver on)",
+      "got": "the item reached and named, the panel opened",
+      "result": "pass"
+    },
+    {
+      "screen": "Menu bar item",
+      "key": "Control F8 then Right, Right, Space (VoiceOver off, keyboard navigation on, AppleKeyboardUIMode 3)",
+      "got": "no status item took focus; the panel did not open",
+      "result": "fail",
+      "accepted": {
+        "by": "owner",
+        "date": "2026-12-22",
+        "text": "Control F8: the keyboard shortcut doesn't reach the icon. It doesn't reach Apple's own icons either, so it's a macOS limit. Ship it as known. Answer: Yes"
+      }
+    },
+    {
+      "screen": "Menu bar item",
+      "key": "click on the item, then Tab, Tab, Shift Tab, Left, Left, Down five times, Esc",
+      "got": "the key monitor took every key: Tab, Tab showed Claude, Mac, Shift Tab back to Claude, Left kept the ring on Claude, Down moved it to Mac, Settings, Weekly, 5h window and the first session row; Esc closed the panel, no window left",
+      "result": "pass"
+    },
+    {
+      "screen": "Claude tab",
+      "key": "p, s, m; ring on the Models section tab, Esc, reopen, Right, Right",
+      "got": "p, s, m switched the token sections; after a reopen no ring, Right 1 put it on Models, Right 2 on Projects",
+      "result": "pass"
+    },
+    {
+      "screen": "Settings tab",
+      "key": "Down, Space twice on Nudge, Return on the pop-up, Esc, Return on Copy, keypad Enter twice on List price, Cmd Z, Shift Cmd Z, Cmd Q",
+      "got": "Space turned Nudge off and on; Return opened the pop-up (Terminal checked, iTerm and Ghostty dimmed), Esc closed only the menu; Return on Copy copied; keypad Enter turned List price on and off; Cmd Z and Shift Cmd Z after each switch, Install and Remove changed neither settings.json nor the defaults; Cmd Q quit",
+      "result": "pass"
+    },
+    {
+      "screen": "Settings tab",
+      "key": "a click on the privacy line, then Space on Remove and Return on the pop-up",
+      "got": "the first key brought the ring back and pressed nothing (settings.json unchanged then and 3 s later); Space 2 removed, Space 3 installed; Return 2 opened the menu, Esc closed only the menu",
+      "result": "pass"
+    },
+    {
+      "screen": "Settings tab",
+      "key": "at 800 x 600: Tab to Settings, Down 16 times, then the scroll wheel",
+      "got": "the ring scrolled the tab to Quit at its end; the wheel scrolled it back to the top",
+      "result": "pass"
+    },
+    {
+      "screen": "Hidden icon window",
+      "key": "Return",
+      "got": "Open Menu Bar Settings pressed: System Settings in front on Menu Bar, the app ran on",
+      "result": "pass"
+    }
   ]
 }
