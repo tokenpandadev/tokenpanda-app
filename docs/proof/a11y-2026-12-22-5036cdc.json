@@ -1,5 +1,6 @@
 {
   "version": "0.1.21",
+  "base": "5036cdc",
   "where": "tart VM, clone of ghcr.io/cirruslabs/macos-tahoe-base (f747a198), macOS 26.6.2 (25G83), 1024 x 768 points, the signed and notarised tokenpanda-0.1.21.zip 50c358b7 built from 5036cdc, installed fresh with ditto",
   "by": "independent flow test 22.12.2026, VoiceOver read by its AppleScript (vo cursor and last phrase), keys sent through the VNC bridge; raw outputs kept with the private flow test report of 5036cdc",
   "voiceover": [

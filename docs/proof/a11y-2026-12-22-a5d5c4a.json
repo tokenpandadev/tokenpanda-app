@@ -1,0 +1,19 @@
+{
+  "version": "0.1.21",
+  "base": "a5d5c4a",
+  "partial": ["Sources/App/AppSteps.swift", "Sources/App/Notifier.swift", "Sources/App/Seams.swift", "Sources/App/Settings.swift", "Sources/Text/Grammar.swift", "Sources/UI/NotificationPermission.swift"],
+  "where": "tart VM, clone of ghcr.io/cirruslabs/macos-tahoe-base (f747a198), macOS 26.6.2 (25G83), 1024 x 768 points, the signed and notarised tokenpanda-0.1.21.zip 32cca825 built from a5d5c4a, installed fresh with ditto",
+  "by": "independent flow test 22.12.2026, partial rerun of the Settings rows the notification question changed; VoiceOver moved by keys through the VNC bridge and read from its caption panel (its AppleScript control is off on this image), keys sent through the bridge; raw outputs kept with the private flow test report of a5d5c4a",
+  "voiceover": [
+    {"screen": "Settings tab", "step": "question open, VO Right from the panel through every stop to the key line (20 moves)", "heard": "application, popover, Live from Claude Code, text; Tabs, tab group; Open at login, unchecked, checkbox; Mac figures in the bar, unchecked, checkbox; Nudge at 80% and before the 5h end, checked, checkbox; List price equivalent, checked, checkbox; Keep the Mac awake while Claude works, unchecked, checkbox; Reopen sessions after a restart, checked, checkbox; Terminal, Open sessions in Terminal, pop up button; Remove the status line entry, button; Copy a problem report, button; This app makes no network calls..., text; tokenpanda 0.1.21, text; Quit, command Q, button; Esc closes  Tab switches, text (the end, it stays there). The wait note is no stop of its own", "result": "pass"},
+    {"screen": "Settings tab", "step": "question open, VO on Nudge, wait for the hint", "heard": "Nudge at 80% and before the 5h end, checked, checkbox; then Notifications wait for your answer, You are currently on a checkbox. To select or deselect this checkbox, press Control-Option-Space.", "result": "pass"},
+    {"screen": "Settings tab", "step": "question open, VO on Reopen sessions, wait for the hint", "heard": "Reopen sessions after a restart, checked, checkbox; then its line ...says when one ends on its own, Notifications wait for your answer, and the checkbox hint", "result": "pass"},
+    {"screen": "Settings tab", "step": "control: VO on List price equivalent, wait for the hint", "heard": "List price equivalent, checked, checkbox; then tokens at list prices, not the plan price, and the checkbox hint (the same pattern as the wait note)", "result": "pass"}
+  ],
+  "keyboard": [
+    {"screen": "Settings tab", "key": "question open, Down from Keep the Mac awake", "got": "Reopen sessions, then the Open sessions in Terminal pop-up, then Remove the status line entry; the ring passes the wait note under Reopen without stopping", "result": "pass"},
+    {"screen": "Settings tab", "key": "question open, Up from Reopen sessions", "got": "Keep awake, List price, Nudge, Mac figures, Open at login; the ring never stops on the wait note", "result": "pass"},
+    {"screen": "Settings tab", "key": "Tab, Tab, Shift Tab, Left, Left from the Claude tab", "got": "Mac, Settings, Mac selected; Left moves the ring to Claude along the tab line and leaves Mac shown, as spec section on keys says (Left and Right along one line)", "result": "pass"},
+    {"screen": "Settings tab", "key": "Cmd Z and Shift Cmd Z after Install and after ticking Reopen on", "got": "defaults, settings.json and hook.sh unchanged", "result": "pass"}
+  ]
+}

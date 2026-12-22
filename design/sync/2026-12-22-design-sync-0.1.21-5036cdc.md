@@ -1,5 +1,7 @@
 # Design sync: tokenpanda 0.1.21, 2026-12-22, at 5036cdc
 
+Base: 5036cdc
+
 Built screens of the signed and notarised 0.1.21 build of commit 5036cdc next to the approved drawings. Version: 0.1.21. Reviewer: an independent checker that did not write the UI code.
 
 Built: the release build itself in a real window, not a render. build/tokenpanda-0.1.21.zip (SHA-256 50c358b7..., built from 5036cdc, signed and notarised) was installed with ditto in a tart VM (macOS 26.6.2, 25G83, 1024 x 768 points at 2x) and fed by stand-in sessions (weekly 90%, 5h 30%, two open sessions, transcripts for four models). The panel was shot through the VNC bridge, cropped to the inside of the panel's rounded box (no arrow, no desktop) and reduced to 380 px wide JPEG with sips. As at 383bc78, no `--snapshot` render: the release binary has no snapshot mode and no source went into the VM.
