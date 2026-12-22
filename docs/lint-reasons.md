@@ -4,7 +4,7 @@ The apple-native lint (`lint.py Sources`) warns on UI timed by a delay. These th
 the app, so no state or task can drive them. The release gate reads this file: every kept warning is named here by
 file and line, with the function, so a moved line is easy to find again.
 
-- Sources/App/Controller.swift:123 (applicationDidFinishLaunching): the first launch checks once, 5 s after start, whether macOS shows the menu bar
+- Sources/App/Controller.swift:127 (applicationDidFinishLaunching): the first launch checks once, 5 s after start, whether macOS shows the menu bar
   item (macOS 26 can keep a new item switched off, a full bar hides it behind the notch). The menu bar sends no event
   when an item is placed, so a later look is the only way.
 - Sources/App/ControllerHiddenIcon.swift:19 (checkItemShows): the same check tries again every 30 s, at most 10 times, while the screen is
