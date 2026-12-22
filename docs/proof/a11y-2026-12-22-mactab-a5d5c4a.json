@@ -1,0 +1,71 @@
+{
+  "version": "0.1.21",
+  "base": "f1da2e6",
+  "partial": [
+    "Sources/Text/Grammar.swift",
+    "Sources/Text/GrammarProcesses.swift",
+    "Sources/Text/Line.swift",
+    "Sources/UI/LineView.swift",
+    "Sources/UI/LineViewKeys.swift",
+    "Sources/UI/LineViewAccess.swift",
+    "Sources/UI/PanelTab.swift",
+    "Sources/MacStats/MacSampler.swift"
+  ],
+  "covers_note": "partial rerun of the Mac tab only: the keyboard steps the 5036cdc record left out, and one VoiceOver walk of the tab",
+  "where": "tart VM, clone of ghcr.io/cirruslabs/macos-tahoe-base (f747a198), macOS 26.6.2 (25G83), 1024 x 768 points at 2x, 4 cores, 8 GB, the signed and notarised tokenpanda-0.1.21.zip 32cca825 built from a5d5c4a, installed fresh with ditto (codesign valid, stapler validate worked), keyboard navigation on (AppleKeyboardUIMode 3)",
+  "by": "independent flow test 22.12.2026, keys sent through the VNC bridge with VoiceOver off; the focus ring read from a panel shot after every key; then one VoiceOver walk moved by keys and read from its caption panel (its AppleScript control is off on this image); raw outputs kept with the private flow test report of a5d5c4a",
+  "voiceover": [
+    {
+      "screen": "Mac tab",
+      "step": "Shift Tab to the Mac tab, VO Shift Up out of the tab group, then VO Right through every stop to the key line (10 moves, then 4 more)",
+      "heard": "Out of Tabs, tab group; CPU 5%, user 3%, system 2%, 4 cores, text; Memory 4.7 of 8 gigabytes, 59%, free 3.3 gigabytes, swap 0.0 gigabytes, pressure normal, image; Processes by CPU, text; VoiceOver, 6.4% CPU, 46 MB memory, text; MauiAUSP, 4.8% CPU, 40 MB memory, text; secd, 0.2% CPU, 6 MB memory, text; Python, 0.1% CPU, 9 MB memory, text; Terminal, 0.1% CPU, 79 MB memory, text; Esc closes  Tab switches, text (the end, it stays there on the 4 more moves)",
+      "result": "pass"
+    }
+  ],
+  "keyboard": [
+    {
+      "screen": "Mac tab",
+      "key": "panel open on the Claude tab, Tab",
+      "got": "the Mac tab shown, the focus ring visible around Mac",
+      "result": "pass"
+    },
+    {
+      "screen": "Mac tab",
+      "key": "Down nine times from the Mac tab",
+      "got": "the ring on Settings, CPU, Memory, then the five process rows one by one (the row's tooltip with its CPU and memory shown above it); the ninth Down kept it on the last row; the ring visible at every stop",
+      "result": "pass"
+    },
+    {
+      "screen": "Mac tab",
+      "key": "Up nine times from the last process row",
+      "got": "the first Up put the ring on row 3, not row 4 (the rows reorder on every refresh and the ring follows its process by name, spec 25.47; with no key pressed it was seen to move from row 3 to row 5 with its process); then row 2, row 1, Memory, CPU, Settings, Mac, Claude; the last Up kept it on Claude; the Mac tab stayed shown, the ring visible at every stop",
+      "result": "pass"
+    },
+    {
+      "screen": "Mac tab",
+      "key": "on the tab line: Right, Right, Right, Left, Space, Left, Return",
+      "got": "Right put the ring on Mac, then Settings, and the third Right kept it on Settings with Mac still shown; Left back to Mac; Space on Mac kept the Mac tab; Left to Claude; Return on Claude showed the Claude tab",
+      "result": "pass"
+    },
+    {
+      "screen": "Mac tab",
+      "key": "Tab, Shift Tab, Tab; then from the Mac tab Shift Tab three times and Tab four times",
+      "got": "Tab showed Mac, Shift Tab Claude, Tab Mac; Shift Tab went Claude, Settings, Mac and Tab Settings, Claude, Mac, Settings: the tabs wrap both ways and the selected tab carries the ring each time",
+      "result": "pass"
+    },
+    {
+      "screen": "Mac tab",
+      "key": "ring on CPU: Space, Return, keypad Enter; ring on the first process row: Space, Return",
+      "got": "nothing pressed: the Mac tab stayed shown, the ring stayed in place, the panel stayed open and the app ran on (the figures take no press)",
+      "result": "pass"
+    },
+    {
+      "screen": "Mac tab",
+      "key": "Esc; reopen by a click on the item; Down, Down; Esc",
+      "got": "Esc closed the panel, no tokenpanda window left; the reopened panel showed the Mac tab with no ring; the first Down brought the ring back on a process row without moving it, the second moved it one row down; Esc closed the panel again",
+      "result": "pass"
+    }
+  ],
+  "built_at": "a5d5c4a",
+  "base_note": "Sources at f1da2e6 are byte-identical to a5d5c4a (git diff a5d5c4a..f1da2e6 -- Sources is empty)."
+}
