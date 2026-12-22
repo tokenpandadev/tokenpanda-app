@@ -34,9 +34,10 @@ The Settings tab has no approved drawing, so there is no pair. What changed ther
 - Never asked: 2026-12-22/built-settings-never-light-a5d5c4a.jpg. No note under Nudge, as at 5036cdc.
 - Question open: 2026-12-22/built-settings-wait-light-a5d5c4a.jpg and built-settings-wait-dark-a5d5c4a.jpg. "Notifications wait for your answer" in the dim colour of the other second lines, under Nudge and under Reopen sessions, indented as they are, no link colour.
 - Off: 2026-12-22/built-settings-off-light-a5d5c4a.jpg and built-settings-off-dark-a5d5c4a.jpg. "Notifications are off in System Settings" in the link colour under both rows, as at 5036cdc.
+- Allowed: 2026-12-22/built-settings-allowed-light-a5d5c4a.jpg and built-settings-allowed-dark-a5d5c4a.jpg. After Allow on the macOS banner: no note under Nudge or under Reopen sessions, the pop-up right under Reopen, in light and dark.
 
 All lines inside the panel in both modes; nothing cut or overlapping.
 
 ## Not checked here
 
-Renders from source (the release binary has no snapshot mode). The Settings tab with notifications allowed: see the flow test report for whether that state was reached. The Mac tab pair (the VM has no GPU or battery, as at 5036cdc).
+Renders from source (the release binary has no snapshot mode). The Mac tab pair (the VM has no GPU or battery, as at 5036cdc).
