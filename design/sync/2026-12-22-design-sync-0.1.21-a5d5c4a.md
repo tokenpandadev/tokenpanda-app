@@ -1,6 +1,7 @@
 # Design sync: tokenpanda 0.1.21, 2026-12-22, partial at a5d5c4a
 
-Base: a5d5c4a
+Base: f1da2e6
+Built and driven at a5d5c4a; Sources at f1da2e6 are byte-identical (git diff a5d5c4a..f1da2e6 -- Sources is empty).
 Partial: Sources/App/AppSteps.swift, Sources/App/Notifier.swift, Sources/App/Seams.swift, Sources/App/Settings.swift, Sources/Text/Grammar.swift, Sources/UI/NotificationPermission.swift
 
 Built screens of the signed and notarised 0.1.21 build of commit a5d5c4a next to the approved drawings. Version: 0.1.21. Reviewer: an independent checker that did not write the UI code. This is a partial rerun sized to the change: the full sync is design/sync/2026-12-22-design-sync-0.1.21-5036cdc.md, and since 5036cdc only the six files above changed (`git diff --stat 5036cdc a5d5c4a -- Sources`), for the notification question (spec section 9, 25.91 to 25.93). Sources at f1da2e6 are the same bytes as at a5d5c4a.
