@@ -32,6 +32,8 @@ public enum NotificationPermission: Sendable, Equatable {
 /// tick of Nudge or Reopen sessions. The mark lives in the preferences, so a quit or a restart keeps it. Any reply
 /// but Allow, a failed request included, followed by a denied read is a denial: off has a link to System Settings
 /// that ends it, while a denial read as an open question would be asked about at every launch with no end.
+/// In the VM run of the signed 0.1.21 (a5d5c4a) macOS 26 showed no second alert for that later ask: the request came
+/// back at once with an error and no grant, so the open question ends as off, with the link to System Settings.
 @MainActor
 public final class PermissionReader {
     public private(set) var state: NotificationPermission
