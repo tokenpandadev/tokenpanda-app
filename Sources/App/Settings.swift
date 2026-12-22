@@ -34,6 +34,8 @@ enum Settings {
     static let hookPreviousCommand = "hookPreviousCommand"
     // the user's refreshInterval Install lowered, for Remove without the backup
     static let hookPreviousRefresh = "hookPreviousRefresh"
+    /// The notification question was asked and not answered yet: a denied read is macOS's state, not the user's (S2d).
+    static let notificationQuestionOpen = "notificationQuestionOpen"
 
     /// The fallback keys per settings folder: the old names for ~/.claude, a suffix for every other folder.
     static func previousCommandKey(_ id: String?) -> String { id.map { hookPreviousCommand + "." + $0 } ?? hookPreviousCommand }

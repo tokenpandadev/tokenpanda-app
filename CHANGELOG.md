@@ -13,7 +13,7 @@
 - The zip holds no ._ files any more. Unzipped with unzip in Terminal, the app used to fail codesign --verify with "a sealed resource is missing or invalid".
 - A session's context keeps its decimal on a round figure ("194.0k"), so the percent after it no longer shifts.
 - VoiceOver follows the first arrow key after the panel opens again.
-- Settings no longer says notifications are off when the permission question went unanswered; the question comes at most once a launch.
+- While the notifications question is not answered, Settings says "Notifications wait for your answer" instead of "Notifications are off", also when the question went away unanswered; each launch asks again once, at its first nudge, until you answer, and never after you answered.
 - brew uninstall --zap keeps your status line from before Install in statusline-before-tokenpanda.json beside settings.json when settings.json no longer holds tokenpanda's entry or is gone, also after the app has run since, instead of trashing it with the data folder; running the zap again makes no second copy.
 - Remove the status line entry in Settings keeps your status line from before Install the same way, beside settings.json, when settings.json no longer holds tokenpanda's entry or is gone (Settings offers Remove there while another settings folder still has the entry); it used to delete it.
 - Install keeps the status line saved by an earlier Install beside settings.json before it saves the one it now finds, when you changed the status line in between; it used to write over it.

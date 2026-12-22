@@ -12,10 +12,15 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     typealias State = NotificationPermission
     var state: State { available ? reader.state : .unavailable }
     private let available: Bool
-    /// The order of reads and answers (PermissionReader, tested); the centre is asked only while available.
-    private let reader = PermissionReader(
+    /// The order of reads and answers (PermissionReader, tested); the centre and the preferences are reached only while
+    /// available, so the reader is made at its first use, which needs the bundle.
+    private lazy var reader = PermissionReader(
+        questionOpen: Settings.bool(Settings.notificationQuestionOpen),
         read: { NotificationPermission.from(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus) },
-        ask: { (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])) ?? false })
+        ask: {
+            do { return try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) } catch { return nil }
+        },
+        remember: { Settings.set(Settings.notificationQuestionOpen, $0) })
     nonisolated static let reopenCategory = NotificationClick.reopenCategory
     nonisolated static let reopenAction = NotificationClick.reopenAction
     nonisolated static let endedCategory = NotificationClick.endedCategory
@@ -42,14 +47,16 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
                 UNNotificationCategory(identifier: Self.endedCategory, actions: [reopen], intentIdentifiers: [])]
     }
 
-    var noteForSettings: String? { Self.note(for: state) }
+    var noteForSettings: String? { Self.note(for: state, questionOpen: available && reader.questionOpen) }
 
-    /// The Settings note for a permission state.
-    static func note(for state: State) -> String? {
+    /// The Settings note for a permission state: off is a link to System Settings; a question asked and not answered
+    /// yet says so, plain, since the answer is macOS's alert (0.1.21, S2d); never asked says nothing.
+    static func note(for state: State, questionOpen: Bool = false) -> String? {
         switch state {
         case .denied: return Grammar.notificationsOff
         case .unavailable: return "Notifications need the app bundle"
-        default: return nil
+        case .undecided: return questionOpen ? Grammar.notificationsAsked : nil
+        case .allowed: return nil
         }
     }
 
@@ -64,7 +71,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// Posts, asking for permission first when the user was never asked: the prompt comes with the first notification
+    /// Posts, asking for permission first when the user never answered: the prompt comes with the first notification
     /// that is due, not at launch.
     func postAsking(title: String, body: String, id: String, category: String? = nil) {
         Task { @MainActor in
@@ -88,8 +95,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         Task { @MainActor in await authorize() }
     }
 
-    /// Asks only when the user was never asked; otherwise takes what System Settings says now, so a nudge after the
-    /// user turned notifications back on is posted.
+    /// Asks when the user never answered, once a launch; otherwise takes what System Settings says now, so a nudge after
+    /// the user turned notifications back on is posted.
     func authorize() async {
         guard available else { return }
         await reader.authorize()

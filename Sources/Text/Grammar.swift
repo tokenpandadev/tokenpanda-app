@@ -50,6 +50,8 @@ public enum Spoken {
 
 public enum Grammar {
     public static let notificationsOff = "Notifications are off in System Settings"
+    /// The notification question was asked and not answered yet (0.1.21, S2d).
+    public static let notificationsAsked = "Notifications wait for your answer"
 
     /// The window that says the app runs while its menu bar icon is not visible. From macOS 26 an app's icon can be
     /// switched off in System Settings, Menu Bar, and a button opens that pane; before, only Apple's own items have a

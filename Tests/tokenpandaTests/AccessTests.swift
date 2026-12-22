@@ -262,6 +262,12 @@ struct AccessTests {
         // any other note stays help text, not a control
         let quiet = Grammar.settingsTab(SettingsTab(macInBar: false, nudges: true, listPrice: true, nudgeNote: "Notifications need the app bundle"))
         #expect(!Controls.extract(quiet).contains { $0.action == .openNotificationSettings })
+        // the open question (S2d) is help text too, whole on one line, under Nudge and under Reopen while that is on
+        let open = Grammar.settingsTab(SettingsTab(macInBar: false, nudges: true, listPrice: true, nudgeNote: Grammar.notificationsAsked,
+                                                   restoreSessions: true))
+        #expect(!Controls.extract(open).contains { $0.action == .openNotificationSettings })
+        #expect(open.map(\.plain).filter { $0 == "     Notifications wait for your answer" }.count == 2)
+        #expect(Controls.extract(open).filter { $0.kind == .checkbox && $0.help == Grammar.notificationsAsked }.count == 1)
         #expect(plain.contains("     one entry in ~/.claude/settings.json"))
         #expect(plain.contains("     a closed lid on battery still sleeps"))
     }
@@ -854,8 +860,7 @@ extension AccessTests {
 
     /// S2d (VM runs 77b46cf, dbeccb6, 383bc78): a fresh home showed "Notifications are off in System Settings" while
     /// the system held no decision for the app. The prompt's answer alone never makes the state denied: after a "no"
-    /// (the request failed, or the prompt went away unanswered) the system is read again and decides; and the app asks
-    /// once a launch, so a nudge every pass never asks again.
+    /// the system is read again and decides; and the app asks once a launch, so a nudge every pass never asks again.
     @Test @MainActor func anUnansweredPromptIsNotADenial() async {
         @MainActor final class Center {
             var permission = NotificationPermission.undecided   // never asked: notDetermined

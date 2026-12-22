@@ -433,13 +433,13 @@ window.FLOWS = [
   "steps": [
    {
     "n": "1",
-    "text": "Permission is asked when the first nudge is due or Nudge is ticked, not at launch, and at most once a launch: a banner that goes away unanswered leaves the question open and no note (0.1.21, spec 25.77).",
+    "text": "Permission is asked when the first nudge is due or Nudge is ticked, not at launch, and at most once a launch. Until it is answered Settings says \"Notifications wait for your answer\", also after the banner went away unanswered, and each launch asks again once; after an answer, never again (0.1.21, spec 25.77, 25.91).",
     "screens": [
      "pop-settings"
     ],
     "do": "Allow.",
     "now": "works",
-    "ev": "Notifier.postAsking and requestIfNeeded; test anUnansweredPromptIsNotADenial.",
+    "ev": "Notifier.postAsking and requestIfNeeded; tests anUnansweredPromptIsNotADenial, aQuestionLeftOpenIsAskedAgainAtTheNextLaunch.",
     "walk": "start"
    },
    {
@@ -477,7 +477,7 @@ window.FLOWS = [
    },
    {
     "n": "5",
-    "text": "Notifications denied (the system says so, not a banner left unanswered): \"Notifications are off in System Settings\" under Nudge, and under Reopen while it is on, in the accent, a link the keyboard and VoiceOver reach, said once.",
+    "text": "Notifications denied (the user answered, not a banner left unanswered): \"Notifications are off in System Settings\" under Nudge, and under Reopen while it is on, in the accent, a link the keyboard and VoiceOver reach, said once.",
     "screens": [
      "pop-settings-denied"
     ],

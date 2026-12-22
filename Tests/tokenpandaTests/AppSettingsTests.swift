@@ -92,9 +92,10 @@ extension AppSuite {
         @Test func theSettingsKeysKeepTheirNames() {
             let keys = [Settings.macFiguresInBar, Settings.nudges, Settings.listPriceEquivalent, Settings.keepAwake, Settings.keepAwakeWhileOpen,
                         Settings.restoreSessions, Settings.reopenApp, Settings.hookPreviousCommand, Settings.hookPreviousRefresh,
-                        NudgeRules.weeklyKey, NudgeRules.fiveHourKey, Controller.hiddenHintKey]
+                        NudgeRules.weeklyKey, NudgeRules.fiveHourKey, Controller.hiddenHintKey, Settings.notificationQuestionOpen]
             #expect(keys == ["macFiguresInBar", "nudges", "listPriceEquivalent", "keepAwake", "keepAwakeWhileOpen", "restoreSessions", "reopenApp",
-                             "hookPreviousCommand", "hookPreviousRefresh", "nudgedWeeklyWindow", "nudgedFiveHourWindow", "hiddenItemHintShown"])
+                             "hookPreviousCommand", "hookPreviousRefresh", "nudgedWeeklyWindow", "nudgedFiveHourWindow", "hiddenItemHintShown",
+                             "notificationQuestionOpen"])
         }
 
         @Test func registerGivesTheDefaultsOfSectionTen() async throws {
@@ -112,6 +113,7 @@ extension AppSuite {
                 #expect(rig.store.values[Settings.nudges] as? Bool == false)
                 Settings.set(Settings.keepAwake, true)
                 #expect(rig.store.values[Settings.keepAwake] as? Bool == true)
+                #expect(!Settings.bool(Settings.notificationQuestionOpen))   // never asked: no open question
             }
         }
 
@@ -177,6 +179,9 @@ extension AppSuite {
             #expect(Notifier.note(for: .denied) == Grammar.notificationsOff)
             #expect(Notifier.note(for: .allowed) == nil)
             #expect(Notifier.note(for: .undecided) == nil)
+            #expect(Notifier.note(for: .undecided, questionOpen: true) == Grammar.notificationsAsked)
+            #expect(Notifier.note(for: .denied, questionOpen: true) == Grammar.notificationsOff)
+            #expect(Notifier.note(for: .unavailable, questionOpen: true) == "Notifications need the app bundle")
             let r = n.request(title: "Title", body: "Body", id: "reopen-1", category: "reopen")
             #expect(r.content.title == "Title" && r.content.body == "Body" && r.identifier == "reopen-1")
             #expect(r.content.categoryIdentifier == "reopen")

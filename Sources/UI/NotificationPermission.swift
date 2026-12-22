@@ -24,22 +24,38 @@ public enum NotificationPermission: Sendable, Equatable {
 /// started before a newer read, or before the answer to the prompt, is stale and must not write over them; a counter
 /// orders them. The Notifier gives it the notification centre's read and prompt; the tests give it their own, to play
 /// the orders out (0.1.15, audit F-4).
+///
+/// The question that was asked and not answered yet is kept apart from a denial (0.1.21, S2d): macOS 26 reports denied
+/// while its permission alert is still up, and again on later launches when the alert went away unanswered. So once
+/// the app asked, a denied read counts only after the user answered: until then the state stays undecided, Settings
+/// says the question is open, and the next launch asks again. The mark lives in the preferences, so a quit or a
+/// restart keeps it.
 @MainActor
 public final class PermissionReader {
     public private(set) var state: NotificationPermission
+    /// Asked and not answered yet, by this launch or an earlier one.
+    public private(set) var questionOpen: Bool
     private let read: @MainActor () async -> NotificationPermission
-    private let ask: @MainActor () async -> Bool
+    /// The prompt: true for Allow, false for an answer that is not Allow, nil when the request failed and asked nothing.
+    private let ask: @MainActor () async -> Bool?
+    /// Keeps questionOpen across launches.
+    private let remember: @MainActor (Bool) -> Void
     /// Counts reads and answers, so only the newest one sets the state.
     private var ticket = 0
+    /// The prompt came back this launch with an answer other than Allow: the next denied read is the user's.
+    private var answeredNo = false
     /// When the last read started; while notifications are off the feed passes read again at most this often.
     public private(set) var lastRead: Date?
     public static let deniedReread: TimeInterval = 60
 
-    public init(state: NotificationPermission = .undecided, read: @escaping @MainActor () async -> NotificationPermission,
-                ask: @escaping @MainActor () async -> Bool) {
+    public init(state: NotificationPermission = .undecided, questionOpen: Bool = false,
+                read: @escaping @MainActor () async -> NotificationPermission,
+                ask: @escaping @MainActor () async -> Bool?, remember: @escaping @MainActor (Bool) -> Void = { _ in }) {
         self.state = state
+        self.questionOpen = questionOpen
         self.read = read
         self.ask = ask
+        self.remember = remember
     }
 
     /// Whether a feed pass may read the permission now: always, except while it is off, then once a minute. The panel's
@@ -49,40 +65,77 @@ public final class PermissionReader {
         return now.timeIntervalSince(last) >= Self.deniedReread
     }
 
-    /// Reads what the user decided, without asking. True when the state moved; a stale reply changes nothing.
+    /// Reads what the user decided, without asking. True when the state or the open question moved; a stale reply
+    /// changes nothing.
     @discardableResult
     public func refresh(now: Date = Date()) async -> Bool {
         lastRead = now
         ticket += 1
         let mine = ticket
-        let now = await read()
+        let read = await read()
         guard mine == ticket else { return false }
-        let before = state
-        state = now
-        return state != before
+        return take(read)
     }
 
     /// Whether this launch asked already: an app whose request went unanswered is not asked at every nudge.
     public private(set) var asked = false
 
-    /// Asks only when the user was never asked, once a launch; otherwise takes what System Settings says now.
+    /// Asks when the user never answered, once a launch; otherwise takes what System Settings says now.
     public func authorize(now: Date = Date()) async {
         lastRead = now
         ticket += 1
         let mine = ticket
         let read = await read()
         // a refresh that started later and answered first is newer: this read is dropped (0.1.19, review; spec 9)
-        if mine == ticket { state = read }
+        if mine == ticket { take(read) }
         guard state == .undecided, !asked else { return }
         asked = true
-        let ok = await ask()
+        let openBefore = questionOpen
+        setOpen(true)   // before the prompt: a quit while it is up leaves the question open for the next launch
+        let answer = await ask()
         ticket += 1   // the answer is newer than any read that started while the prompt was up
-        if ok { state = .allowed; return }
-        // a "no" is a denial only when the system says so: a request that failed, or a prompt that went away
-        // unanswered, leaves the app undecided, and "Notifications are off" would not be true (S2d, VM runs of 0.1.21)
+        switch answer {
+        case true?:
+            state = .allowed
+            setOpen(false)
+            return
+        case false?:
+            answeredNo = true
+        case nil:
+            setOpen(openBefore)   // the request failed: nothing was asked
+        }
+        // a "no" is a denial only when the system says so: a prompt that went away unanswered leaves the app
+        // undecided, and "Notifications are off" would not be true (S2d, VM runs of 0.1.21)
         let mineAfter = ticket
         let after = await self.read()
-        if mineAfter == ticket { state = after }
+        if mineAfter == ticket { take(after) }
+    }
+
+    /// Takes a read of System Settings. Allowed answers the question; denied counts only once the question was
+    /// answered, otherwise it is macOS's state while its alert is up or after it went away unanswered. True when the
+    /// state or the open question moved.
+    @discardableResult
+    private func take(_ read: NotificationPermission) -> Bool {
+        let before = (state, questionOpen)
+        switch read {
+        case .allowed:
+            setOpen(false)
+            state = .allowed
+        case .denied where questionOpen && !answeredNo:
+            state = .undecided
+        case .denied:
+            setOpen(false)
+            state = .denied
+        case .undecided, .unavailable:
+            state = read
+        }
+        return before != (state, questionOpen)
+    }
+
+    private func setOpen(_ open: Bool) {
+        guard open != questionOpen else { return }
+        questionOpen = open
+        remember(open)
     }
 }
 

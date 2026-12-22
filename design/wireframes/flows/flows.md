@@ -57,11 +57,11 @@ Diagram: 03-read-the-panel.mmd
 
 Diagram: 04-nudges.mmd
 
-1. Permission is asked when the first nudge is due or Nudge is ticked, not at launch, and at most once a launch: a banner that goes away unanswered leaves the question open and no note (0.1.21, spec 25.77).
+1. Permission is asked when the first nudge is due or Nudge is ticked, not at launch, and at most once a launch. Until it is answered Settings says "Notifications wait for your answer", also after the banner went away unanswered, and each launch asks again once; after an answer, never again (0.1.21, spec 25.77, 25.91).
 2. The weekly passes 80% while a session feeds: "Weekly at 80%" (the percentage when it fires) with the countdown and the landing time, once per weekly window.
 3. 15 minutes before the 5h reset: "5h window ends in 15 min" with the percentage, once per window.
 4. No 5h nudge from a window the plan no longer has.
-5. Notifications denied (the system says so, not a banner left unanswered): "Notifications are off in System Settings" under Nudge, and under Reopen while it is on, in the accent, a link the keyboard and VoiceOver reach, said once.
+5. Notifications denied (the user answered, not a banner left unanswered): "Notifications are off in System Settings" under Nudge, and under Reopen while it is on, in the accent, a link the keyboard and VoiceOver reach, said once.
 6. The click opens System Settings, Notifications, at tokenpanda.
 7. Notifications turned on in System Settings count at once: the note goes at the next open of the popover, and the next nudge is posted, no restart.
 8. No nudge comes from stale figures: an hour without a session and the nudges wait.
