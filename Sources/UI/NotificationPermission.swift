@@ -20,6 +20,16 @@ public enum NotificationPermission: Sendable, Equatable {
     }
 }
 
+/// What the permission prompt came back with.
+public enum NotificationPromptReply: Sendable, Equatable {
+    /// The user chose Allow.
+    case allowed
+    /// An answer that is not Allow, or macOS refusing the request because notifications are not allowed for the app.
+    case notAllowed
+    /// The request failed: no answer, and no question of its own.
+    case failed
+}
+
 /// The permission as the newest read or answer says it. A read of System Settings is asynchronous, so a reply that
 /// started before a newer read, or before the answer to the prompt, is stale and must not write over them; a counter
 /// orders them. The Notifier gives it the notification centre's read and prompt; the tests give it their own, to play
@@ -38,8 +48,8 @@ public final class PermissionReader {
     /// Asked and not answered yet, by this launch or an earlier one.
     public private(set) var questionOpen: Bool
     private let read: @MainActor () async -> NotificationPermission
-    /// The prompt: true for Allow, false for an answer that is not Allow, nil when the request failed.
-    private let ask: @MainActor () async -> Bool?
+    /// The prompt.
+    private let ask: @MainActor () async -> NotificationPromptReply
     /// Keeps questionOpen across launches.
     private let remember: @MainActor (Bool) -> Void
     /// Counts reads and answers, so only the newest one sets the state.
@@ -52,7 +62,8 @@ public final class PermissionReader {
 
     public init(state: NotificationPermission = .undecided, questionOpen: Bool = false,
                 read: @escaping @MainActor () async -> NotificationPermission,
-                ask: @escaping @MainActor () async -> Bool?, remember: @escaping @MainActor (Bool) -> Void = { _ in }) {
+                ask: @escaping @MainActor () async -> NotificationPromptReply,
+                remember: @escaping @MainActor (Bool) -> Void = { _ in }) {
         self.state = state
         self.questionOpen = questionOpen
         self.read = read
@@ -105,16 +116,16 @@ public final class PermissionReader {
         asked = true
         let openBefore = questionOpen
         setOpen(true)   // before the prompt: a quit while it is up leaves the question open for the next launch
-        let answer = await ask()
+        let reply = await ask()
         ticket += 1   // the answer is newer than any read that started while the prompt was up
-        switch answer {
-        case true?:
+        switch reply {
+        case .allowed:
             state = .allowed
             setOpen(false)
             return
-        case false?:
+        case .notAllowed:
             cameBackNo = true
-        case nil:
+        case .failed:
             cameBackNo = true
             setOpen(openBefore)   // the request failed: it opened no question of its own
         }

@@ -19,20 +19,30 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     /// The reader on the given centre, its open question kept under Settings.notificationQuestionOpen.
     static func reader(read: @escaping @MainActor () async -> NotificationPermission,
-                       ask: @escaping @MainActor () async -> Bool?) -> PermissionReader {
+                       ask: @escaping @MainActor () async -> NotificationPromptReply) -> PermissionReader {
         PermissionReader(questionOpen: Settings.bool(Settings.notificationQuestionOpen), read: read, ask: ask,
                          remember: { Settings.set(Settings.notificationQuestionOpen, $0) })
     }
 
     /// The system's centre. A request the system refuses because notifications are not allowed for the app is an
-    /// answer (false); any other error is a request that failed (nil).
+    /// answer (not allowed); any other error is a request that failed.
     static func systemReader() -> PermissionReader {
-        reader(read: { NotificationPermission.from(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus) },
-               ask: {
-                   do { return try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) } catch {
-                       return (error as? UNError)?.code == .notificationsNotAllowed ? false : nil
-                   }
-               })
+        reader(read: systemRead, ask: systemAsk)
+    }
+
+    /// What System Settings says now, without asking.
+    private static func systemRead() async -> NotificationPermission {
+        NotificationPermission.from(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus)
+    }
+
+    /// The system's prompt, its reply named.
+    private static func systemAsk() async -> NotificationPromptReply {
+        do {
+            let allowed = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
+            return allowed ? .allowed : .notAllowed
+        } catch {
+            return (error as? UNError)?.code == .notificationsNotAllowed ? .notAllowed : .failed
+        }
     }
     nonisolated static let reopenCategory = NotificationClick.reopenCategory
     nonisolated static let reopenAction = NotificationClick.reopenAction
@@ -121,8 +131,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         Task { @MainActor in await authorize() }
     }
 
-    /// Asks when the user never answered, once a launch; otherwise takes what System Settings says now, so a nudge after
-    /// the user turned notifications back on is posted.
+    /// Asks when the user never answered, once a launch; otherwise takes what System Settings says now, so a nudge
+    /// after the user turned notifications back on is posted.
     func authorize() async {
         guard available else { return }
         await reader.authorize()

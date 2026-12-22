@@ -16,11 +16,11 @@ struct NotificationQuestionTests {
         var decided: NotificationPermission? = nil   // what the user answered; nil while nobody did
         var requested = false
         var asks = 0
-        var prompts: [CheckedContinuation<Bool?, Never>] = []
-        var replyAtOnce: Bool?? = nil                // a reply with no banner, as for an app macOS already decided
+        var prompts: [CheckedContinuation<NotificationPromptReply, Never>] = []
+        var replyAtOnce: NotificationPromptReply? = nil  // a reply with no banner, as for an app macOS already decided
         var stored: Bool? = nil                     // the preferences' mark, nil before the first ask
         func read() -> NotificationPermission { decided ?? (requested ? .denied : .undecided) }
-        func ask() async -> Bool? {
+        func ask() async -> NotificationPromptReply {
             asks += 1; requested = true
             if let reply = replyAtOnce { return reply }
             return await withCheckedContinuation { prompts.append($0) }
@@ -69,14 +69,14 @@ struct NotificationQuestionTests {
         #expect(mac.asks == 2)
         // Don't Allow: now denied is the user's, the mark goes, and no launch asks again
         mac.decided = .denied
-        mac.prompts[1].resume(returning: false)
+        mac.prompts[1].resume(returning: .notAllowed)
         #expect(await again.value)
         #expect(second.state == .denied && !second.questionOpen && mac.stored == false)
         #expect(Notifier.note(for: second.state, questionOpen: second.questionOpen) == Grammar.notificationsOff)
         let third = mac.launch()
         await third.authorize()
         #expect(third.state == .denied && mac.asks == 2)
-        mac.prompts[0].resume(returning: nil)
+        mac.prompts[0].resume(returning: .failed)
         await nudge.value
     }
 
@@ -88,7 +88,7 @@ struct NotificationQuestionTests {
         let a1 = Task { await r1.authorize() }
         #expect(await yes.settle { yes.prompts.count == 1 })
         yes.decided = .allowed
-        yes.prompts[0].resume(returning: true)
+        yes.prompts[0].resume(returning: .allowed)
         await a1.value
         #expect(r1.state == .allowed && !r1.questionOpen && yes.stored == false)
         // Allow later, in Notification Center after a quit: the next launch's read takes it, nothing is asked
@@ -102,7 +102,7 @@ struct NotificationQuestionTests {
         #expect(r3.questionOpen)
         await r3.authorize()
         #expect(r3.state == .allowed && !r3.questionOpen && late.stored == false && late.asks == 1)
-        late.prompts[0].resume(returning: nil)
+        late.prompts[0].resume(returning: .failed)
         await a2.value
         // provisional counts as an answer too (NotificationPermission.from)
         #expect(NotificationPermission.from(.provisional) == .allowed)
@@ -112,7 +112,7 @@ struct NotificationQuestionTests {
         let a4 = Task { await r4.authorize() }
         #expect(await no.settle { no.prompts.count == 1 })
         no.decided = .denied
-        no.prompts[0].resume(returning: false)
+        no.prompts[0].resume(returning: .notAllowed)
         await a4.value
         await r4.refresh()
         #expect(r4.state == .denied && !r4.questionOpen && no.stored == false)
@@ -124,11 +124,11 @@ struct NotificationQuestionTests {
     @Test @MainActor func aFailedRequestOpensNoQuestionAndADeniedReadAfterItIsADenial() async {
         @MainActor final class Store { var mark: Bool? }
         let store = Store()
-        let reader = PermissionReader(read: { .undecided }, ask: { nil }, remember: { store.mark = $0 })
+        let reader = PermissionReader(read: { .undecided }, ask: { .failed }, remember: { store.mark = $0 })
         await reader.authorize()
         #expect(reader.state == .undecided && !reader.questionOpen && store.mark != true)
         #expect(Notifier.note(for: reader.state, questionOpen: reader.questionOpen) == nil)
-        let later = PermissionReader(questionOpen: true, read: { .denied }, ask: { nil }, remember: { store.mark = $0 })
+        let later = PermissionReader(questionOpen: true, read: { .denied }, ask: { .failed }, remember: { store.mark = $0 })
         await later.refresh()
         #expect(later.state == .undecided && later.questionOpen)        // before the ask: still the open question
         await later.authorize()
@@ -143,7 +143,7 @@ struct NotificationQuestionTests {
     /// Settings that ends it, never "wait" with no end; the VM run says which macOS does.
     @Test @MainActor func aFalseReplyWithNoDecisionReadsOffWithItsLink() async {
         let mac = Mac26Centre()
-        mac.replyAtOnce = .some(false)            // no one answered: decided stays nil, macOS reads denied
+        mac.replyAtOnce = .notAllowed            // no one answered: decided stays nil, macOS reads denied
         let r = mac.launch()
         await r.authorize()
         #expect(mac.decided == nil && mac.asks == 1)
@@ -162,7 +162,7 @@ struct NotificationQuestionTests {
         let mac = Mac26Centre()
         mac.stored = true
         mac.decided = .denied
-        mac.replyAtOnce = .some(false)
+        mac.replyAtOnce = .notAllowed
         let r = mac.launch()
         await r.refresh()                          // launch
         #expect(mac.asks == 0 && r.state == .undecided)
@@ -173,7 +173,7 @@ struct NotificationQuestionTests {
         #expect(mac.asks == 1)
         // the same with a request that throws (macOS refusing it), and with a never asked user: the open never asks
         let thrown = Mac26Centre()
-        thrown.stored = true; thrown.decided = .denied; thrown.replyAtOnce = .some(nil)
+        thrown.stored = true; thrown.decided = .denied; thrown.replyAtOnce = .failed
         let t = thrown.launch()
         await t.refreshAsking()
         #expect(t.state == .denied && thrown.stored == false)
@@ -204,7 +204,7 @@ extension AppSuite {
                 #expect(made == 1 && mac.asks == 0)
                 #expect(n.state == .undecided && n.noteForSettings == Grammar.notificationsAsked)
                 // the open of the panel asks; Allow clears the mark in the store
-                mac.replyAtOnce = .some(true)                         // Allow in the banner
+                mac.replyAtOnce = .allowed                         // Allow in the banner
                 #expect(await n.settle(askIfOpen: true))
                 #expect(mac.asks == 1 && n.state == .allowed && n.noteForSettings == nil)
                 #expect(rig.store.values[Settings.notificationQuestionOpen] as? Bool == false)
@@ -222,7 +222,7 @@ extension AppSuite {
                 #expect(await n.settle(askIfOpen: true) == false)    // asked this launch: the open only reads
                 #expect(mac.asks == 1 && n.noteForSettings == Grammar.notificationsAsked)
                 mac.decided = .denied
-                mac.prompts[0].resume(returning: false)
+                mac.prompts[0].resume(returning: .notAllowed)
                 await ask.value
                 #expect(n.noteForSettings == Grammar.notificationsOff)
                 #expect(rig.store.values[Settings.notificationQuestionOpen] as? Bool == false)
@@ -232,7 +232,7 @@ extension AppSuite {
         @Test func outsideABundleTheReaderIsNeverMade() async throws {
             try await Rig.with { rig in
                 var made = 0
-                let n = Notifier(available: false, reader: { made += 1; return PermissionReader(read: { .denied }, ask: { nil }) })
+                let n = Notifier(available: false, reader: { made += 1; return PermissionReader(read: { .denied }, ask: { .failed }) })
                 #expect(await n.settle(askIfOpen: true) == false)
                 await n.authorize()
                 #expect(n.state == .unavailable && !n.mayRead(now: Date()) && n.noteForSettings == "Notifications need the app bundle")

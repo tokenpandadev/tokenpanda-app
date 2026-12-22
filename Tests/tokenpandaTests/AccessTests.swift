@@ -792,9 +792,9 @@ extension AccessTests {
     /// Replies the test hands out by hand, in any order.
     @MainActor final class Replies {
         var reads: [CheckedContinuation<NotificationPermission, Never>] = []
-        var asks: [CheckedContinuation<Bool, Never>] = []
+        var asks: [CheckedContinuation<NotificationPromptReply, Never>] = []
         func read() async -> NotificationPermission { await withCheckedContinuation { reads.append($0) } }
-        func ask() async -> Bool { await withCheckedContinuation { asks.append($0) } }
+        func ask() async -> NotificationPromptReply { await withCheckedContinuation { asks.append($0) } }
         /// Lets the started tasks run until they wait; bounded, so a wrong order fails instead of hanging.
         func settle(_ done: () -> Bool) async -> Bool {
             for _ in 0..<1000 where !done() { await Task.yield() }
@@ -829,7 +829,7 @@ extension AccessTests {
         // the popover opens while the prompt is up: a read starts
         let during = Task { await reader.refresh() }
         #expect(await r.settle { r.reads.count == 2 })
-        r.asks[0].resume(returning: true)
+        r.asks[0].resume(returning: .allowed)
         await auth.value
         #expect(reader.state == .allowed)
         // its reply started before the answer: dropped
@@ -847,7 +847,7 @@ extension AccessTests {
     @Test @MainActor func aChangeInSystemSettingsIsReportedOnce() async {
         @MainActor final class SystemSettings { var permission = NotificationPermission.denied }
         let system = SystemSettings()
-        let reader = PermissionReader(state: .denied, read: { system.permission }, ask: { false })
+        let reader = PermissionReader(state: .denied, read: { system.permission }, ask: { .notAllowed })
         #expect(await reader.refresh() == false)        // nothing moved: the note stays, no render
         system.permission = .allowed                    // turned on in System Settings
         #expect(await reader.refresh())
@@ -865,7 +865,7 @@ extension AccessTests {
         @MainActor final class Center {
             var permission = NotificationPermission.undecided   // never asked: notDetermined
             var asks = 0
-            var answer = false
+            var answer = NotificationPromptReply.notAllowed
             var decides: NotificationPermission? = nil          // what the user picks while the prompt is up
         }
         let center = Center()
@@ -886,7 +886,7 @@ extension AccessTests {
         await r2.authorize()
         #expect(no.asks == 1 && r2.state == .denied)
         // Allow: allowed at once
-        let yes = Center(); yes.answer = true; yes.decides = .allowed
+        let yes = Center(); yes.answer = .allowed; yes.decides = .allowed
         let r3 = PermissionReader(read: { yes.permission }, ask: { yes.asks += 1; if let d = yes.decides { yes.permission = d }; return yes.answer })
         await r3.authorize()
         #expect(yes.asks == 1 && r3.state == .allowed)
@@ -1006,7 +1006,7 @@ extension AccessTests {
     @Test @MainActor func whileOffThePermissionIsReadAtMostOnceAMinute() async {
         // spec 20.6.7: feed passes every few seconds must not read System Settings each time while it is off
         let t0 = Date(timeIntervalSince1970: 1_762_000_000)
-        let reader = PermissionReader(read: { .denied }, ask: { false })
+        let reader = PermissionReader(read: { .denied }, ask: { .notAllowed })
         #expect(reader.mayRead(now: t0))                            // never read yet
         await reader.authorize(now: t0)
         #expect(reader.state == .denied)
@@ -1017,7 +1017,7 @@ extension AccessTests {
         await reader.refresh(now: t0.addingTimeInterval(70))
         #expect(!reader.mayRead(now: t0.addingTimeInterval(100)))
         // allowed or undecided: every pass may read
-        let on = PermissionReader(state: .allowed, read: { .allowed }, ask: { true })
+        let on = PermissionReader(state: .allowed, read: { .allowed }, ask: { .allowed })
         await on.refresh(now: t0)
         #expect(on.mayRead(now: t0.addingTimeInterval(1)))
     }
