@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.21, unreleased
+## 0.1.21, 2026-12-22
 
 - VoiceOver keeps its place on the Mac tab while the process rows reorder by CPU: each row stays where it is and says the process now there.
 - VoiceOver reads the grey line under Remove the status line entry as the button's help, not as a stop of its own.

@@ -39,14 +39,14 @@ if [ -n "$RESUME" ]; then
 elif xcrun notarytool submit "$ZIP" --keychain-profile "$PROFILE" --wait --timeout 2h --output-format json > "$OUT"; then
   rc=0; else rc=$?; fi
 id=$(plutil -extract id raw -o - "$OUT" 2>/dev/null || true)
-status=$(plutil -extract status raw -o - "$OUT" 2>/dev/null || true)
-echo "notary submission ${id:-unknown}: ${status:-no answer} (exit $rc)"
-if [ "$status" = "In Progress" ] && [ -n "$id" ]; then
+nstatus=$(plutil -extract status raw -o - "$OUT" 2>/dev/null || true)
+echo "notary submission ${id:-unknown}: ${nstatus:-no answer} (exit $rc)"
+if [ "$nstatus" = "In Progress" ] && [ -n "$id" ]; then
   # Apple has the zip; sending it again would count as a second submission, so the rerun waits for this one
   echo "still in progress at Apple; to wait for it without sending again: scripts/notarise.sh $VERSION $id"
   exit 1
 fi
-if [ "$status" != "Accepted" ]; then
+if [ "$nstatus" != "Accepted" ]; then
   # Apple's log names each problem by file; it holds no secret
   [ -z "$id" ] || xcrun notarytool log "$id" --keychain-profile "$PROFILE" || true
   exit 1
