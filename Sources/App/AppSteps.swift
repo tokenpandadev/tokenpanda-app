@@ -53,7 +53,8 @@ extension Controller {
         // this open, not one tick later (VM test 01.12.2026, A5: the line stayed old after the file was made)
         if hookStatusMayHaveMoved() { readHookStatus() }
         repeatOfferIfDue()
-        notifier.refreshState { [weak self] in self?.render() }   // a change in System Settings shows at once
+        // a change in System Settings shows at once; a question an earlier launch left open is asked again here
+        notifier.refreshState(askIfOpen: true) { [weak self] in self?.render() }
         show()
         startTimers(open: true)
     }

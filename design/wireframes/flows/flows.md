@@ -57,7 +57,7 @@ Diagram: 03-read-the-panel.mmd
 
 Diagram: 04-nudges.mmd
 
-1. Permission is asked when the first nudge is due or Nudge is ticked, not at launch, and at most once a launch. Until it is answered Settings says "Notifications wait for your answer", also after the banner went away unanswered, and each launch asks again once; after an answer, never again (0.1.21, spec 25.77, 25.91).
+1. Permission is asked when the first nudge is due or Nudge is ticked, not at launch, and at most once a launch.
 2. The weekly passes 80% while a session feeds: "Weekly at 80%" (the percentage when it fires) with the countdown and the landing time, once per weekly window.
 3. 15 minutes before the 5h reset: "5h window ends in 15 min" with the percentage, once per window.
 4. No 5h nudge from a window the plan no longer has.
@@ -65,6 +65,7 @@ Diagram: 04-nudges.mmd
 6. The click opens System Settings, Notifications, at tokenpanda.
 7. Notifications turned on in System Settings count at once: the note goes at the next open of the popover, and the next nudge is posted, no restart.
 8. No nudge comes from stale figures: an hour without a session and the nudges wait.
+9. A question not answered yet: Settings says "Notifications wait for your answer", also after the banner went away unanswered, and each launch asks again once (the first open of the panel, nudge or notice due, or tick of Nudge or Reopen sessions); after an answer, never again (0.1.21, spec 25.91, 25.92). Waiting for the VM run: unit tests only so far.
 
 ## 05 The 5 hour window removed for Ultra (30 Oct 2026)
 

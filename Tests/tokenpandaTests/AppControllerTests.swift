@@ -111,6 +111,7 @@ extension AppSuite {
                 await rig.until { rig.notifier.posts.count == 1 }
                 #expect(!rig.notifier.calls.contains("requestIfNeeded"))   // no permission prompt at launch
                 #expect(rig.notifier.calls.first == "refreshState")
+                #expect(rig.notifier.askedIfOpen == [false])   // launch only reads, also with a question left open (S2d)
                 // the handlers launch gave the notifier: Reopen, Reopen on an end notice, the notice itself
                 rig.notifier.onReopen?()
                 await rig.until { rig.reopened.count == 1 }
@@ -145,6 +146,7 @@ extension AppSuite {
                 #expect(c.hookStatus.previousCommand == "echo mine")
                 #expect(rig.notifier.posts.map(\.id) == ["reopen-1"])
                 #expect(rig.notifier.calls.contains("refreshState"))
+                #expect(rig.notifier.askedIfOpen == [true])    // the open asks a question left open again (S2d)
                 #expect(rig.timers == [true])
                 // the folder look is forced at every open
                 let work = try rig.settingsFolder(".claude-work")

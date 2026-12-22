@@ -27,23 +27,25 @@ public enum NotificationPermission: Sendable, Equatable {
 ///
 /// The question that was asked and not answered yet is kept apart from a denial (0.1.21, S2d): macOS 26 reports denied
 /// while its permission alert is still up, and again on later launches when the alert went away unanswered. So once
-/// the app asked, a denied read counts only after the user answered: until then the state stays undecided, Settings
-/// says the question is open, and the next launch asks again. The mark lives in the preferences, so a quit or a
-/// restart keeps it.
+/// the app asked, a denied read counts only after the prompt came back: until then the state stays undecided, Settings
+/// says the question is open, and the next launch asks again, at the first open of the panel, nudge or notice due, or
+/// tick of Nudge or Reopen sessions. The mark lives in the preferences, so a quit or a restart keeps it. Any reply
+/// but Allow, a failed request included, followed by a denied read is a denial: off has a link to System Settings
+/// that ends it, while a denial read as an open question would be asked about at every launch with no end.
 @MainActor
 public final class PermissionReader {
     public private(set) var state: NotificationPermission
     /// Asked and not answered yet, by this launch or an earlier one.
     public private(set) var questionOpen: Bool
     private let read: @MainActor () async -> NotificationPermission
-    /// The prompt: true for Allow, false for an answer that is not Allow, nil when the request failed and asked nothing.
+    /// The prompt: true for Allow, false for an answer that is not Allow, nil when the request failed.
     private let ask: @MainActor () async -> Bool?
     /// Keeps questionOpen across launches.
     private let remember: @MainActor (Bool) -> Void
     /// Counts reads and answers, so only the newest one sets the state.
     private var ticket = 0
-    /// The prompt came back this launch with an answer other than Allow: the next denied read is the user's.
-    private var answeredNo = false
+    /// The prompt came back this launch with something other than Allow: the next denied read is a denial.
+    private var cameBackNo = false
     /// When the last read started; while notifications are off the feed passes read again at most this often.
     public private(set) var lastRead: Date?
     public static let deniedReread: TimeInterval = 60
@@ -80,6 +82,17 @@ public final class PermissionReader {
     /// Whether this launch asked already: an app whose request went unanswered is not asked at every nudge.
     public private(set) var asked = false
 
+    /// At an open of the panel: a question an earlier launch left open is asked again, once a launch, where its note
+    /// shows; otherwise only a read. Never at launch itself, and never for a user who was never asked. True when the
+    /// state or the open question moved.
+    @discardableResult
+    public func refreshAsking(now: Date = Date()) async -> Bool {
+        guard questionOpen, !asked else { return await refresh(now: now) }
+        let before = (state, questionOpen)
+        await authorize(now: now)
+        return before != (state, questionOpen)
+    }
+
     /// Asks when the user never answered, once a launch; otherwise takes what System Settings says now.
     public func authorize(now: Date = Date()) async {
         lastRead = now
@@ -100,20 +113,22 @@ public final class PermissionReader {
             setOpen(false)
             return
         case false?:
-            answeredNo = true
+            cameBackNo = true
         case nil:
-            setOpen(openBefore)   // the request failed: nothing was asked
+            cameBackNo = true
+            setOpen(openBefore)   // the request failed: it opened no question of its own
         }
-        // a "no" is a denial only when the system says so: a prompt that went away unanswered leaves the app
-        // undecided, and "Notifications are off" would not be true (S2d, VM runs of 0.1.21)
+        // the system decides: denied is a denial now (Don't Allow, or a denial macOS already held), notDetermined
+        // leaves the app undecided. Whether macOS 26 also replies false when its banner goes away unanswered while
+        // the app runs is for the VM run; if it does, Settings says off, with the link that ends it.
         let mineAfter = ticket
         let after = await self.read()
         if mineAfter == ticket { take(after) }
     }
 
-    /// Takes a read of System Settings. Allowed answers the question; denied counts only once the question was
-    /// answered, otherwise it is macOS's state while its alert is up or after it went away unanswered. True when the
-    /// state or the open question moved.
+    /// Takes a read of System Settings. Allowed answers the question; denied counts only once the prompt came back,
+    /// otherwise it is macOS's state while its alert is up or after it went away unanswered. True when the state or
+    /// the open question moved.
     @discardableResult
     private func take(_ read: NotificationPermission) -> Bool {
         let before = (state, questionOpen)
@@ -121,7 +136,7 @@ public final class PermissionReader {
         case .allowed:
             setOpen(false)
             state = .allowed
-        case .denied where questionOpen && !answeredNo:
+        case .denied where questionOpen && !cameBackNo:
             state = .undecided
         case .denied:
             setOpen(false)

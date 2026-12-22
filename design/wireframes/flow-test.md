@@ -9,9 +9,9 @@ Method: the product read first (README, CHANGELOG, docs/spec.html, styleguide.ht
 
 ## Counts
 
-1. Flows: 14. Steps: 113.
+1. Flows: 14. Steps: 114.
 2. In the real app: 97 work, 5 friction, 0 broken.
-3. In the wireframes: 113 of 113 steps drawn; 75 reached by a click or key from the step before, 14 flow starts, 24 reached with Next.
+3. In the wireframes: 114 of 114 steps drawn; 76 reached by a click or key from the step before, 14 flow starts, 24 reached with Next.
 4. Screens: 91, a 1280 by 800 desktop with the menu bar, the popover at its real 380 point width and 16 point lines.
 
 ## The 5 hour window for Ultra, exactly
@@ -78,7 +78,7 @@ Kept for plans that still send it: a Max or Pro feed carries five_hour on every 
 
 ## 04 Nudges
 
-1. works. Permission is asked when the first nudge is due or Nudge is ticked, not at launch, and at most once a launch. Until it is answered Settings says "Notifications wait for your answer", also after the banner went away unanswered, and each launch asks again once; after an answer, never again (0.1.21, spec 25.77, 25.91). Screens: pop-settings. Do: Allow. Evidence: Notifier.postAsking and requestIfNeeded; tests anUnansweredPromptIsNotADenial, aQuestionLeftOpenIsAskedAgainAtTheNextLaunch. Wireframe: start.
+1. works. Permission is asked when the first nudge is due or Nudge is ticked, not at launch, and at most once a launch. Screens: pop-settings. Do: Allow. Evidence: Notifier.postAsking and requestIfNeeded; test anUnansweredPromptIsNotADenial. Wireframe: start.
 2. by hand. The weekly passes 80% while a session feeds: "Weekly at 80%" (the percentage when it fires) with the countdown and the landing time, once per weekly window. Screens: notif-weekly. Do: Read the banner. Evidence: Controller.checkNudges; PaceModel.nudgeBody. Not posted by the debug binary (flow-test-0.1.13 04.2). Wireframe: next.
 3. by hand. 15 minutes before the 5h reset: "5h window ends in 15 min" with the percentage, once per window. Screens: notif-five. Do: Read the banner. Evidence: Controller.checkNudges. Wireframe: click.
 4. works. No 5h nudge from a window the plan no longer has. Screens: pop-ultra-today. Do: Nothing. Evidence: Limits.active; flow-test-0.1.13 04.4. Wireframe: click.
@@ -86,6 +86,7 @@ Kept for plans that still send it: a Max or Pro feed carries five_hour on every 
 6. by hand. The click opens System Settings, Notifications, at tokenpanda. Screens: sys-notifications. Do: Turn notifications on. Evidence: Controller.perform .openNotificationSettings. Wireframe: click.
 7. works. Notifications turned on in System Settings count at once: the note goes at the next open of the popover, and the next nudge is posted, no restart. Screens: pop-settings. Do: Open the popover. Evidence: Notifier.refreshState on every popover open and authorize before each post, from any state (0.1.14). Until 0.1.13 a denial held until a restart. No test covers the Notifier; a banner on screen is by hand. Wireframe: click.
 8. works. No nudge comes from stale figures: an hour without a session and the nudges wait. Screens: pop-stale. Do: Nothing. Evidence: Controller.checkNudges. Wireframe: next.
+9. by hand. A question not answered yet: Settings says "Notifications wait for your answer", also after the banner went away unanswered, and each launch asks again once (the first open of the panel, nudge or notice due, or tick of Nudge or Reopen sessions); after an answer, never again (0.1.21, spec 25.91, 25.92). Waiting for the VM run: unit tests only so far. Screens: pop-settings. Do: Leave the banner unanswered, quit, open again. Evidence: PermissionReader.refreshAsking and authorize, Notifier.settle; tests NotificationQuestionTests, NotifierWiringTests. Not yet driven on macOS 26. Wireframe: click.
 
 ## 05 The 5 hour window removed for Ultra (30 Oct 2026)
 

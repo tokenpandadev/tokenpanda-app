@@ -44,14 +44,14 @@ protocol AppNotifier: AnyObject {
     func authorize() async
     func mayRead(now: Date) -> Bool
     func requestIfNeeded()
-    func refreshState(onChange: (() -> Void)?)
+    func refreshState(askIfOpen: Bool, onChange: (() -> Void)?)
 }
 
 extension AppNotifier {
     func postAsking(title: String, body: String, id: String) {
         postAsking(title: title, body: body, id: id, category: nil)
     }
-    func refreshState() { refreshState(onChange: nil) }
+    func refreshState() { refreshState(askIfOpen: false, onChange: nil) }
 }
 
 extension Notifier: AppNotifier {}

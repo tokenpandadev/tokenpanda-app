@@ -77,7 +77,10 @@ import UI
     func authorize() async { calls.append("authorize"); duringAuthorize?() }
     func mayRead(now: Date) -> Bool { mayReadNow }
     func requestIfNeeded() { calls.append("requestIfNeeded") }
-    func refreshState(onChange: (() -> Void)?) { calls.append("refreshState"); log("refreshState") }
+    var askedIfOpen: [Bool] = []   // each refreshState's askIfOpen, in order
+    func refreshState(askIfOpen: Bool, onChange: (() -> Void)?) {
+        calls.append("refreshState"); askedIfOpen.append(askIfOpen); log("refreshState")
+    }
 }
 
 /// The login item service, as LoginSwitchTests has it.

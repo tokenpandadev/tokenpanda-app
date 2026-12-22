@@ -12,15 +12,28 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     typealias State = NotificationPermission
     var state: State { available ? reader.state : .unavailable }
     private let available: Bool
+    private let makeReader: @MainActor () -> PermissionReader
     /// The order of reads and answers (PermissionReader, tested); the centre and the preferences are reached only while
     /// available, so the reader is made at its first use, which needs the bundle.
-    private lazy var reader = PermissionReader(
-        questionOpen: Settings.bool(Settings.notificationQuestionOpen),
-        read: { NotificationPermission.from(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus) },
-        ask: {
-            do { return try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) } catch { return nil }
-        },
-        remember: { Settings.set(Settings.notificationQuestionOpen, $0) })
+    private lazy var reader = makeReader()
+
+    /// The reader on the given centre, its open question kept under Settings.notificationQuestionOpen.
+    static func reader(read: @escaping @MainActor () async -> NotificationPermission,
+                       ask: @escaping @MainActor () async -> Bool?) -> PermissionReader {
+        PermissionReader(questionOpen: Settings.bool(Settings.notificationQuestionOpen), read: read, ask: ask,
+                         remember: { Settings.set(Settings.notificationQuestionOpen, $0) })
+    }
+
+    /// The system's centre. A request the system refuses because notifications are not allowed for the app is an
+    /// answer (false); any other error is a request that failed (nil).
+    static func systemReader() -> PermissionReader {
+        reader(read: { NotificationPermission.from(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus) },
+               ask: {
+                   do { return try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) } catch {
+                       return (error as? UNError)?.code == .notificationsNotAllowed ? false : nil
+                   }
+               })
+    }
     nonisolated static let reopenCategory = NotificationClick.reopenCategory
     nonisolated static let reopenAction = NotificationClick.reopenAction
     nonisolated static let endedCategory = NotificationClick.endedCategory
@@ -31,13 +44,20 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     /// Called when the user clicks the restore or end notification itself: the panel opens, nothing starts.
     var onOpenPanel: (() -> Void)?
 
-    override init() {
-        available = Bundle.main.bundleURL.pathExtension == "app" && Bundle.main.bundleIdentifier != nil
-        super.init()
+    override convenience init() {
+        self.init(available: Bundle.main.bundleURL.pathExtension == "app" && Bundle.main.bundleIdentifier != nil,
+                  reader: { Notifier.systemReader() })
         if !available { return }
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         center.setNotificationCategories(Self.categories)
+    }
+
+    /// A notifier on a reader of its own, without the system centre's delegate and categories: the tests' way in.
+    init(available: Bool, reader: @escaping @MainActor () -> PermissionReader) {
+        self.available = available
+        makeReader = reader
+        super.init()
     }
 
     /// The restart notice and the end notice, each with one button, Reopen.
@@ -60,15 +80,21 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// Reads what the user decided, without asking: at launch, and each time the popover opens, so turning
-    /// notifications on or off in System Settings counts at once (0.1.12 to 0.1.13 kept a denial until a restart).
-    /// onChange runs when the state moved, for the Settings note.
-    func refreshState(onChange: (() -> Void)? = nil) {
-        guard available else { return }
+    /// Reads what the user decided: at launch, and each time the popover opens, so turning notifications on or off in
+    /// System Settings counts at once (0.1.12 to 0.1.13 kept a denial until a restart). askIfOpen, at the popover's
+    /// open, asks a question an earlier launch left open again, once a launch (S2d); launch never asks. onChange runs
+    /// when the state or the open question moved, for the Settings note.
+    func refreshState(askIfOpen: Bool, onChange: (() -> Void)?) {
         Task { @MainActor in
-            // a reply that started before a newer read or a prompt's answer is stale: the reader drops it
-            if await reader.refresh() { onChange?() }
+            if await settle(askIfOpen: askIfOpen) { onChange?() }
         }
+    }
+
+    /// refreshState's work, awaited: true when the note may have moved.
+    func settle(askIfOpen: Bool) async -> Bool {
+        guard available else { return false }
+        // a reply that started before a newer read or a prompt's answer is stale: the reader drops it
+        return askIfOpen ? await reader.refreshAsking() : await reader.refresh()
     }
 
     /// Posts, asking for permission first when the user never answered: the prompt comes with the first notification

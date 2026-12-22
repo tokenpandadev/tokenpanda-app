@@ -433,13 +433,13 @@ window.FLOWS = [
   "steps": [
    {
     "n": "1",
-    "text": "Permission is asked when the first nudge is due or Nudge is ticked, not at launch, and at most once a launch. Until it is answered Settings says \"Notifications wait for your answer\", also after the banner went away unanswered, and each launch asks again once; after an answer, never again (0.1.21, spec 25.77, 25.91).",
+    "text": "Permission is asked when the first nudge is due or Nudge is ticked, not at launch, and at most once a launch.",
     "screens": [
      "pop-settings"
     ],
     "do": "Allow.",
     "now": "works",
-    "ev": "Notifier.postAsking and requestIfNeeded; tests anUnansweredPromptIsNotADenial, aQuestionLeftOpenIsAskedAgainAtTheNextLaunch.",
+    "ev": "Notifier.postAsking and requestIfNeeded; test anUnansweredPromptIsNotADenial.",
     "walk": "start"
    },
    {
@@ -518,6 +518,17 @@ window.FLOWS = [
     "now": "works",
     "ev": "Controller.checkNudges.",
     "walk": "next"
+   },
+   {
+    "n": "9",
+    "text": "A question not answered yet: Settings says \"Notifications wait for your answer\", also after the banner went away unanswered, and each launch asks again once (the first open of the panel, nudge or notice due, or tick of Nudge or Reopen sessions); after an answer, never again (0.1.21, spec 25.91, 25.92). Waiting for the VM run: unit tests only so far.",
+    "screens": [
+     "pop-settings"
+    ],
+    "do": "Leave the banner unanswered, quit, open again.",
+    "now": "by hand",
+    "ev": "PermissionReader.refreshAsking and authorize, Notifier.settle; tests NotificationQuestionTests, NotifierWiringTests. Not yet driven on macOS 26.",
+    "walk": "click"
    }
   ]
  },
