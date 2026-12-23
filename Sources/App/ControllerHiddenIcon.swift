@@ -19,7 +19,7 @@ extension Controller {
         guard Self.menuBarInView() else {
             guard tries > 0 else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
-                self?.checkItemShows(tries: tries - 1, again: again)
+                self?.checkItemShows(tries: tries - 1)   // the bar is back: two looks again
             }
             return
         }
@@ -32,7 +32,11 @@ extension Controller {
             return
         }
         Settings.defaults.set(true, forKey: Self.hiddenHintKey)   // once: shown now, or seen and never needed
-        guard !shows else { log.info("status item visible, no menu bar hint needed"); return }
+        guard !shows else {
+            if again { log.notice("status item shown at the second look, no menu bar hint needed") }
+            else { log.info("status item visible, no menu bar hint needed") }
+            return
+        }
         log.notice("status item not shown (\(self.itemShowsReason(), privacy: .public)), showing the menu bar hint")
         var switchInSettings = false
         if #available(macOS 26, *) { switchInSettings = true }
