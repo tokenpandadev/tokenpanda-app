@@ -178,6 +178,17 @@ struct PaceTests {
         #expect(!(ok.isUnknown("five_hour")))
     }
 
+    @Test func theNudgeSaysThePaceOnce() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let reset = start.addingTimeInterval(7 * 86_400)
+        let now = start.addingTimeInterval(4 * 86_400)
+        let r = try #require(PaceModel.reading(used: 50, start: start, reset: reset, now: now))
+        #expect(r.projection?.hasSuffix("% by reset at this rate") == true)
+        let body = PaceModel.nudgeBody(r)
+        #expect(body.hasSuffix("% by reset."))
+        #expect(!body.contains("at this rate"))
+    }
+
     @Test func nudgeBody() throws {
         let r = try #require(PaceModel.reading(used: 80, start: d(2026, 10, 11, 18, 0), reset: d(2026, 10, 18, 18, 0), now: d(2026, 10, 16, 14, 0), timeZone: tz))
         #expect(PaceModel.nudgeBody(r).hasPrefix("2 days 4 h to the reset. At this pace the limit lands "))

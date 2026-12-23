@@ -142,6 +142,7 @@ public enum PaceModel {
             let when = p.replacingOccurrences(of: "limit ", with: "").replacingOccurrences(of: " at this rate", with: "")
             return lead + " At this pace the limit lands \(when)."
         }
-        return lead + " At this pace " + p + "."
+        // the projection without its own "at this rate": "At this pace" already says it (0.1.21, VM run d2590e3)
+        return lead + " At this pace " + p.replacingOccurrences(of: " at this rate", with: "") + "."
     }
 }

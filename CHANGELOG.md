@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.21, 2026-12-22
+## 0.1.21, 2026-12-23
 
 - VoiceOver keeps its place on the Mac tab while the process rows reorder by CPU: each row stays where it is and says the process now there.
 - VoiceOver reads the grey line under Remove the status line entry as the button's help, not as a stop of its own.
@@ -8,6 +8,8 @@
 - When the panel opens again, the first arrow key shows the keyboard's ring where it was, and the next one moves from there.
 - The weekly and 5h nudges come once per window also when the reset time Claude Code reports moves by a few seconds or an hour.
 - The window that says the icon is not visible in the menu bar closes the panel first, so Return there answers only the window.
+- The window that says the icon is not visible in the menu bar no longer comes right after login while the icon is there: the app looks a second time 5 s later before it shows it.
+- The weekly nudge says the pace once: "At this pace 98% by reset." instead of "At this pace 98% by reset at this rate."
 - When settings.json is broken but still holds the status line entry, Settings offers Remove, not Install, and says why it cannot remove it yet before you click.
 - When Remove cannot reach settings.json because a folder on the way is closed, Remove stays offered and the line under it names that folder.
 - The zip holds no ._ files any more. Unzipped with unzip in Terminal, the app used to fail codesign --verify with "a sealed resource is missing or invalid".

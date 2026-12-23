@@ -11,19 +11,29 @@ extension Controller {
 
     /// Is the status item on screen? Not when macOS keeps it switched off, the notch covers it or a menu bar manager
     /// keeps it out of view. While the menu bar itself is away (a full screen app), ask again later.
-    func checkItemShows(tries: Int) {
+    /// Right after login the item can read as not shown for a moment although it is in the bar (0.1.21, VM run d2590e3,
+    /// spec 25.94): a first "not shown" is looked at once more 5 s later, and the window comes only when both say so.
+    func checkItemShows(tries: Int, again: Bool = false) {
         // a locked screen, a session switched away (Fast User Switching) or a sleeping display hides the menu bar too:
         // no verdict until the user is back at an awake, unlocked screen
         guard Self.menuBarInView() else {
             guard tries > 0 else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
-                self?.checkItemShows(tries: tries - 1)
+                self?.checkItemShows(tries: tries - 1, again: again)
+            }
+            return
+        }
+        let shows = itemShows()
+        guard shows || again else {
+            log.notice("status item not shown (\(self.itemShowsReason(), privacy: .public)), looking again in 5 s")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+                self?.checkItemShows(tries: tries, again: true)
             }
             return
         }
         Settings.defaults.set(true, forKey: Self.hiddenHintKey)   // once: shown now, or seen and never needed
-        guard !itemShows() else { log.info("status item visible, no menu bar hint needed"); return }
-        log.info("status item not visible, showing the menu bar hint")
+        guard !shows else { log.info("status item visible, no menu bar hint needed"); return }
+        log.notice("status item not shown (\(self.itemShowsReason(), privacy: .public)), showing the menu bar hint")
         var switchInSettings = false
         if #available(macOS 26, *) { switchInSettings = true }
         // the notch of the screen whose menu bar holds the item; with the item on no screen, none when no screen has
@@ -49,6 +59,13 @@ extension Controller {
         guard let w = item.button?.window, w.occlusionState.contains(.visible) else { return false }
         let mid = NSPoint(x: w.frame.midX, y: w.frame.midY)
         return NSScreen.screens.contains { $0.frame.contains(mid) }
+    }
+
+    /// Which test of itemShows failed, for the log: no window, not visible, or off every screen.
+    func itemShowsReason() -> String {
+        guard let w = item.button?.window else { return "no window" }
+        guard w.occlusionState.contains(.visible) else { return "window not visible" }
+        return "window off every screen"
     }
 
     /// The hidden icon window. The panel closes and its key monitor goes first, so a Return meant for the window never
