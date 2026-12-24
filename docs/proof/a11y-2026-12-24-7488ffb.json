@@ -1,0 +1,63 @@
+{
+  "version": "0.1.21",
+  "base": "3553c98",
+  "partial": [
+    "Sources/App/ControllerHiddenIcon.swift",
+    "Sources/Pace/Pace.swift"
+  ],
+  "where": "tart VM, fresh clone of ghcr.io/cirruslabs/macos-tahoe-base (f747a198), macOS 26.6.2 (25G83), 1024 x 768 points, the signed and notarised tokenpanda-0.1.21.zip 97834033 built from 7488ffb (binary b6fb6ead), installed fresh with ditto",
+  "by": "independent flow test 24.12.2026, partial rerun of the hidden icon window (ControllerHiddenIcon.swift changed); the window brought up for real with tokenpanda switched off in System Settings, Menu Bar; VoiceOver moved by keys through the VNC bridge and read from its caption panel (its AppleScript control is off on this image), keys sent through the bridge; raw outputs kept with the private flow test report of 7488ffb",
+  "voiceover": [
+    {
+      "screen": "Hidden icon window",
+      "step": "icon switched off, app relaunched, the window came after the two looks (00:26:52 and 00:26:57); VoiceOver on (Cmd F5), its own welcome dialog answered Use VoiceOver, then a click on the window's text brought it to the front",
+      "heard": "needs attention, alert, system dialog tokenpanda is running Its icon is not visible in the menu bar. It may be switched off in System Settings, Menu Bar, left out when ...",
+      "result": "pass"
+    },
+    {
+      "screen": "Hidden icon window",
+      "step": "VO Right four times from the text",
+      "heard": "You are currently on a text element; Open Menu Bar Settings, default, button; OK, button; then the button hint, and VO Right stays on OK, button (the end)",
+      "result": "pass"
+    },
+    {
+      "screen": "Hidden icon window",
+      "step": "relaunch with the icon still off, VoiceOver on, no click: the window comes",
+      "heard": "needs attention, alert, system dialog tokenpanda is running Its icon is not visible in the menu bar ..., the VoiceOver cursor on the title",
+      "result": "pass"
+    }
+  ],
+  "keyboard": [
+    {
+      "screen": "Hidden icon window",
+      "key": "Return, VoiceOver on, its cursor on OK",
+      "got": "Open Menu Bar Settings pressed as the default: System Settings in front on Menu Bar (VoiceOver: Now in, Menu Bar ...), the window gone, the app ran on",
+      "result": "pass"
+    },
+    {
+      "screen": "Menu bar item",
+      "key": "Control F8 then Right, Right, Space (VoiceOver off, keyboard navigation on, AppleKeyboardUIMode 3)",
+      "got": "no status item took focus; the panel did not open",
+      "result": "fail",
+      "accepted": {
+        "by": "owner",
+        "date": "2026-12-22",
+        "text": "Control F8: the keyboard shortcut doesn't reach the icon. It doesn't reach Apple's own icons either, so it's a macOS limit. Ship it as known. Answer: Yes"
+      }
+    },
+    {
+      "screen": "Hidden icon window",
+      "key": "Esc, VoiceOver on, no click on the window first",
+      "got": "the window closed, no System Settings window opened, the app ran on",
+      "result": "pass"
+    },
+    {
+      "screen": "Menu bar item",
+      "key": "in the same launch after Esc and the icon switched back on: click on the item, then Tab, Tab, Shift Tab, Down, Down, Esc (VoiceOver off)",
+      "got": "the panel opened on Claude; Tab showed Mac, Tab Settings, Shift Tab Mac; Down put the ring on the Settings tab, Down on CPU; Esc closed the panel, no window left",
+      "result": "pass"
+    }
+  ],
+  "built_at": "7488ffb",
+  "base_note": "HEAD 0e574c3 adds only a pentest record; since 3553c98 only the two files in partial changed the app (git diff --stat 3553c98 7488ffb). Pace.swift changes only the weekly nudge text, which macOS draws and which was not posted in this run (no permission click given). The keyboard entry for the menu bar item (Control F8) is copied as it is from docs/proof/a11y-2026-12-22-5036cdc.json, keyboard step 2, with its written acceptance; it was not driven again here."
+}
