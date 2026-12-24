@@ -1,6 +1,6 @@
 {
   "version": "0.1.21",
-  "base": "3553c98",
+  "base": "7488ffb",
   "partial": [
     "Sources/App/ControllerHiddenIcon.swift",
     "Sources/Pace/Pace.swift"
@@ -59,5 +59,5 @@
     }
   ],
   "built_at": "7488ffb",
-  "base_note": "HEAD 0e574c3 adds only a pentest record; since 3553c98 only the two files in partial changed the app (git diff --stat 3553c98 7488ffb). Pace.swift changes only the weekly nudge text, which macOS draws and which was not posted in this run (no permission click given). The keyboard entry for the menu bar item (Control F8) is copied as it is from docs/proof/a11y-2026-12-22-5036cdc.json, keyboard step 2, with its written acceptance; it was not driven again here."
+  "base_note": "The base is 7488ffb, the commit this build was made from and the one the run tested; the change is measured from 3553c98. HEAD 0e574c3 adds only a pentest record; since 3553c98 only the two files in partial changed the app (git diff --stat 3553c98 7488ffb). Pace.swift changes only the weekly nudge text, which macOS draws and which was not posted in this run (no permission click given). The keyboard entry for the menu bar item (Control F8) is copied as it is from docs/proof/a11y-2026-12-22-5036cdc.json, keyboard step 2, with its written acceptance; it was not driven again here."
 }
