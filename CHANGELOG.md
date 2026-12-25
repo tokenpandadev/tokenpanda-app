@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.21, 2026-12-23
+## 0.1.21, 2026-12-25
 
 - VoiceOver keeps its place on the Mac tab while the process rows reorder by CPU: each row stays where it is and says the process now there.
 - VoiceOver reads the grey line under Remove the status line entry as the button's help, not as a stop of its own.
@@ -21,7 +21,7 @@
 - Install keeps the status line saved by an earlier Install beside settings.json before it saves the one it now finds, when you changed the status line in between; it used to write over it.
 - A start reads only the transcript lines added since the last run, from a small cache in the app's data folder, instead of the whole month again (about 0.25 s instead of 11 s of one core at 150,000 lines).
 
-## 0.1.20, 2026-12-05
+## 0.1.20, 2026-12-07
 
 - Signed with an Apple Developer ID and notarised by Apple. macOS opens the download with one question (tested on macOS 26); Open Anyway in System Settings and the password are no longer needed. An update from 0.1.19 keeps Open at login, notifications and your settings.
 - When Anthropic resets the weekly limit in the middle of a week, the figure now drops with it, also when the week's first reset came while tokenpanda was closed, and it is no longer pushed back up by idle sessions still showing the old number.
