@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 tokenpanda
 // SPDX-License-Identifier: MIT
-// Install of one settings folder, split into steps (code review of 0.1.21, round 7: the owner only folders of the
+// Install of one settings folder, split into steps (code review of 0.1.21, round 7: owner-only folders of the
 // pentest rerun at 29edd02 went into install, which was over the complexity limit).
 import Foundation
 

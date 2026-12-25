@@ -12,7 +12,7 @@ import Foundation
 import CryptoKit
 import Prices
 
-/// Where the store keeps its state, and how a file is written there: the app hands its data folder and the owner only
+/// Where the store keeps its state, and how a file is written there: the app hands its data folder and an owner-only
 /// write (0600 in the 0700 folder, spec 25.71).
 public struct TranscriptCache: Sendable {
     public var url: URL

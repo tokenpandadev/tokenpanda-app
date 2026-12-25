@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 tokenpanda
 // SPDX-License-Identifier: MIT
-// The app's data folder and restore.json kept to the owner (pentest of 0.1.21 at dbeccb6, low): before, the folder was
+// The app's data folder and restore.json kept to its owner (pentest of 0.1.21 at dbeccb6, low): before, the folder was
 // made with the default mode, so hook.sh, the backup and the sessions folder were open to read by other users, and
 // restore.json was briefly the default mode before its 0600.
 import Foundation
